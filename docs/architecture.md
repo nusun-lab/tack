@@ -1,17 +1,23 @@
-# Architecture Notes
+# Tack architecture
 
-## Problem
+[Back to getting started](../README.md)
 
-A local LLM is a scarce resource. Agent teams create bursty demand: planners, builders, reviewers, fixers, and summarizers all want the model at once. If every agent calls vLLM directly, the system loses control over concurrency, priority, observability, and failure handling.
+Tack separates the author-defined workflow from framework-owned execution. Camel routes describe agent behavior; Tack's synthetic routes run in the same CamelContext and manage admission, scheduling, model work, tool dispatch, thought state, and workspace projections. Kafka absorbs bursty model demand and lets lanes bound model-call concurrency. OpenShell supplies an explicit execution environment when a tool profile allows it.
 
-## Hypothesis
+The [authoring guide](authoring.md) describes the public component and provider contracts. This document describes the runtime behind them.
 
-Kafka plus Camel is a strong fit for LLM sharing because it separates submission from execution.
+## Execution flow
 
-- Kafka absorbs bursts.
-- Camel makes the orchestration explicit and inspectable.
-- The LLM worker route becomes the lane parallelism gate.
-- Results become events that other agents can consume.
+```text
+POST /missions
+  -> admit Mission and AgentRuns
+  -> publish AgentRunScheduled
+  -> execute application routine
+  -> tack:act / tack:decide / tack:create / thought operations
+  -> queue model work on an inference lane when needed
+  -> run the selected model and permitted tools
+  -> complete the primitive and update the workspace projection
+```
 
 ## AgentRun Scheduling
 
@@ -26,7 +32,7 @@ direct:start-agent-run
   -> return AgentRunHandle
 ```
 
-`AgentRunScheduled` is a durable start signal on `agent-runs.scheduled`, shaped as:
+`AgentRunScheduled` is a Kafka start signal on `agent-runs.scheduled`, shaped as:
 
 ```json
 {
@@ -86,21 +92,13 @@ One active orchestrator owns its local lane workers and in-memory waiters. The w
 
 The reply deadline withdraws a queued request. Once claimed, the job holds its AgentRun until the tool loop exits. A process crash after commit can leave external effects incomplete or unknown, and the committed request is skipped on restart.
 
-## Software-Team Tool Boundaries
+## Application boundaries
 
-The bundled software-team example is deliberately outside framework core, but it documents one concrete way to keep tool authority understandable.
-
-Kaneo owns projects, planned work, assignments, status, dependencies, priorities, blockers, and delivery planning. Gitea owns remote repository state and review metadata. Mattermost owns conversation, questions, handoffs, and concise notifications. OpenShell is the local execution boundary for repository content work.
-
-The software-team example declares separate profiles for workspace observation, coordination,
-delivery, product ownership, QA, source changes, integration, and team chat. The
-[example profile table](../README.md#example-tool-profiles) lists the current IDs and ownership.
-Repository-writing profiles share sandbox and Gitea guidance. Kaneo profiles grant exact native tool
-names per responsibility. Workspace observation and the Kaneo side of integration expose read tools only.
-Architect owns the non-empty baseline on main. PM can repair a verified dependency relation by ID using
-Kaneo's native relation deletion, then verify the corrected graph.
+The bundled [software-team example](software-team.md) demonstrates how application-owned tool profiles and routines can express a delivery operating model without embedding that policy in framework code.
 
 ## Runtime boundaries
+
+Tack is a single-orchestrator prototype. Mission state, AgentRuns, projections, and model reply waiters are in memory. A process restart loses that state; committed model jobs are not replayed. AgentRun admission and publication are not transactional. Horizontal scaling requires durable state and a reply-routing strategy. There is no global hard AgentRun limit; lanes bound model concurrency instead. Inspect external state before retrying interrupted work.
 
 - A capability package owns its declarations, registration and behavior. A routine declares
   steps and thought scopes, a run manages one execution, and inference manages one model pass.
@@ -128,30 +126,48 @@ Kaneo's native relation deletion, then verify the corrected graph.
   native schema, arguments and result content. The persona execution log includes an
   abbreviated preview of the response.
 
-## Near-term decisions
+## Development
 
-### Priority
+Run tests:
 
-The example runs separate high and low inference lanes. Each has request and reply topics
-with configurable partition strategy and worker parallelism. Request topics need at least the
-lane's worker count in partitions. Tack provisions missing topics when
-`LLM_KAFKA_PROVISION_TOPICS` is enabled. The
-[Strimzi manifest](../deploy/openshift/kafka-topics.yaml) describes the default topics for clusters
-that manage topics declaratively.
+```bash
+./mvnw test
+```
 
-### Persistence
+Run the full verification lifecycle:
 
-The in-memory agent-run state and LLM reply waiters are intentionally disposable in this proof. Replace them with durable storage when you care about restarts. A future startup reconciler can use durable run state to republish `AgentRunScheduled` for stale accepted or running runs.
+```bash
+./mvnw verify
+```
 
-### Result contracts
+Framework tests use synthetic personas, routines, tool profiles, routes, and test-owned configuration. Keep example providers and application settings out of test setup. Live services belong in explicit environment validation.
 
-Eventually each request should specify a response contract:
+JaCoCo reports handwritten framework code in `target/site/jacoco`, including sandbox clients, manager, and tool. The report excludes the example and generated protobuf and gRPC code.
 
-- JSON schema
-- maximum tokens
-- retry policy
-- timeout
-- cacheability
-- requester/role
+Run the Kafka rebalance regression against a local broker:
 
-The worker should reject invalid outputs instead of letting bad artifacts flow downstream.
+```bash
+TACK_TEST_KAFKA_BOOTSTRAP=localhost:9092 ./mvnw -Dtest=LlmKafkaRebalanceTest test
+```
+
+The test creates temporary topics, forces a consumer poll timeout, and uses a simulated side effect in place of a model.
+
+### Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `framework.persona` | Persona declarations, external accounts, catalog and safe views |
+| `framework.routine` | Routine declarations and catalog, `tack:` component, prompts, thought scopes and primitive results |
+| `framework.run` | Mission and run admission, scheduling, state, roster and projections |
+| `framework.inference` | LLM jobs, queue routes, replies, model execution and schemas |
+| `framework.inference.lane` | Lane declarations, registry, configuration and effective settings |
+| `framework.inference.memory` | Transcript compaction, tool-loop guards and token counting |
+| `framework.tool` | Tool profiles, safe views and MCP server declarations |
+| `framework.tool.mcp` | MCP connections, tool discovery, dispatch and logging |
+| `framework.sandbox` | OpenShell readiness, lifecycle, policy and execution |
+| `framework.workspace` | HTTP endpoints, workspace views, topic provisioning and reset |
+| `framework.logging` | Shared logging helpers |
+| `src/main/java/us/nusun/tack/example` | Bundled software-team example |
+
+Framework packages are under `src/main/java/us/nusun/tack`. Tests mirror the capability packages under
+`src/test/java` and use test-owned consumers and configuration.
