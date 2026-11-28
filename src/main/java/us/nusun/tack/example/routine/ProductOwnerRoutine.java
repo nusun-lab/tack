@@ -12,8 +12,6 @@ import us.nusun.tack.framework.routine.TackHeaders;
 
 import java.util.List;
 
-import static org.apache.camel.builder.PredicateBuilder.and;
-import static org.apache.camel.builder.PredicateBuilder.or;
 
 @ApplicationScoped
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
@@ -58,10 +56,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               priority, or rejection with clarified test intent.
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
-                            - epic-work: a to-do or in-progress Epic lacks PO ownership; required outcomes are
-                              missing/weak; a ready Epic lacks usable Given/When/Then acceptance; the ready Epic backlog is
-                              too shallow; or active capacity allows a to-do Epic with its first executable Story ready,
-                              underway or already delivered to become in-progress.
+                            - epic-work: a specific existing Epic needs ownership, clarified Gherkin, priority or activation.
+                            - scope-gap: a named outcome required by the mission is demonstrably uncovered by existing Epics.
                             - qa-feedback: QA raised an acceptance ambiguity or evidence question requiring product judgment.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
                             - coordination: another fresh product question needs a concise response.
@@ -69,10 +65,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
                               defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
-                            Keep the in-progress Epic set shallow, normally 2-3, while maintaining a deeper to-do runway of
-                            fully defined product-ready Epics. Choose exactly one value.
+                            Prefer an acceptance decision over refining or adding scope. Normally keep 2–3 Epics active.
+                            If current Epics cover the mission and delivery or QA evidence is pending, wait.
                             """))
-                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,qa-feedback,viability,coordination,complete,wait")
+                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,scope-gap,qa-feedback,viability,coordination,complete,wait")
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap"))
+                        .setHeader(TackHeaders.DECISION, body())
+                    .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
                 .end()
                 .end()
@@ -83,45 +82,44 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse known Epic locators. Use small PO queue pages or one planned Defect to choose a product action.
                         Check only the relevant Epic's ownership, Gherkin, Story readiness, QA evidence and blocking Defects.
-                        Surface gaps in product coverage or current product questions.
+                        Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
+                        existing matches. Incomplete inventory leaves coverage unknown. Report optional ideas separately.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:po-focus-epic-work")
                 .routeId("po-focus-epic-work")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Focused product work: maintain complete Epic coverage, usable Given/When/Then acceptance, a shallow
-                        2-3 Epic active set, and a deeper to-do runway that PM can pre-decompose without activating.
+                        Selected Epic, exact locator, Gherkin acceptance, priority, readiness and next product decision.
                         """))
                 .to("tack:thought-enter?name=po-epic-work-focus&maxTokens=500")
-                .to("direct:po-epic-work-loop")
+                .to("direct:po-epic-definition")
                 .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-epic-work-focus");
-
-        from("direct:po-epic-work-loop")
-                .routeId("po-epic-work-loop")
-                .setProperty("poEpicWorkIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("poEpicWorkIterations").isLessThan(6),
-                        or(exchangeProperty("poEpicWorkIterations").isEqualTo(0),
-                            exchangeProperty("act.po-epic-work.durableProgress").isEqualTo(true))))
-                    .setProperty("poEpicWorkIterations",
-                            simple("${exchangeProperty.poEpicWorkIterations}++", Integer.class))
-                    .to("direct:po-epic-definition")
-                .end();
 
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Advance one independently valuable Epic. Define observable Given/When/Then acceptance and product
-                        priority. Create it planned, classify with epic, and assign yourself before promoting it to to-do.
-                        Product-ready to-do needs no repository setup, decomposition, staffing or chat. Maintain a deeper
-                        to-do queue and normally 2–3 in-progress Epics. Activate a to-do Epic when its verified assigned,
-                        executable first Story is to-do, in-progress, in-review, or done and downstream capacity supports
-                        delivery. Keep product acceptance separate from source review.
+                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. Promote product-ready
+                        planned Epics to to-do independently of delivery preparation. Activate within the shallow active
+                        set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
+                        downstream capacity supports delivery.
                         Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
-                        PO defines product behavior. PM owns Story decomposition and engineering routing.
+                        If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
                         """))
                 .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.ID);
+
+        from("direct:po-focus-scope-gap")
+                .routeId("po-focus-scope-gap")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify that the selected required mission outcome lacks coverage. Search likely existing Epic titles
+                        and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
+                        what needs checking. Create one Epic only for a verified gap in required behavior. Define observable
+                        Given/When/Then acceptance, create it planned, label it epic, and assign yourself before promoting
+                        product-ready work to to-do independently of delivery preparation. Leave optional enhancements out.
+                        """))
+                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
+                .to("direct:po-product-awareness");
 
         from("direct:po-focus-defect-triage")
                 .routeId("po-focus-defect-triage")
@@ -160,10 +158,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-acceptance")
                 .routeId("po-epic-acceptance")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Accept one in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
+                        Accept the selected in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
                         Read subtask relations and the recorded product disposition. Deferred nonblocking Defects may remain
-                        planned. Archived work does not count as success. If evidence is insufficient, leave the Epic
+                        planned. Merge evidence, unrelated passes, and failed or blocked retests leave behavior unproven.
+                        If evidence is insufficient, leave the Epic
                         in-progress and record the exact gap. Otherwise record acceptance evidence and move it to done.
                         """))
                 .to("tack:act?id=po-epic-acceptance&toolProfile=" + ProductOwnershipToolProfile.ID);

@@ -1,14 +1,22 @@
 package us.nusun.tack.framework.routine;
 
 import org.apache.camel.Exchange;
+import us.nusun.tack.framework.inference.ActionEvidence;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class ThoughtStack {
     public static final String PROPERTY = "thoughtStack";
     private final List<ThoughtFrame> frames = new ArrayList<>();
+    private int nextReference = 1;
+
+    private static final Pattern SECRET_LABEL = Pattern.compile(
+            "(?i)token|secret|password|credential|cookie|bearer|api[ _-]?key|private[ _-]?key");
+    private static final Pattern SECRET_VALUE = Pattern.compile(
+            "(?i)^(eyJ[\\w-]+\\.[\\w-]+\\.|gh[pousr]_|github_pat_|sk-|AKIA)|[?]|://[^/]+@");
 
     static ThoughtStack on(Exchange exchange) {
         ThoughtStack stack = exchange.getProperty(PROPERTY, ThoughtStack.class);
@@ -21,6 +29,9 @@ public class ThoughtStack {
 
     public void push(ThoughtFrame frame) {
         frames.add(frame);
+        for (var entry : frame.identifiers()) {
+            nextReference = Math.max(nextReference, entry.reference() + 1);
+        }
     }
 
     public ThoughtFrame pop() {
@@ -56,7 +67,7 @@ public class ThoughtStack {
         for (int i = 0; i < frames.size(); i++) {
             ThoughtFrame frame = frames.get(i);
             if (frame.id().equals(id)) {
-                ThoughtFrame rewritten = frame.withContent(clampToApproxTokens(content, frame.maxTokens()), updatedAt);
+                ThoughtFrame rewritten = updated(frame, content, frame.identifiers(), updatedAt);
                 frames.set(i, rewritten);
                 return rewritten;
             }
@@ -64,14 +75,103 @@ public class ThoughtStack {
         throw new IllegalArgumentException("Unknown ThoughtFrame id: " + id);
     }
 
-    private static String clampToApproxTokens(String value, int maxTokens) {
+    ThoughtFrame synthesize(ThoughtFrame leaf, ActSynthesisResult result, ActionEvidence evidence, Instant updatedAt) {
+        var entries = surviving(leaf, result.invalidateIdentifiers());
+        int excluded = leaf.identifiers().size() - entries.size();
+        int rejected = 0;
+        for (var candidate : orEmpty(result.identifiers())) {
+            if (candidate == null || candidate.label() == null || candidate.value() == null
+                    || !candidate.label().matches("[^\\p{Cntrl}]{1,80}") || candidate.label().isBlank()
+                    || SECRET_LABEL.matcher(candidate.label()).find() || SECRET_VALUE.matcher(candidate.value()).find()
+                    || !evidence.containsLocator(candidate.value())) {
+                rejected++;
+                continue;
+            }
+            var entry = new ThoughtFrame.Identifier(nextReference, candidate.label().strip(), candidate.value());
+            if (!contains(entries, entry)) {
+                if (fitsIdentifiers(leaf, entries, entry)) {
+                    entries.add(entry);
+                    nextReference++;
+                } else {
+                    rejected++;
+                }
+            }
+        }
+        logIdentifiers(leaf, entries.size(), rejected, excluded);
+        ThoughtFrame updated = updated(leaf, result.content(), entries, updatedAt);
+        frames.set(frames.size() - 1, updated);
+        return updated;
+    }
+
+    ThoughtFrame consolidate(ThoughtFrame parent, ThoughtFrame child, String content,
+                             List<Integer> invalidateParent, List<Integer> excludeChild, Instant updatedAt) {
+        var entries = surviving(parent, invalidateParent);
+        var childEntries = surviving(child, excludeChild);
+        int excluded = parent.identifiers().size() - entries.size() + child.identifiers().size() - childEntries.size();
+        int rejected = 0;
+        for (var entry : childEntries) {
+            if (!contains(entries, entry)) {
+                if (fitsIdentifiers(parent, entries, entry)) {
+                    entries.add(entry);
+                } else {
+                    rejected++;
+                }
+            }
+        }
+        ThoughtFrame updated = updated(parent, content, entries, updatedAt);
+        frames.set(frames.size() - 2, updated);
+        frames.removeLast();
+        logIdentifiers(parent, entries.size(), rejected, excluded);
+        return updated;
+    }
+
+    private static ArrayList<ThoughtFrame.Identifier> surviving(ThoughtFrame frame, List<Integer> excluded) {
+        return new ArrayList<>(frame.identifiers().stream()
+                .filter(entry -> !orEmpty(excluded).contains(entry.reference())).toList());
+    }
+
+    private static <T> List<T> orEmpty(List<T> entries) {
+        return entries == null ? List.of() : entries;
+    }
+
+    private static boolean contains(List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
+        return entries.stream().anyMatch(entry -> entry.label().equals(candidate.label())
+                && entry.value().equals(candidate.value()));
+    }
+
+    private static boolean fitsIdentifiers(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
+        // Reserve room for semantic working memory within the existing thought budget.
+        return entries.stream().mapToInt(entry -> entry.display().length() + 1).sum()
+                + candidate.display().length() + 1 <= (long) frame.maxTokens() * 2;
+    }
+
+    private static void logIdentifiers(ThoughtFrame frame, int retained, int rejected, int excluded) {
+        if (retained + rejected + excluded > 0) {
+            System.getLogger(ThoughtStack.class.getName()).log(System.Logger.Level.INFO,
+                    "Thought identifiers frame={0} retained={1} rejected={2} excluded={3}",
+                    frame.id(), retained, rejected, excluded);
+        }
+    }
+
+    private static ThoughtFrame updated(ThoughtFrame frame, String content, List<ThoughtFrame.Identifier> entries, Instant updatedAt) {
+        ThoughtFrame withIdentifiers = new ThoughtFrame(frame.id(), frame.name(), frame.context(), frame.maxTokens(),
+                content, updatedAt, entries);
+        int available = (int) Math.max(1, Math.min(Integer.MAX_VALUE,
+                (long) frame.maxTokens() * 4 - withIdentifiers.identifierChars()));
+        return withIdentifiers.withContent(clamp(content, available), updatedAt);
+    }
+
+    private static String clamp(String value, int maxChars) {
         if (value == null) {
             return "";
         }
-        int maxChars = Math.max(1, maxTokens) * 4;
         if (value.length() <= maxChars) {
             return value.strip();
         }
-        return value.substring(0, Math.max(0, maxChars - 12)).strip() + " [truncated]";
+        String suffix = " [truncated]";
+        if (maxChars < suffix.length()) {
+            return value.substring(0, maxChars).strip();
+        }
+        return value.substring(0, maxChars - suffix.length()).strip() + suffix;
     }
 }

@@ -59,8 +59,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .to("direct:architect-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Architect focus.
-                            - repository-architecture: system repo/component repo model is missing, incomplete, or
-                              inconsistent with the current architecture.
+                            - repository-architecture: repo structure or its runnable validation path is missing or broken.
                             - reconcile: an ARCH-assigned Story or Defect needs a status update after verified merge or
                               concrete in-review feedback requiring source changes.
                             - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
@@ -75,6 +74,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                             Prefer concrete implementation/integration over passive review. Choose exactly one value.
                             """))
                     .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                    .filter(exchangeProperty("decision.architect-focus.result").isEqualTo("integration"))
+                        .setHeader(TackHeaders.DECISION, body())
+                    .end()
                     .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}")
                 .end()
                 .end()
@@ -86,7 +88,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         agent-workspace repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
-                        reconciliation, open PRs across known mission repos, and actionable Defects before Stories.
+                        reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
                         Check targeted conversation for a fresh question when needed. Integration candidates outrank new
                         implementation. Report exact locators and evidence without mutation.
                         """))
@@ -108,6 +110,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         exactly one system repository and the justified component repository set. Establish the system
                         repository baseline with README.md, gitops/README.md, docs/architecture.md, and
                         tests/system/README.md so GitOps, system documentation, and behavioral-test ownership are explicit.
+                        Own a runnable integrated validation path in the system repo. Document executable start, readiness,
+                        test and stop commands, component revisions, configuration and dependencies in tests/system/README.md.
+                        Use a sandbox-local runtime where appropriate. Verify startup and a minimal behavior check when
+                        integrated behavior exists. Repair concrete QA runtime blockers within existing scope.
                         Document the component repository map and boundaries in system docs. Initialize component repos
                         with a minimal README/buildable baseline appropriate to the architecture, not speculative features.
                         Prefer <anchor>-service for deployable components that implement/expose APIs. Reserve <anchor>-api
@@ -235,15 +241,19 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and absence of a current product/QA blocker. If safe, merge it immediately and continue to the next
-                        candidate in the same act. If another candidate targets the same repository after a merge, refresh
+                        and applicable repository requirements. A combined pending status with zero checks means no checks
+                        were reported. Apply actual CI and approval requirements and let Gitea enforce repository policy.
+                        If eligible, merge now, including
+                        Architect-authored PRs. Verify the merge and preserve its exact commit for the lifecycle owner.
+                        Continue to the next candidate in the same act. For another PR in the same repository, refresh
                         its PR/base state before deciding. QA test-code PRs in the system repository are first-class.
 
                         Skip unsafe candidates and record concise blocker evidence. If one remaining candidate needs a
                         concrete source-level conflict recovery or small integration patch that does not require product
                         judgment, preserve its exact owner/repo/PR locator for the follow-up recovery decision. Do not
                         require a Kaneo in-review transition, Director approval, QA "green", review-ready phrases,
-                        or chat handoffs. Continue until no immediately safe candidate remains or the tool budget is reached.
+                        or chat handoffs. If a merge is rejected, record the exact repository rejection. Continue until no
+                        immediately safe candidate remains or the tool budget is reached.
                         """))
                 .to("tack:act?id=architect-integration-batch&toolProfile=" + IntegrationToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""

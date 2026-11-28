@@ -85,6 +85,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             """))
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
                             + "active-flow,planning,coordination,complete,wait")
+                    .filter(exchangeProperty("decision.pm-focus.result").isEqualTo("active-flow"))
+                        .setHeader(TackHeaders.DECISION, body())
+                    .end()
                     .toD("direct:pm-focus-${exchangeProperty.decision.pm-focus.result}")
                 .end()
                 .end()
@@ -93,10 +96,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Compare active roster and channel membership. Note unresolved foundations, repo map or project-basics.
-                        Count to-do and in-progress separately for DEV and ARCH. Flag verified workspace access gaps.
-                        Use only enough candidates to choose a focus, such as one ownership gap, validated Defect, changed
-                        review outcome or actionable Epic. Follow its relations as needed. Report unresolved evidence.
+                        Reuse verified foundations and channel parity. Refresh only changed or unresolved evidence.
+                        Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
+                        for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -168,35 +170,24 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         queues, dependency promotions, integration changes, and concrete blockers/handoffs.
                         """))
                 .to("tack:thought-enter?name=pm-active-flow-focus&maxTokens=500")
-                .to("direct:pm-active-flow-loop")
-                .to("direct:pm-awareness")
+                .to("direct:pm-flow")
+                .filter(exchangeProperty("act.pm-flow.outcome").isNotEqualTo("NOOP"))
+                    .to("direct:pm-awareness")
+                .end()
                 .to("tack:thought-exit?name=pm-active-flow-focus");
-
-        from("direct:pm-active-flow-loop")
-                .routeId("pm-active-flow-loop")
-                .setProperty("pmActiveFlowIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("pmActiveFlowIterations").isLessThan(6),
-                        or(exchangeProperty("pmActiveFlowIterations").isEqualTo(0),
-                            exchangeProperty("act.pm-flow.durableProgress").isEqualTo(true))))
-                    .setProperty("pmActiveFlowIterations",
-                            simple("${exchangeProperty.pmActiveFlowIterations}++", Integer.class))
-                    .to("direct:pm-flow")
-                .end();
 
         from("direct:pm-flow")
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Repair Story ownership first and route other kinds to their lifecycle owners. Replenish roughly
-                        2–3 executable to-do Stories per engineer when independent work exists. DEV capacity is separate from ARCH
-                        capacity. Where practical, keep 2–3 active coding units per engineer as well as that buffer.
-                        Count in-review and other integration-only waits outside active coding capacity. Notify the assigned engineer
-                        when a merge or concrete review feedback calls for reconciliation. Keep unrelated work moving.
-                        Start with an actionable Epic's child relations. Find planned Stories with all incoming prerequisites
-                        done. Under a to-do Epic seed only its first executable Story. A to-do, in-progress, in-review or done
-                        Story already satisfies the seed.
-                        Assign the persistent engineer before promoting to-do, even without an AgentRun.
-                        Repair an incorrect or cyclic relation only after verifying its ID, direction and consequences. Preserve
-                        valid dependencies and continue independent work. Archive obsolete Stories with a reason when warranted.
+                        Resolve the selected Story, dependency, handoff, or engineer queue gap. Read its verified locator and
+                        relevant Epic child relations. Stop after that intervention or report no action; skip a board-wide audit.
+                        Keep independent DEV and ARCH ready buffers of roughly 2–3 to-do Stories where work exists. Count
+                        in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
+                        Promote planned Stories only when prerequisites are done and persistent ownership is verified.
+                        Beneath a to-do Epic, seed only the first executable Story. An existing to-do, in-progress, in-review
+                        or done Story already satisfies that seed. Verify relation ID, direction and impact before repairing
+                        a bad edge. Archive obsolete Stories with a reason when warranted.
+                        Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 

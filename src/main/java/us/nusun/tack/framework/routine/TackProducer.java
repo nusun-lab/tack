@@ -21,7 +21,9 @@ public class TackProducer extends DefaultProducer {
                     requiredParameter("id", endpoint.getId(), operation),
                     consumeRequiredHeader(exchange, TackHeaders.PROMPT, operation),
                     endpoint.getToolProfile(),
-                    endpoint.getLane()));
+                    endpoint.getLane(),
+                    exchange.getMessage().removeHeader(TackHeaders.DECISION) instanceof DecisionResult decision
+                            ? decision : null));
             case "decide" -> executor.decide(exchange, new PrimitiveExecutor.DecideRequest(
                     requiredParameter("id", endpoint.getId(), operation),
                     consumeRequiredHeader(exchange, TackHeaders.PROMPT, operation),

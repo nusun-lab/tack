@@ -4,7 +4,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
-import us.nusun.tack.example.tool.SourceControlToolProfile;
 import us.nusun.tack.example.tool.SourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
@@ -141,12 +140,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
                 .setProperty("decision.developer-has-work.result", constant("no"))
-                .setProperty("devSourceCloseoutAllowed", constant(false))
                 .to("direct:dev-work-selection")
                 .choice()
                     .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
                         .to("direct:dev-implementation-loop")
-                        .to("direct:dev-work-closeout-dispatch")
+                        .to("direct:dev-work-closeout-no-source")
                     .otherwise()
                         .to("direct:dev-no-work-closeout")
                 .end();
@@ -227,7 +225,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("devProductiveIterations",
                             simple("${exchangeProperty.devProductiveIterations}++", Integer.class))
                     .setProperty("devImplementationMadeProgress", constant(false))
-                    .setProperty("devSourceCloseoutAllowed", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Current developer work unit: one selected defect or story,
                             real Kaneo state, Epic acceptance, topology question when applicable, source evidence, patch/PR,
@@ -239,20 +236,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .choice()
                         .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
                             .to("direct:dev-implementation-loop")
-                            .to("direct:dev-work-closeout-dispatch")
+                            .to("direct:dev-work-closeout-no-source")
                         .otherwise()
                             .to("direct:dev-no-work-closeout")
                     .end()
                     .to("tack:thought-exit?name=dev-cycle")
-                .end();
-
-        from("direct:dev-work-closeout-dispatch")
-                .routeId("dev-work-closeout-dispatch")
-                .choice()
-                    .when(exchangeProperty("devSourceCloseoutAllowed").isEqualTo(true))
-                        .to("direct:dev-work-closeout")
-                    .otherwise()
-                        .to("direct:dev-work-closeout-no-source")
                 .end();
 
         from("direct:dev-team-chat-sync")
@@ -284,7 +272,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
                         Verify the Epic relation, acceptance intent and that incoming prerequisites are done. The first
                         assigned executable Story is actionable under a to-do Epic as well as an in-progress Epic.
-                        For a topology investigation require an explicit technical question.
+                        Record the selected task’s repository, implementation intent, expected validation and relevant feedback.
+                        For a topology investigation require an explicit technical question and affected items.
                         To-do plus assignment is the complete PM handoff. Claim the selected to-do task using update_task_status.
                         If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.
                         """))
@@ -316,12 +305,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             evidence, and technical finding when applicable.
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Reuse the selected task, verified classification and Epic context. Read only missing details:
-                            implementation intent, exact repository, validation target, or newer feedback. Preserve any concrete
-                            blocker for the role that can resolve it.
-                            """))
-                    .to("tack:act?id=dev-task-context-read&toolProfile=" + EngineeringWorkToolProfile.ID)
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Is selected source-work context valid enough to perform assigned work? Normal delivery requires
                             assignment, exact defect/story classification, Epic acceptance, repository locator,
@@ -363,17 +346,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                             .setProperty("devImplementationStepProgress", constant(true))
                                     .end().endChoice()
                                 .otherwise()
-                                    .setProperty("devSourceCloseoutAllowed", constant(true))
                                     .setHeader(TackHeaders.PROMPT, constant("""
-                                            Read only direct product-acceptance links and existing source needed for this child. Identify
-                                            one coherent next patch and validation target. The Architect-established
-                                            repository baseline must already exist; do not initialize repository structure
-                                            here. If newer concrete review feedback requires source refresh, inspect the
-                                            existing task branch/PR against the current baseline. Stop when patch is clear.
-                                            """))
-                                    .to("tack:act?id=dev-source-context-plan&toolProfile=" + SourceControlToolProfile.ID)
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                        Apply exactly one coherent source-control patch for the selected implementation
+                                        Read the source and current feedback needed to plan and apply one coherent patch for the selected implementation
                                         child in the existing Architect-established repository. Use/create the task branch,
                                         validate changed behavior locally when practical, commit, push, and create/update one PR;
                                         avoid duplicate PRs. Do not initialize or provision repository architecture. Do not
@@ -385,6 +359,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         blocker evidence for Product Owner/PM. Do not create replacement
                                         tasks or branches merely to advance workflow. If the complete slice already exists on
                                         the integrated base, verify the exact commit and run required checks instead of creating an empty PR.
+                                        Include lasting documentation in the same patch when needed. Confirm the current branch/head,
+                                        exact PR state, checks actually run and any gaps before handing off.
                                         """))
                                     .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
                                     .choice()
@@ -392,12 +368,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                             .setProperty("devImplementationMadeProgress", constant(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
                                     .end()
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                            Check fresh validation/reviewability evidence: changed files, current branch/head, exact PR
-                                            state, tests/validation actually run, and limitations.
-                                            Do not claim validation that did not occur.
-                                            """))
-                                    .to("tack:act?id=dev-validation-step&toolProfile=" + SourceControlToolProfile.ID)
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Record exact owner/repo/PR, head and validation on the selected task. Move it to in-review
                                         when fresh Gitea evidence shows an open implementation PR with credible validation. Record
@@ -413,7 +383,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .end()
                             .end().endChoice()
                         .otherwise()
-                            .setProperty("devSourceCloseoutAllowed", constant(false))
                             .setHeader(TackHeaders.PROMPT, constant("""
                                     Do not touch source. Keep selected child in-progress and add one concise evidence
                                     comment naming the observed gap and its owner. Architect owns any missing or incorrect main
@@ -442,15 +411,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .end()
                     .to("tack:thought-exit?name=dev-implementation")
                 .end();
-
-        from("direct:dev-work-closeout")
-                .routeId("dev-work-closeout")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Make one focused documentation improvement only when it preserves durable engineering knowledge
-                        for this valid implementation work. Do not create activity logs.
-                        """))
-                .to("tack:act?id=dev-documentation-closeout&toolProfile=" + SourceControlWriteToolProfile.ID)
-                .to("direct:dev-work-closeout-no-source");
 
         from("direct:dev-work-closeout-no-source")
                 .routeId("dev-work-closeout-no-source")

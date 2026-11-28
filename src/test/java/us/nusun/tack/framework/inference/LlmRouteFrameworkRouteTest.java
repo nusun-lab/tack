@@ -1,6 +1,8 @@
 package us.nusun.tack.framework.inference;
 
 import dev.langchain4j.service.Result;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import org.apache.camel.CamelContext;
 import org.apache.camel.CamelExecutionException;
 import org.apache.camel.Exchange;
@@ -30,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -227,6 +230,26 @@ class LlmRouteFrameworkRouteTest {
     }
 
     @Test
+    void workerReturnsSuccessfulRawEvidenceToTheWaitingCallerWithoutPublishingIt() throws Exception {
+        var replies = new InFlightReplyManager();
+        var kafka = new StubKafkaComponent();
+        try (var context = context(replies, kafka, fakeAgentFactory())) {
+            context.start();
+            var queued = FrameworkFixtures.queuedJob(new LlmJobEnvelope(null, "low-pass", LlmPassType.ACTION,
+                    "test", "test", 0, "Inspect", null, null, Map.of(), null));
+            replies.register(queued.jobId());
+            emitWorkerRequest(kafka, TestJson.write(queued), () -> {});
+
+            var reply = replies.awaitReply(queued.jobId(), 100);
+            assertTrue(reply.evidence().containsLocator("Exact-Id-2948"));
+            assertFalse(reply.evidence().containsLocator("Guessed-Id-2948"));
+            var wire = kafka.sentTo("test.llm.replies.low").getFirst().getIn().getBody(String.class);
+            assertFalse(wire.contains("Exact-Id-2948"));
+            assertFalse(wire.contains("Guessed-Id-2948"));
+        }
+    }
+
+    @Test
     void failedOffsetCommitCannotClaimOrExecuteTheJob() throws Exception {
         InFlightReplyManager replies = new InFlightReplyManager();
         StubKafkaComponent kafka = new StubKafkaComponent();
@@ -356,6 +379,14 @@ class LlmRouteFrameworkRouteTest {
 
             @Override
             public Agent createAgent(Exchange exchange) {
+                if (LlmExecutionContext.require(exchange).passType() == LlmPassType.ACTION) {
+                    var memory = MessageWindowChatMemory.withMaxMessages(8);
+                    memory.add(ToolExecutionResultMessage.builder().id("ok").toolName("inspect").isError(false)
+                            .text("Exact-Id-2948").build());
+                    memory.add(ToolExecutionResultMessage.builder().id("failed").toolName("inspect").isError(true)
+                            .text("Guessed-Id-2948").build());
+                    exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
+                }
                 return (aiAgentBody, toolProvider) -> Result.<String>builder()
                         .content("{\"result\":\"worker-ok\"}")
                         .build();

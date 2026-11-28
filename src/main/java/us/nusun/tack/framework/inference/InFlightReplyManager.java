@@ -39,6 +39,10 @@ public class InFlightReplyManager {
     }
 
     public LlmJobResult await(UUID jobId, long timeoutMs) throws Exception {
+        return awaitReply(jobId, timeoutMs).result();
+    }
+
+    Reply awaitReply(UUID jobId, long timeoutMs) throws Exception {
         Pending pending = pending(jobId);
         if (pending == null) {
             throw new IllegalStateException("No in-flight reply registered for " + jobId);
@@ -70,9 +74,13 @@ public class InFlightReplyManager {
     }
 
     public void complete(LlmJobResult result) {
+        complete(result, ActionEvidence.EMPTY);
+    }
+
+    void complete(LlmJobResult result, ActionEvidence evidence) {
         Pending pending = pending(result.jobId());
         if (pending != null) {
-            pending.result.complete(result);
+            pending.result.complete(new Reply(result, evidence));
         }
     }
 
@@ -99,9 +107,11 @@ public class InFlightReplyManager {
         }
     }
 
+    record Reply(LlmJobResult result, ActionEvidence evidence) {}
+
     private static final class Pending {
         private final String agentRunId;
-        private final CompletableFuture<LlmJobResult> result = new CompletableFuture<>();
+        private final CompletableFuture<Reply> result = new CompletableFuture<>();
         private boolean claimed;
 
         private Pending(String agentRunId) {

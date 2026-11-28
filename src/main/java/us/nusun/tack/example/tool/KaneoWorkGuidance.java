@@ -11,7 +11,9 @@ final class KaneoWorkGuidance {
     static final String TASKS = """
             Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
             (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
-            Search titles or subjects with search (type=tasks, workspaceId, projectId, distinctive q, small limit).
+            For a known title or subject, use search with both exact workspaceId (required at runtime) and
+            projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues
+            and attached labels for classification.
             Read linked IDs and status without descriptions via get_task_relations.
             Count with filtered list_tasks, limit=1 and pagination.total. For queues filter by assigneeId, status
             and priority as needed. Stop after enough candidates from small pages.
@@ -22,8 +24,9 @@ final class KaneoWorkGuidance {
 
     static final String LIFECYCLE = """
             Use planned, to-do, in-progress, in-review and done. In-review is for Stories, Tests and Defects
-            awaiting source integration and does not occupy active coding capacity. Gitea is authoritative for
-            PR state and merge eligibility. Epic acceptance remains with PO. Only done satisfies completed-work
+            awaiting source integration. Gitea owns merge state. PM prepares and assigns work. Engineers claim and
+            reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
+            with evidence for the actual behavior. PO owns Epic activation and acceptance. Only done satisfies
             prerequisites. Archive abandoned work with a reason. Use dedicated status and assignment tools.
             Relations point from Epic to child (subtask) or prerequisite to dependent (blocks).
             """;

@@ -5,6 +5,7 @@ import static us.nusun.tack.framework.FrameworkText.firstNonBlank;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.memory.ChatMemory;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.Body;
 import org.apache.camel.Exchange;
@@ -29,9 +30,13 @@ public class LlmRouteSupport {
         public LlmAvailabilityException(String message, Throwable cause) { super(message, cause); }
     }
 
-    public static final class LlmResponseException extends RuntimeException {
+    public static class LlmResponseException extends RuntimeException {
         public LlmResponseException(String message) { super(message); }
         public LlmResponseException(String message, Throwable cause) { super(message, cause); }
+    }
+
+    public static final class MalformedStructuredOutputException extends LlmResponseException {
+        public MalformedStructuredOutputException(String message, Throwable cause) { super(message, cause); }
     }
 
     private final ObjectMapper objectMapper;
@@ -67,7 +72,11 @@ public class LlmRouteSupport {
         var invocation = LlmExecutionContext.require(exchange);
         try {
             exchange.removeProperty(REGISTERED);
-            return inFlightReplyManager.await(invocation.jobId(), timeoutMs);
+            var reply = inFlightReplyManager.awaitReply(invocation.jobId(), timeoutMs);
+            if (invocation.passType() == LlmPassType.ACTION) {
+                exchange.setProperty(ActionEvidence.PROPERTY, reply.evidence());
+            }
+            return reply.result();
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -105,7 +114,9 @@ public class LlmRouteSupport {
         var body = exchange.getMessage().getBody();
         LlmJobResult result = body instanceof LlmJobResult completed ? completed : deadLetterFactory.failedLlmResult(exchange);
         exchange.getMessage().setBody(result);
-        inFlightReplyManager.complete(result);
+        ChatMemory memory = exchange.getProperty(ActionEvidence.RAW_MEMORY_PROPERTY, ChatMemory.class);
+        exchange.removeProperty(ActionEvidence.RAW_MEMORY_PROPERTY);
+        inFlightReplyManager.complete(result, memory == null ? ActionEvidence.EMPTY : ActionEvidence.from(memory.messages()));
         if (result.status() == LlmJobStatus.FAILED) {
             LOG.warnf("LLM execution failed: %s reason=%s", workerContext(exchange), result.error());
         } else {
@@ -160,7 +171,7 @@ public class LlmRouteSupport {
         try {
             response = SchemaContract.readJson(objectMapper, result.content());
         } catch (JsonProcessingException e) {
-            throw new LlmResponseException(
+            throw new MalformedStructuredOutputException(
                     "LLM response failure: reason=malformed-structured-output "
                             + agentResponseContext(exchange)
                             + " responseChars=" + result.content().length()
@@ -170,7 +181,7 @@ public class LlmRouteSupport {
         try {
             contract.validate(response);
         } catch (IllegalArgumentException failure) {
-            throw new LlmResponseException(failure.getMessage() + " " + agentResponseContext(exchange), failure);
+            throw new MalformedStructuredOutputException(failure.getMessage() + " " + agentResponseContext(exchange), failure);
         }
     }
 

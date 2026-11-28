@@ -165,7 +165,11 @@ Use `TackHeaders.PROMPT` (`TackPrompt`) for act, decide, and create. Use `TackHe
 
 `act` requires an active thought. It stores a `StepResult` in the body and exposes `act.<id>.outcome`, `durableProgress`, `confidence`, and `summary` under the same prefix. `decide` stores its structured result under `decisions.<id>` and the chosen value under `decision.<id>.result`. `create` returns JSON text in the body and stores a `CreateResult` under `creates.<id>`. Any subsequent primitive may change the body.
 
-`thought-exit` pops an empty child or root directly. If a populated child's consolidation fails, the frames remain intact so route-level error handling can retry or fail safely. See [tool-pass safety](architecture.md#tool-pass-safety) for transcript limits and repetition guards.
+To pass a chosen target and rationale, set `TackHeaders.DECISION` to the `DecisionResult` immediately before dispatching to the selected Act. The Act consumes the header once. The decision's result still controls the branch.
+
+Use `durableProgress` for loops that require a confirmed change or a new executed test result. A read can update working memory without continuing a progress loop.
+
+`thought-exit` pops an empty child or root directly. A malformed synthesis or consolidation response gets one tool-free retry. If it still fails, the previous frames and any completed Act report remain available. See [tool-pass safety](architecture.md#tool-pass-safety) for transcript limits and repetition guards.
 
 ### Give a routine tools
 

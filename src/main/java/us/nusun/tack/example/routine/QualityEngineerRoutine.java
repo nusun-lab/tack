@@ -180,8 +180,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-test-execute")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Execute the selected Test against current integrated source using the system repository test path.
-                        Local sandbox execution is evidence for behavior it directly exercises. Record exact integrated
-                        revisions, commands, results and any behavior that requires external deployment.
+                        Follow tests/system/README.md to launch the integrated runtime, verify readiness and run the
+                        selected behavioral checks. Record revision, command, expected and observed behavior, and stop
+                        what you started. If readiness fails, keep the Test open and give Architect the failing prerequisite.
+                        A component check counts only when it directly proves the required behavior on integrated source.
                         """))
                 .to("tack:act?id=qa-test-execution-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
@@ -219,11 +221,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        If the selected Defect and merged fix are verified, retest the integrated source locally or in an
-                        available target environment using the system-repo behavior test. Add a focused regression test when the defect exposes missing durable
-                        coverage. If the retest creates a required QA PR, preserve its exact locator and treat closure as
-                        pending until it integrates. Preserve exact
-                        execution evidence. Do not create a repository or alter product intent.
+                        Retest the original failure on the verified merged revision using the same system runtime path as
+                        Test execution. Check readiness first. Record a failed or unavailable retest and route a runtime
+                        blocker to Architect. A passing component check counts only if it directly reproduces and exercises
+                        the original failure and required acceptance. Add missing regression coverage and await integration
+                        of any required QA PR before closing. Preserve exact execution evidence.
                         """))
                 .to("tack:act?id=qa-defect-retest-execution&toolProfile=" + QualitySourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
