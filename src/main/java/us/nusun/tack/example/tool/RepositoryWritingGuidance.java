@@ -10,6 +10,6 @@ final class RepositoryWritingGuidance {
 
     static final String REPOSITORY_GUIDANCE = DISCOVERY + """
             Use the returned clone_url and reuse the checkout under /sandbox/repos, task branch and PR.
-            Validate in the sandbox. Link the exact Kaneo project and ticket in task PRs. Merge through integration.
+            Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs. Merge through integration.
             """;
 }

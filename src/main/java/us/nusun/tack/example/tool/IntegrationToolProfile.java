@@ -32,8 +32,10 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "list_workspaces",
                         "list_projects",
                         "list_tasks",
+                        "search",
                         "get_task",
                         "get_task_by_ticket_id",
+                        "get_task_relations",
                         "list_task_comments")
                 .allowTools(GiteaMcpServer.ID,
                         "search_repos",

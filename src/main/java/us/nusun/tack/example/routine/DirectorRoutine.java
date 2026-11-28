@@ -106,9 +106,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         - Verify the mission system repository and the component repositories in Architect's documented map.
                           A single deployable component is sufficient when the map calls for one. Repository readiness is a gate
                           for DEV and QA only.
-                        - Find a PO-owned Epic in to-do or in-progress. Match the PO's roster Kaneo email to the exact member ID.
-                          Use list_tasks on the mission project filtered by that assignee and each relevant status. The exact
-                          attached epic label establishes classification.
+                        - Verify one PO-owned Epic in to-do or in-progress. Reuse the PO's exact Kaneo member ID or resolve
+                          it by roster email. Use small assignee/status pages and stop at an attached epic label.
 
                         When evaluating DEV and QA, resolve both gates. Record each as verified ready, verified missing, or unknown,
                         with evidence. Preserve existing verified readiness and exact locators.

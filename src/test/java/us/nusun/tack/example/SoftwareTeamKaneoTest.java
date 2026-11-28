@@ -87,24 +87,25 @@ class SoftwareTeamKaneoTest {
         var chat = new MattermostMcpServer("");
         assertTools(new WorkspaceReadonlyToolProfile(kaneo, gitea, chat), """
                 whoami list_workspaces list_workspace_members list_projects get_project list_project_columns
-                list_tasks get_task get_task_by_ticket_id get_task_relations list_task_comments list_task_activity
+                list_tasks search get_task get_task_by_ticket_id get_task_relations list_task_comments list_task_activity
                 """);
         assertTools(new WorkspaceCoordinationToolProfile(kaneo, chat), """
                 whoami list_workspaces list_workspace_members list_projects get_project create_project update_project
                 list_project_columns
                 """);
         assertTools(new ProductOwnershipToolProfile(kaneo), """
-                whoami list_workspaces list_projects list_workspace_members list_tasks get_task get_task_relations list_task_comments create_task
+                whoami list_workspaces list_projects list_workspace_members list_tasks search get_task get_task_by_ticket_id
+                get_task_relations list_task_comments create_task
                 create_label update_task update_task_status update_task_assignee create_task_relation create_task_comment
                 """);
         assertTools(new DeliveryManagementToolProfile(kaneo, gitea), """
-                whoami list_workspaces list_projects list_workspace_members list_tasks get_task get_task_by_ticket_id get_task_relations
+                whoami list_workspaces list_projects list_workspace_members list_tasks search get_task get_task_by_ticket_id get_task_relations
                 list_task_comments create_task create_label update_task update_task_status update_task_assignee
                 create_task_relation delete_task_relation create_task_comment
                 """);
         var engineering = new EngineeringWorkToolProfile(kaneo, gitea);
         assertTools(engineering, """
-                whoami list_workspaces list_projects list_tasks get_task get_task_by_ticket_id get_task_relations list_task_comments
+                whoami list_workspaces list_projects list_tasks search get_task get_task_by_ticket_id get_task_relations list_task_comments
                 update_task_status create_task_comment
                 """);
         assertEquals(Set.of("search_repos", "list_pull_requests", "pull_request_read"),
@@ -113,12 +114,12 @@ class SoftwareTeamKaneoTest {
         assertEquals(Set.of("search_repos", "list_pull_requests", "pull_request_read"),
                 quality.toolProfiles().getFirst().policies().get("gitea").allowed());
         assertTools(quality, """
-                whoami list_workspaces list_projects list_workspace_members list_tasks get_task get_task_by_ticket_id get_task_relations
+                whoami list_workspaces list_projects list_workspace_members list_tasks search get_task get_task_by_ticket_id get_task_relations
                 list_task_comments create_task create_label update_task update_task_status update_task_assignee
                 create_task_relation create_task_comment
                 """);
         assertTools(new IntegrationToolProfile(kaneo, gitea), """
-                whoami list_workspaces list_projects list_tasks get_task get_task_by_ticket_id list_task_comments
+                whoami list_workspaces list_projects list_tasks search get_task get_task_by_ticket_id get_task_relations list_task_comments
                 """);
     }
 
@@ -175,7 +176,7 @@ class SoftwareTeamKaneoTest {
                     "in-review and other integration-only waits outside active coding capacity", "all incoming prerequisites done",
                     "first executable Story", "before promoting to-do, even without an AgentRun");
             assertGuidance(context, "pm-planning", "bounded investigation Story", "first executable Story beneath a to-do Epic",
-                    "Leave further queue replenishment to active flow", "verify assignment before promoting",
+                    "Read its Gherkin and child relations", "Leave further queue replenishment to active flow", "verify assignment before promoting",
                     "miles@example.test", "avery@example.test");
             assertFalse(headers(context, "pm-planning", TackHeaders.PROMPT).contains("miles-test-token"));
             assertGuidance(context, "pm-bootstrap", "in-review and done", "native virtual buckets");
@@ -315,6 +316,15 @@ class SoftwareTeamKaneoTest {
         assertEquals(Set.of(tools.strip().split("\\s+")), policy.allowed(), profile.id());
         assertFalse(policy.allowAll(), profile.id());
         assertFalse(profile.allowsTool("kaneo", "delete_task"), profile.id());
+        if (profile.allowsTool("kaneo", "search")) {
+            String guidance = profile.promptGuidance().replaceAll("\\s+", " ");
+            for (String retrieval : List.of("Known taskId: get_task", "BLUEBIRD-14 for bluebird",
+                    "get_task_by_ticket_id with exact projectId", "type=tasks, workspaceId, projectId",
+                    "get_task_relations", "limit=1 and pagination.total", "Only attached list labels",
+                    "Page tasks and related metadata independently", "empty sibling columns leave other evidence unknown")) {
+                assertTrue(guidance.contains(retrieval), profile.id() + ": " + retrieval);
+            }
+        }
     }
 
     private static String headers(DefaultCamelContext context, String route, String name) {

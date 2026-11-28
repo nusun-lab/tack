@@ -27,9 +27,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
     public ProjectManagerRoutine(PersonaAccounts accounts) {
         engineeringIdentities = """
 
-                Resolve persistent engineers by exact Kaneo account email, then use their returned user IDs.
-                DEV uses %s and ARCH uses %s.
-                An unconfigured or unmatched email is a provisioning blocker.
+                Reuse verified engineer IDs. Resolve missing IDs by exact Kaneo email: DEV %s, ARCH %s.
+                Unconfigured or unmatched accounts are provisioning blockers.
                 """.formatted(accounts.accounts().get("miles").email().orElse("unconfigured"),
                 accounts.accounts().get("avery").email().orElse("unconfigured"));
     }
@@ -94,14 +93,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse verified mission locators. First compare the active mission roster with fresh shared-channel membership.
-                        Verify persistent Kaneo workspace identities by exact configured email when unresolved. Report missing access as
-                        a provisioning blocker. Check project, native lifecycle and channel readiness.
-                        Then assess the documented repository map, docs/project-basics.md, and to-do and in-progress Epic coverage.
-                        Filter assigned to-do and in-progress separately for DEV and ARCH. Check in-review for changed PR outcomes,
-                        outside both queue and coding counts. Identify assignment gaps, validated Defects, and the best eligible
-                        planned Story candidates under in-progress Epics or a to-do Epic where delivery has yet to start.
-                        Inspect dependencies and PRs only for candidates that matter. Report facts and unresolved evidence.
+                        Compare active roster and channel membership. Note unresolved foundations, repo map or project-basics.
+                        Count to-do and in-progress separately for DEV and ARCH. Flag verified workspace access gaps.
+                        Use only enough candidates to choose a focus, such as one ownership gap, validated Defect, changed
+                        review outcome or actionable Epic. Follow its relations as needed. Report unresolved evidence.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -116,8 +111,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse or create one private mission project in Tack Software Team and one private Mattermost mission channel.
-                        Use the unique mission anchor in both names. Verify default columns include to-do, in-progress,
-                        in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
+                        Use the unique mission anchor in both names. Check defaults with list_project_columns: to-do,
+                        in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
                         Verify Kaneo membership by exact persona email and report any missing workspace access as a platform
                         provisioning blocker. Reconcile the channel with the current active roster and verify access.
                         Post a concise kickoff with the Kaneo project locator when first making the channel usable.
@@ -191,14 +186,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-flow")
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Restore assigned delivery across in-progress Epics. Repair Story ownership first and route other kinds to
-                        their lifecycle owners. Replenish roughly 2–3 executable to-do Stories per engineer when independent work
-                        exists. DEV capacity is separate from ARCH capacity. Where practical, keep 2–3 active coding units
-                        per engineer as well as that buffer.
+                        Repair Story ownership first and route other kinds to their lifecycle owners. Replenish roughly
+                        2–3 executable to-do Stories per engineer when independent work exists. DEV capacity is separate from ARCH
+                        capacity. Where practical, keep 2–3 active coding units per engineer as well as that buffer.
                         Count in-review and other integration-only waits outside active coding capacity. Notify the assigned engineer
                         when a merge or concrete review feedback calls for reconciliation. Keep unrelated work moving.
-                        Find eligible planned Stories with all incoming prerequisites done. Under a to-do Epic, seed only its
-                        first executable Story. A to-do, in-progress, in-review or done Story already satisfies the seed.
+                        Start with an actionable Epic's child relations. Find planned Stories with all incoming prerequisites
+                        done. Under a to-do Epic seed only its first executable Story. A to-do, in-progress, in-review or done
+                        Story already satisfies the seed.
                         Assign the persistent engineer before promoting to-do, even without an AgentRun.
                         Repair an incorrect or cyclic relation only after verifying its ID, direction and consequences. Preserve
                         valid dependencies and continue independent work. Archive obsolete Stories with a reason when warranted.
@@ -230,8 +225,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-planning")
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the Architect's system and component map to decompose to-do and in-progress PO-owned Epics.
-                        Read the selected Epic's Gherkin and create or refine only missing implementation Stories.
+                        Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
+                        Use the Architect's repository map to create or refine only missing implementation Stories.
                         Create each Story planned with its story label and one subtask relation from the Epic. Record repository
                         and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
@@ -240,8 +235,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Prepare independent slices for DEV (component work) and ARCH (system or cross-component work). Keep future
                         Stories planned. Once evidence, dependencies and ownership are settled, assign and promote the first
                         executable Story beneath a to-do Epic with no prepared or started executable Story. Reuse and repair
-                        partially prepared Stories. Leave further queue replenishment to active flow. Resolve the exact persistent
-                        Kaneo assignee by configured email and verify assignment before promoting, regardless of AgentRun presence.
+                        partially prepared Stories. Leave further queue replenishment to active flow. Reuse the persistent
+                        Kaneo assignee and verify assignment before promoting, regardless of AgentRun presence.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-planning&toolProfile=" + DeliveryManagementToolProfile.ID);
 

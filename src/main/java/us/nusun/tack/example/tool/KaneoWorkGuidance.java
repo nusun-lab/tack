@@ -4,17 +4,20 @@ final class KaneoWorkGuidance {
     private KaneoWorkGuidance() {}
 
     static final String PROJECT = """
-            Resolve the Tack Software Team workspace and match the current mission anchor to the project name and slug.
-            Reuse verified IDs. Recover an absent or rejected locator with list_workspaces or list_projects. Ambiguous
-            matches require evidence before writes. Project inventory may show empty columns. Verify the board with
-            list_project_columns or list_tasks and retain verified defaults.
+            Keep verified locators in thought. Refresh only what the act needs. Match the mission anchor in Tack Software Team.
+            Recover missing or rejected scope via list_workspaces or list_projects.
             """;
 
     static final String TASKS = """
-            Filter task lists by project, status slug and exact assignee as needed. Resolve your user with whoami
-            and match teammates by configured email when member discovery is available. Keep IDs, slugs and tickets
-            distinct. Use list labels for classification and follow task and related pages independently as needed.
-            Fetch targeted detail for deferred descriptions or unverified context.
+            Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
+            (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
+            Search titles or subjects with search (type=tasks, workspaceId, projectId, distinctive q, small limit).
+            Read linked IDs and status without descriptions via get_task_relations.
+            Count with filtered list_tasks, limit=1 and pagination.total. For queues filter by assigneeId, status
+            and priority as needed. Stop after enough candidates from small pages.
+            Only attached list labels establish classification. Page tasks and related metadata independently.
+            Omitted results, partial pages and empty sibling columns leave other evidence unknown. Narrow the next read.
+            Use whoami for self and configured email for teammate lookup where granted.
             """;
 
     static final String LIFECYCLE = """
