@@ -78,6 +78,9 @@ class TackComponentContractTest {
             assertTrue(synthesis.contains("Current state, Open conditions"));
             assertTrue(synthesis.contains("Replace every retained value with its label"));
             assertTrue(synthesis.contains("Drop any old locator inventory"));
+            assertTrue(synthesis.contains("even if old prose already mentions it"));
+            assertTrue(synthesis.contains("one bare value copied verbatim"));
+            assertTrue(synthesis.contains("drop the unverified copy"));
             assertTrue(synthesis.contains("Evaluate only the latest act"));
             assertFalse(llm.requests.get(1).prompt().contains("\"durableProgress\":true"));
             assertFalse(llm.requests.get(1).prompt().contains("t_"));
@@ -335,7 +338,7 @@ class TackComponentContractTest {
                 assertTrue(request.prompt().contains("one plain-text paragraph with inline labels in `content`"));
                 assertTrue(request.prompt().contains("Current state, Open conditions"));
                 assertTrue(request.prompt().contains("Keep relevant established facts unless new evidence warrants a correction"));
-                assertTrue(request.prompt().contains("Omit internal thought identifiers"));
+                assertTrue(request.prompt().contains("omit internal thought identifiers"));
                 return "{\"content\":\"root memory after turn " + consolidation + " " + locator + "\"}";
             }
         });
@@ -447,6 +450,9 @@ class TackComponentContractTest {
             assertTrue(llm.requests.getLast().prompt().contains("[1] parent locator = Id-20"));
             assertTrue(llm.requests.getLast().prompt().contains("[2] child locator = Id-21"));
             assertTrue(llm.requests.getLast().systemPrompt().contains("Exact parent and child reference values and lists belong outside"));
+            assertTrue(llm.requests.getLast().prompt().contains("Return empty arrays"));
+            assertTrue(llm.requests.getLast().prompt().contains("only when supplied evidence shows it is obsolete or incorrect"));
+            assertTrue(llm.requests.getLast().prompt().contains("only when it is irrelevant to the parent's purpose"));
             assertEquals("graduated parent", stack.leaf().content());
             assertEquals(List.of(parentId, childId), stack.leaf().identifiers());
             assertEquals(1, stack.frames().size());

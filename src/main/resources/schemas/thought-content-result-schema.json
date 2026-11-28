@@ -8,12 +8,12 @@
     },
     "invalidateParentIdentifiers": {
       "type": "array",
-      "description": "Parent reference numbers invalidated by evidence. Omission preserves parent references.",
+      "description": "Parent reference numbers shown obsolete or incorrect by supplied evidence. Default to an empty array. Prose edits do not invalidate references.",
       "items": {"type": "integer", "minimum": 1}
     },
     "excludeChildIdentifiers": {
       "type": "array",
-      "description": "Child reference numbers outside the parent's purpose. Omission preserves child references.",
+      "description": "Child reference numbers whose resources are irrelevant to the parent's purpose. Default to an empty array. Finished work or omission from prose is insufficient.",
       "items": {"type": "integer", "minimum": 1}
     }
   },

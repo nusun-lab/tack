@@ -23,12 +23,12 @@
     },
     "identifiers": {
       "type": "array", "maxItems": 12,
-      "description": "New exact locators needed for this thought, supported by original successful tool results. Omit credentials and entries already retained.",
+      "description": "Capture newly verified reusable locators here, including those mentioned only in prior prose. Use an empty list only when there are none. Omit credentials and structured entries already retained.",
       "items": {
         "type": "object",
         "properties": {
-          "label": {"type": "string", "minLength": 1, "maxLength": 80},
-          "value": {"type": "string", "minLength": 1, "maxLength": 256}
+          "label": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Describe what the locator identifies."},
+          "value": {"type": "string", "minLength": 1, "maxLength": 256, "description": "One bare exact locator copied verbatim from a successful tool result. Omit display names, added punctuation, and other locators."}
         },
         "required": ["label", "value"],
         "additionalProperties": false

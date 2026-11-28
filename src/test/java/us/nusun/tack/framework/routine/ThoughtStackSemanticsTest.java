@@ -111,6 +111,8 @@ class ThoughtStackSemanticsTest {
         stack.push(frame("root", 25));
         capture(stack, List.of(candidate("project", "Kx41_Z"), candidate("wrong case", "kx41_z"),
                 candidate("inserted", "Kxx41_Z"), candidate("substring", "Kx41"),
+                candidate("compound project", "Demo project (Kx41_Z)"),
+                candidate("wrong glyph", "Kx4l_Z"),
                 candidate("echo from failed request", "Guessed-55"),
                 candidate("API key", "sensitive-abc"), candidate("task", "ABC-14"),
                 candidate("deliberately lengthy label to make this entry exceed the reference budget", "AbQ-39")));

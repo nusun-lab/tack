@@ -160,9 +160,11 @@ final class PrimitivePrompts {
 
                 Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
-                Put newly captured locators from successful tool results in `identifiers` with label and exact value. Refer to these by label in `content` too.
-                Use an empty array when there are no new locators.
-                Use `invalidateIdentifiers` only for existing reference numbers invalidated by evidence. Omit credentials.
+                Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
+                Use one descriptive label and one bare value copied verbatim from successful evidence. Put names and associations in the label or prose. Capture a useful alternate locator as its own entry.
+                Use labels in `content` and keep the locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
+                Return an empty array only when there is no new reusable locator. Omit credentials.
+                Use `invalidateIdentifiers` only for existing references superseded or disproved by evidence.
                 """.formatted(
                 missionLevelContext(exchange),
                 safeText(request.id()),
@@ -262,8 +264,9 @@ final class PrimitivePrompts {
 
                 Start with the existing parent thought. Incorporate child evidence relevant to the parent's purpose.
                 %s
-                Optionally list obsolete parent reference numbers in `invalidateParentIdentifiers` and child references
-                outside the parent's purpose in `excludeChildIdentifiers`. Omit internal thought identifiers.
+                Keep references by default. Return empty arrays for `invalidateParentIdentifiers` and `excludeChildIdentifiers` unless there is a specific reason to remove an entry.
+                Invalidate a parent reference only when supplied evidence shows it is obsolete or incorrect. Exclude a child reference only when it is irrelevant to the parent's purpose.
+                Prose edits, duplicate entries and completed work do not by themselves justify removal. Keep uncertain entries. Use reference numbers, and omit internal thought identifiers.
                 """.formatted(
                 missionLevelContext(exchange),
                 safeText(parent.name()),
