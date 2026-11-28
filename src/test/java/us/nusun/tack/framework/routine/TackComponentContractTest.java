@@ -74,9 +74,10 @@ class TackComponentContractTest {
             int existingThought = synthesis.indexOf("### Existing thought");
             assertTrue(existingThought >= 0 && existingThought < synthesis.indexOf("### New observations"));
             assertTrue(synthesis.contains("one plain-text paragraph with inline labels in `content`"));
-            assertTrue(synthesis.contains("This replaces the existing thought, so omissions are lost"));
+            assertTrue(synthesis.contains("It replaces the previous prose. The framework retains verified references separately"));
             assertTrue(synthesis.contains("Current state, Open conditions"));
-            assertTrue(synthesis.contains("reference lists survive by default"));
+            assertTrue(synthesis.contains("Replace every retained value with its label"));
+            assertTrue(synthesis.contains("Drop any old locator inventory"));
             assertTrue(synthesis.contains("Evaluate only the latest act"));
             assertFalse(llm.requests.get(1).prompt().contains("\"durableProgress\":true"));
             assertFalse(llm.requests.get(1).prompt().contains("t_"));
@@ -445,6 +446,7 @@ class TackComponentContractTest {
                     llm.requests.stream().map(LlmJobEnvelope::passType).toList());
             assertTrue(llm.requests.getLast().prompt().contains("[1] parent locator = Id-20"));
             assertTrue(llm.requests.getLast().prompt().contains("[2] child locator = Id-21"));
+            assertTrue(llm.requests.getLast().systemPrompt().contains("Exact parent and child reference values and lists belong outside"));
             assertEquals("graduated parent", stack.leaf().content());
             assertEquals(List.of(parentId, childId), stack.leaf().identifiers());
             assertEquals(1, stack.frames().size());

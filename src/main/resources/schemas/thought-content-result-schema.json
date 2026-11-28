@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string",
-      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose. Exact retained references are maintained separately.",
+      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose. Refer to parent and child structured references by label only. Do not copy their values or lists here.",
       "minLength": 1
     },
     "invalidateParentIdentifiers": {

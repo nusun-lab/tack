@@ -3,6 +3,8 @@ package us.nusun.tack.framework.workspace;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.framework.persona.PersonaCatalog;
+import us.nusun.tack.framework.routine.ThoughtFrame;
+import us.nusun.tack.framework.routine.ThoughtStack;
 import us.nusun.tack.framework.tool.ToolProfileRegistry;
 import us.nusun.tack.framework.tool.McpServerDefinition;
 import us.nusun.tack.framework.persona.Persona;
@@ -16,6 +18,7 @@ import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 
 import java.util.List;
 import java.util.Map;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,8 +84,11 @@ class WorkspaceViewServiceBoundaryTest {
         child.currentPrimitive("act");
         child.currentId("implement");
         childExchange.setProperty("agentRun", child);
-        FrameworkFixtures.primitiveExecutor(store, null).enterThought(childExchange,
-                new us.nusun.tack.framework.routine.PrimitiveExecutor.ThoughtEnterRequest(null, "Child implementation context", 200));
+        var childThoughts = new ThoughtStack();
+        childThoughts.push(new ThoughtFrame("child-scope", null, "Child implementation context", 200,
+                "The resource is ready.", Instant.now(),
+                List.of(new ThoughtFrame.Identifier(7, "Child resource", "Abc_9Z-0fBv"))));
+        childExchange.setProperty(ThoughtStack.PROPERTY, childThoughts);
         manager.record(childExchange, "CHILD_STARTED");
 
         List<AgentRunProjection> projections = service.view().agentRunProjections();
@@ -99,6 +105,12 @@ class WorkspaceViewServiceBoundaryTest {
         var json = new ObjectMapper().findAndRegisterModules().valueToTree(childProjection);
         var thought = json.at("/thoughtStack/0");
         assertTrue(thought.has("updatedAt"));
+        assertEquals(7, thought.at("/identifiers/0/reference").asInt());
+        assertEquals("Child resource", thought.at("/identifiers/0/label").asText());
+        assertEquals("Abc_9Z-0fBv", thought.at("/identifiers/0/value").asText());
+        assertFalse(thought.path("content").asText().contains("Abc_9Z-0fBv"));
+        assertTrue(projections.stream().filter(item -> item.agentRunId().equals("parent-run"))
+                .findFirst().orElseThrow().thoughtStack().isEmpty());
         assertFalse(thought.has("displayId"));
         assertFalse(thought.has("contentPreview"));
         assertFalse(thought.has("truncated"));

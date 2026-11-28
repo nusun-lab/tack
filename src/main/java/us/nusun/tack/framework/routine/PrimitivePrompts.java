@@ -23,10 +23,10 @@ import java.util.Map;
 
 final class PrimitivePrompts {
     private static final String MEMORY_GUIDANCE = """
-            Write the complete updated working memory as one plain-text paragraph with inline labels in `content`. This replaces the existing thought, so omissions are lost.
+            Write the updated semantic working memory as one plain-text paragraph with inline labels in `content`. It replaces the previous prose. The framework retains verified references separately.
             Use these inline labels in order: Current state, Open conditions. Keep relevant established facts unless new evidence warrants a correction.
-            Exact locators in the separate reference lists survive by default. Refer to them by label in working memory.
-            Preserve useful exact locators that have no separate reference yet.
+            The reference lists already satisfy the thought purpose's need for exact retained locators. Summarize what is known about each relevant resource using its label.
+            In `content`, keep the facts and open conditions. Drop any old locator inventory. Replace every retained value with its label, even when earlier prose or observations repeat the value. Keep useful names and other uncaptured facts.
             """.strip();
 
     private final ObjectMapper objectMapper;
@@ -51,7 +51,7 @@ final class PrimitivePrompts {
                     """;
             case SYNTHESIS -> """
 
-                    Maintain the thought for the next step. Put the working memory in `content` and evaluate the latest act separately.
+                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose. Evaluate the latest act separately.
                     """;
             case DECISION -> """
 
@@ -69,7 +69,7 @@ final class PrimitivePrompts {
                     """;
             case CONSOLIDATION -> """
 
-                    Maintain the parent's working memory using relevant evidence from the child.
+                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose.
                     """;
         };
     }
@@ -158,9 +158,9 @@ final class PrimitivePrompts {
                 and `confidence` (number from 0 to 1). Successful reads, unchanged state and failed writes are false.
                 Act report names a successful tool in Changed: %s. If false, durableProgress is false.
 
-                Update the existing thought with relevant new observations according to its purpose.
+                Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
-                Put new reusable exact locators from successful tool results in `identifiers` with label and value.
+                Put newly captured locators from successful tool results in `identifiers` with label and exact value. Refer to these by label in `content` too.
                 Use an empty array when there are no new locators.
                 Use `invalidateIdentifiers` only for existing reference numbers invalidated by evidence. Omit credentials.
                 """.formatted(

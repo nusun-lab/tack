@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string", "minLength": 1,
-      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Exact retained references are maintained separately."
+      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Refer to structured references by label only. Do not copy their values or lists here."
     },
     "summary": {
       "type": "string", "minLength": 1,
