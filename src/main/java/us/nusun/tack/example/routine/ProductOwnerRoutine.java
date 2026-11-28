@@ -81,10 +81,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use project task lists to assess the in-progress Epic set, to-do runway and missing mission outcomes.
-                        Check selected Epics for PO ownership, Gherkin, PM-prepared Story coverage, QA evidence and blocking
-                        Defects. Find untriaged planned Defects and relevant product questions. Read only the related evidence
-                        needed to choose a focus.
+                        Reuse known Epic locators. Use small PO queue pages or one planned Defect to choose a product action.
+                        Check only the relevant Epic's ownership, Gherkin, Story readiness, QA evidence and blocking Defects.
+                        Surface gaps in product coverage or current product questions.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 

@@ -39,6 +39,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_project",
                         "list_project_columns",
                         "list_tasks",
+                        "search",
                         "get_task",
                         "get_task_by_ticket_id",
                         "get_task_relations",

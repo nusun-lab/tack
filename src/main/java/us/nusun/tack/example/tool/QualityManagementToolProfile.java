@@ -32,6 +32,7 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
                         "list_projects",
                         "list_workspace_members",
                         "list_tasks",
+                        "search",
                         "get_task",
                         "get_task_relations",
                         "list_task_comments",

@@ -82,11 +82,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-orientation")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find to-do and in-progress Epics, your assigned Tests in to-do, in-progress or in-review, and open Defects.
-                        Use targeted reads for the Epic's Gherkin, child relations, integrated implementation and system-test
-                        evidence. Separate pending test PRs from merged or returned reviews. Identify missing coverage,
-                        dependency-ready planned Tests, clarified intent after a rejected Defect and merged fixes awaiting retest.
-                        Check targeted chat for fresh QA questions. Cross-component behavior tests belong in the system repo.
+                        Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
+                        relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
+                        Tests, clarified intent after rejected Defects and fresh QA questions.
+                        Cross-component behavior tests belong in the system repo.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -94,8 +93,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Own Test lifecycle. Resolve your Kaneo user and repair any verified active Test ownership gap.
-                        Create or refine missing coverage for product-ready or active Epic Gherkin. Create planned Tests with a task-specific test
-                        label and a subtask relation from the Epic. Describe the observable scenario and assign yourself.
+                        Compare one ready or active Epic's child relations with its Gherkin. Refine coverage or create
+                        planned Tests with a test label, Epic subtask relation, observable scenario and yourself assigned.
                         Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
                         Tests where practical. Authoring can run before implementation; gate execution when behavior is unavailable.
                         In-review or deployment-only waits do not consume active execution capacity. Surface ambiguity to PO.
