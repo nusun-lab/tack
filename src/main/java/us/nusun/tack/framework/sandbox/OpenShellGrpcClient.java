@@ -198,8 +198,7 @@ public class OpenShellGrpcClient {
                     return Optional.empty();
                 }
                 int backoffMs = attempt * 100;
-                if (attempt == 3 || status.getCode() != Status.Code.INTERNAL || status.getDescription() == null
-                        || !status.getDescription().contains("(code: 5) database is locked")
+                if (attempt == 3 || !isWorkspaceDatabaseLocked(status)
                         || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs) {
                     throw failure("get sandbox " + name, e);
                 }
@@ -557,13 +556,15 @@ public class OpenShellGrpcClient {
 
     private void awaitPolicyLoaded(String sandboxName, int version) {
         Deadline deadline = Deadline.after(controlTimeout.toNanos(), TimeUnit.NANOSECONDS);
+        var request = GetSandboxPolicyStatusRequest.newBuilder()
+                .setName(sandboxName)
+                .setVersion(version)
+                .setWorkspace(WORKSPACE)
+                .build();
+        long pauseMillis = 100;
         while (!deadline.isExpired()) {
             try {
-                var response = stub.withDeadline(deadline).getSandboxPolicyStatus(GetSandboxPolicyStatusRequest.newBuilder()
-                        .setName(sandboxName)
-                        .setVersion(version)
-                        .setWorkspace(WORKSPACE)
-                        .build());
+                var response = stub.withDeadline(deadline).getSandboxPolicyStatus(request);
                 PolicyStatus status = response.getRevision().getStatus();
                 if (status == PolicyStatus.POLICY_STATUS_FAILED) {
                     throw new IllegalStateException("OpenShell failed to load policy version " + version
@@ -572,9 +573,20 @@ public class OpenShellGrpcClient {
                 if (status == PolicyStatus.POLICY_STATUS_LOADED || response.getActiveVersion() >= version) {
                     return;
                 }
-                Thread.sleep(100);
+                pauseMillis = 100;
             } catch (StatusRuntimeException e) {
-                throw failure("check policy status for sandbox " + sandboxName, e);
+                if (!isWorkspaceDatabaseLocked(e.getStatus())) {
+                    throw failure("check policy status for sandbox " + sandboxName, e);
+                }
+                if (pauseMillis == 100) {
+                    System.getLogger(OpenShellGrpcClient.class.getName()).log(System.Logger.Level.WARNING,
+                            "OpenShell policy status lookup locked sandbox={0}; retrying read", sandboxName);
+                }
+                pauseMillis = Math.min(1000, pauseMillis * 2);
+            }
+            try {
+                TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(pauseMillis),
+                        deadline.timeRemaining(TimeUnit.NANOSECONDS)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted waiting for OpenShell policy load", e);
@@ -582,6 +594,11 @@ public class OpenShellGrpcClient {
         }
         throw new IllegalStateException("Timed out waiting for OpenShell policy version " + version
                 + " to load for sandbox " + sandboxName);
+    }
+
+    private static boolean isWorkspaceDatabaseLocked(Status status) {
+        return status.getCode() == Status.Code.INTERNAL && status.getDescription() != null
+                && status.getDescription().contains("(code: 5) database is locked");
     }
 
     OpenShellGrpc.OpenShellBlockingStub controlStub() {

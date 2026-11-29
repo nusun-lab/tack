@@ -137,10 +137,11 @@ class SandboxAdmissionTest {
     }
 
     @Test
-    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGit() throws Exception {
+    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGitAcrossTransientStatusLocks() throws Exception {
         for (boolean initial : List.of(true, false)) {
             Gateway gateway = new Gateway();
             gateway.gatePreparation = true;
+            gateway.policyStatusLocks.set(1);
             try (var fixture = new Fixture(gateway, 10);
                  var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 var request = executor.submit(() -> fixture.admit(initial));
@@ -322,6 +323,7 @@ class SandboxAdmissionTest {
         private final AtomicInteger watches = new AtomicInteger();
         private final AtomicInteger lookups = new AtomicInteger();
         private final AtomicInteger lookupLocks = new AtomicInteger();
+        private final AtomicInteger policyStatusLocks = new AtomicInteger();
         private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
         private final AtomicInteger providerCreations = new AtomicInteger();
@@ -451,6 +453,11 @@ class SandboxAdmissionTest {
 
         @Override
         public void getSandboxPolicyStatus(GetSandboxPolicyStatusRequest request, StreamObserver<GetSandboxPolicyStatusResponse> response) {
+            if (policyStatusLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
+                        .asRuntimeException());
+                return;
+            }
             if (gatePreparation && !rules.contains("tack-gitea")) {
                 packages.block();
             }
