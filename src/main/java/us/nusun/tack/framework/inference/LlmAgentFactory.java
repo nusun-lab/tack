@@ -239,7 +239,7 @@ public class LlmAgentFactory {
                     if (blank(sandboxName)) {
                         sandboxName = sandboxes.sandboxNameFor(missionId, personaId);
                     }
-                    var sandboxTool = sandboxes.tool(sandboxName, persona);
+                    var sandboxTool = sandboxes.tool(sandboxName, persona, mission);
                     if (sandboxTool != null) {
                         customTools.add(sandboxTool);
                         LOG.info("Registered sandbox_exec for profile={} sandbox={} persona={} mission={}", profile.id(), sandboxName,

@@ -7,4 +7,8 @@ import java.util.List;
 
 public interface MissionSandboxAccess {
     List<NetworkPolicyRule> rules(Mission mission);
+
+    default String executionSetup(Mission mission, String command) {
+        return "";
+    }
 }

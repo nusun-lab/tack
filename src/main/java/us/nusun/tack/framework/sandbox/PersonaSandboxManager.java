@@ -54,11 +54,23 @@ public class PersonaSandboxManager {
         run.sandboxName(provision(mission, persona, run));
     }
 
-    public SandboxExecTool tool(String sandboxName, Persona persona) {
+    public SandboxExecTool tool(String sandboxName, Persona persona, Mission mission) {
         if (!openshell.enabled() || sandboxName == null || sandboxName.isBlank()) {
             return null;
         }
-        return new SandboxExecTool(openshell, sandboxName, persona, logTokens);
+        return new SandboxExecTool(openshell, sandboxName, persona, logTokens, command -> {
+            if (mission == null || missionAccess == null) {
+                return command;
+            }
+            var setup = new StringBuilder();
+            for (MissionSandboxAccess access : missionAccess) {
+                String prefix = access.executionSetup(mission, command);
+                if (!prefix.isBlank()) {
+                    setup.append(prefix).append('\n');
+                }
+            }
+            return setup.isEmpty() ? command : setup + "(\n" + command + "\n)\n";
+        });
     }
 
     public String sandboxNameFor(String missionId, String personaId) {

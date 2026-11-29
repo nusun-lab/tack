@@ -4,6 +4,8 @@ import static us.nusun.tack.framework.logging.LogTokens.abbreviateToolValue;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+
+import java.util.function.UnaryOperator;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.Persona;
 
@@ -13,12 +15,15 @@ public final class SandboxExecTool {
     private final String sandboxName;
     private final Persona persona;
     private final LogTokens logTokens;
+    private final UnaryOperator<String> prepareCommand;
 
-    SandboxExecTool(OpenShellGrpcClient openshell, String sandboxName, Persona persona, LogTokens logTokens) {
+    SandboxExecTool(OpenShellGrpcClient openshell, String sandboxName, Persona persona, LogTokens logTokens,
+                    UnaryOperator<String> prepareCommand) {
         this.openshell = openshell;
         this.sandboxName = sandboxName;
         this.persona = persona;
         this.logTokens = logTokens;
+        this.prepareCommand = prepareCommand;
     }
 
     @Tool("Execute a shell command in this persona's persistent OpenShell sandbox. Use it for git operations, repository inspection and edits, builds, tests, and other development work. The sandbox persists across AgentRuns for this persona within the mission.")
@@ -31,7 +36,7 @@ public final class SandboxExecTool {
         String effectiveWorkdir = workdir == null || workdir.isBlank() ? "/sandbox" : workdir;
         logTokens.printTool(persona, "TOOL sandbox_exec REQUEST command=" + abbreviateToolValue(command) + " workdir=" + abbreviateToolValue(effectiveWorkdir));
         try {
-            OpenShellGrpcClient.SandboxExecResult result = openshell.exec(sandboxName, command, effectiveWorkdir);
+            OpenShellGrpcClient.SandboxExecResult result = openshell.exec(sandboxName, prepareCommand.apply(command), effectiveWorkdir);
             logTokens.printTool(persona, "TOOL sandbox_exec RESPONSE exitCode=" + result.exitCode()
                     + " stdout=" + abbreviateToolValue(result.stdout())
                     + " stderr=" + abbreviateToolValue(result.stderr()));

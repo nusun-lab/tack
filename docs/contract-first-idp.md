@@ -54,3 +54,11 @@ JVM build target. The generated Maven lifecycle downloads the independently
 published API version during `initialize`. Implement its generated Camel
 operation routes using the published paths and operation IDs. The contract
 belongs to the API repository and stays outside the application source tree.
+
+Apicurio's Maven plugin uses a Vert.x client that ignores the OpenShell JVM
+proxy settings. For a scoped sandbox Maven invocation, Tack's authored
+application uses a short-lived loopback adapter for reads of that mission's
+published artifact. It uses OpenShell's existing inspected curl policy and
+accepts only a pinned version-content request. Developer builds still run the
+generated Maven lifecycle. Tekton and developer environments with direct
+registry connectivity use the generated Apicurio URL.
