@@ -16,6 +16,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
 
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
+    private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
+    private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
     private final McpServerDefinition server;
     private final ContractFirstScope scope;
     private final GoldenPathArguments goldenPaths;
@@ -37,10 +39,11 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 .build(),
                 ToolProfile.builder(GOLDEN_PATHS)
                         .mcpServer(server)
-                        .allowTools(SERVER, QUERY, "scaffolder-mcp-extras.execute-template")
+                        .allowTools(SERVER, QUERY, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
                         .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
-                        .guardMissionToolArguments(SERVER, "scaffolder-mcp-extras.execute-template", goldenPaths::permits)
+                        .guardMissionToolArguments(SERVER, TEMPLATE_METADATA, scope::templateMetadata)
+                        .guardMissionToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::permits)
                         .build());
     }
 }

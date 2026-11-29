@@ -108,6 +108,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .filter(method(platformScope, "hasMissionScope"))
                     .to("direct:architect-catalog-discovery")
+                    .filter(constant(goldenPathExecutionEnabled).isEqualTo(true))
+                        .to("direct:architect-golden-path")
+                    .end()
                 .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
@@ -175,8 +178,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         For a single-component System, put architecture and behavior test documentation in its
                         component repository when the generated System repository only permits managed writes.
                         The System, OpenAPI Specification and Component golden paths own repository provisioning.
-                        Record a provisioning blocker if those operations are unavailable. Keep architecture and
-                        integrated behavioral-test instructions in the existing System repository. Verify the known
+                        Record a provisioning blocker if those operations are unavailable. Use the System repository
+                        for design and cross-component tests where its repository policy permits. Verify the known
                         baseline and record missing contracts, builds, deployments or QA evidence separately.
                         Prefer an executable validation path that identifies each component revision and dependency.
                         Do not create a separate docs or QA repository. Avoid duplicate/near-duplicate repositories.
@@ -192,9 +195,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance one authorized golden path for System ${exchangeProperty.cfIdpSystem} in the Agent Domain.
-                        Query the System, API and Component and the applicable cf-idp-lab template before submitting.
-                        The names authorized for this System's API and Component are
-                        ${exchangeProperty.cfIdpSystem}-api and ${exchangeProperty.cfIdpSystem}-app.
+                        Start with a catalog query using kind "System" and name "${exchangeProperty.cfIdpSystem}".
+                        If missing, execute template:cf-idp-lab/system-golden-path with the exact System name
+                        ${exchangeProperty.cfIdpSystem} and Domain reference domain:default/agent.
+                        Once the System exists, check API ${exchangeProperty.cfIdpSystem}-api and Component
+                        ${exchangeProperty.cfIdpSystem}-app. The approved templates for these are
+                        template:cf-idp-lab/openapi-specification-golden-path and template:cf-idp-lab/component-golden-path.
+                        Read the applicable template's parameters with fetch-template-metadata using its plain name.
+                        Pass its parameters inside the execute-template values object. For the Component set consumedApis
+                        to an empty array and supply the required provided API fields. Developer Hub MCP already has its
+                        own identity. Use OpenShell for contract authoring and registry reads.
                         For API creation author self-contained OpenAPI JSON in OpenShell, then use base64 -w0 to
                         supply the document as a data:application/json;base64, URL. Each path accepts one request.
                         When a submission outcome is uncertain, look for its Git or catalog outputs before proceeding.

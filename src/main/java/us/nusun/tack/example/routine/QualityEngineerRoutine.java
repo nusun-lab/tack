@@ -86,7 +86,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
-                        Cross-component behavior tests belong in the system repo.
+                        Cross-component behavior tests belong in the system repo where its policy permits.
+                        For a generated single-component CF-IDP System, keep tests in the component repo.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -172,8 +173,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-author")
                 .routeId("qa-test-author")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin in the system
-                        repository. Reuse the QA branch and PR. Open the required test-code PR with evidence of checks
+                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin. For a generated
+                        single-component CF-IDP System, use its component repo. Otherwise use the system repo.
+                        Reuse the QA branch and PR. Open the required test-code PR with evidence of checks
                         actually run. If implementation is absent, report what compiled or otherwise ran and what
                         behavioral execution must wait.
                         """))
@@ -182,7 +184,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-execute")
                 .routeId("qa-test-execute")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Execute the selected Test against current integrated source using the system repository test path.
+                        Execute the selected Test against current integrated source using the documented test path.
                         For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
                         dev Route. Execute the product behavior checks against that HTTPS Route with curl in OpenShell.
                         Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.

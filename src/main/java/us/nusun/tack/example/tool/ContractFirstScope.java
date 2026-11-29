@@ -56,6 +56,11 @@ public class ContractFirstScope {
         };
     }
 
+    public boolean templateMetadata(Mission mission, String arguments) {
+        JsonNode query = parse(arguments);
+        return hasMissionScope(mission) && query.size() == 1 && TEMPLATES.contains(query.path("name").asText());
+    }
+
     public boolean techDocs(Mission mission, String arguments) {
         JsonNode query = parse(arguments);
         String system = system(mission);

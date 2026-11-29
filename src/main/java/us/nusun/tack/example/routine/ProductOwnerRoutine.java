@@ -122,7 +122,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
                         what needs checking. Create one Epic only for a verified gap in required behavior. Define observable
                         Given/When/Then acceptance, create it planned, label it epic, and assign yourself before promoting
-                        product-ready work to to-do independently of delivery preparation. Leave optional enhancements out.
+                        product-ready work to to-do independently of delivery preparation. A verified Kaneo project is
+                        sufficient for creating product work while repository provisioning and channel access are pending.
+                        Leave optional enhancements out.
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
                 .to("direct:po-product-awareness");

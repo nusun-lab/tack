@@ -96,7 +96,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse verified foundations and channel parity. Refresh only changed or unresolved evidence.
+                        Reuse verified foundations. Compare the active mission_roster with actual channel members whenever
+                        staffing changes. Report a mapping or membership gap with the exact user and channel when available.
                         Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
                         for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.
                         """ + engineeringIdentities))
