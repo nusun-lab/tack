@@ -240,9 +240,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         sandbox curl at ${exchangeProperty.cfIdpVersions}. If there is no published version, yield.
                         Use Quarkus Camel Java DSL, the exact published commit version of
                         api:default/${exchangeProperty.cfIdpSystem}-api, and Component ${exchangeProperty.cfIdpSystem}-app.
-                        For the Component set consumedApis to an empty array and supply the provided API fields.
+                        For the Component, set consumedApis to an empty array and supply the provided API fields.
+                        You may omit the build target or set quarkusBuildTarget to jvm. Omit other optional parameters.
                         Use fetch-template-metadata with the applicable plain name. Pass the native parameters
-                        inside the execute-template values object. Return as soon as the request yields a task ID.
+                        inside the execute-template values object. If Tack denies the arguments, recheck the exact
+                        template, mission identifiers and parameter names before retrying. Return when a task ID is available.
                         Tack coordinates the generated Git handoff and the platform controllers handle publication and deployment.
                         """))
                 .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
