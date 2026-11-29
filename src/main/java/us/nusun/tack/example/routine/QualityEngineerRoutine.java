@@ -88,6 +88,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
                         Cross-component behavior tests belong in the system repo where its policy permits.
                         For a generated single-component CF-IDP System, keep tests in the component repo.
+                        Resolve endpoint paths and methods from the exact published contract the Component references.
+                        If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
+                        repair does not prevent testing unaffected behavior on an already deployed product revision.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 

@@ -47,10 +47,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus.
                             - missing-basics: the verified mission project, authenticated Kaneo user, or required repository baseline is unavailable.
-                            - reconcile: your task has a verified merge, its PR needs source changes, or new evidence shows
-                              a completed Story still lacks required behavior.
-                            - implementation: advance actionable assigned work, prioritizing validated Defect repair over Stories.
-                              To-do plus assignment is the handoff. In-review work leaves room for independent coding.
+                            - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
+                            - implementation: advance assigned to-do or in-progress work, including repairs already reopened after
+                              review. Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
                             - coordination: a fresh inbound question needs your judgment.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
@@ -81,7 +80,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Before closing a Story, read its current acceptance criteria and match each to evidence from the
                         integrated change and checks. If any criterion is missing or unproven, keep or return it to
                         in-progress and record the gap. Move a merged Defect back to in-progress for QA retest and
-                        record the fix locator. QA alone closes Defects.
+                        record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
+                        to implementation on the next cycle. A missing write tool here is not a Gitea denial.
                         """))
                 .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .to("direct:dev-work-closeout-no-source");
@@ -351,6 +351,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Before cloning or editing, inspect existing OpenShell checkouts for the selected task branch. Use
                                         git status and git diff to recover unfinished work there, including after a tool-pass limit.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
+                                        For CF-IDP, read the exact published API version from the generated Maven configuration
+                                        and verify the relevant paths and operation IDs against that artifact. Treat a contradiction
+                                        with the work item as a PO/Architect question. Use the generated Camel OpenAPI operation
+                                        routes and keep the Apicurio download bound to Maven initialize. If the download fails,
+                                        capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
                                         Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
                                         commit, push and create/update one PR. If validation fails, preserve the checkout and record the
                                         exact failed check so the next pass can begin there. Avoid duplicate checkouts and PRs.

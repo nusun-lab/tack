@@ -48,3 +48,9 @@ routine step. Workspace reports the deferred update. An Act that already ran
 is never rerun by this recovery path. Active AgentRun memory is local to the
 Tack process. Preserve mission evidence before replacing the deployment, then
 submit a fresh mission if the previous run cannot continue.
+
+The v1 template selects the Quarkus Camel Java DSL profile and its explicit
+JVM build target. The generated Maven lifecycle downloads the independently
+published API version during `initialize`. Implement its generated Camel
+operation routes using the published paths and operation IDs. The contract
+belongs to the API repository and stays outside the application source tree.

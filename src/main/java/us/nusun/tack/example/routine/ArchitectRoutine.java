@@ -241,7 +241,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use Quarkus Camel Java DSL, the exact published commit version of
                         api:default/${exchangeProperty.cfIdpSystem}-api, and Component ${exchangeProperty.cfIdpSystem}-app.
                         For the Component, set consumedApis to an empty array and supply the provided API fields.
-                        You may omit the build target or set quarkusBuildTarget to jvm. Omit other optional parameters.
+                        Set quarkusBuildTarget to jvm, as required by the v1 Quarkus form. Omit other optional parameters.
                         Use fetch-template-metadata with the applicable plain name. Pass the native parameters
                         inside the execute-template values object. If Tack denies the arguments, recheck the exact
                         template, mission identifiers and parameter names before retrying. Return when a task ID is available.

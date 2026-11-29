@@ -10,7 +10,6 @@ import us.nusun.tack.framework.run.Mission;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,7 +67,9 @@ public class GoldenPathArguments {
                         && systemRef.equals(values.path("systemRef").asText())
                         && (system + "-api").equals(values.path("apiId").asText())
                         && selfContainedContract(values.path("specificationFile").asText());
-                case COMPONENT -> componentFields(values)
+                case COMPONENT -> exactFields(values, "systemRef", "componentName", "description", "implementationProfile",
+                        "quarkusBuildTarget", "implementsApi", "apiRef", "providedApiVersion", "consumedApis")
+                        && "jvm".equals(values.path("quarkusBuildTarget").asText())
                         && systemRef.equals(values.path("systemRef").asText())
                         && (system + "-app").equals(values.path("componentName").asText())
                         && "quarkus-camel-openapi".equals(values.path("implementationProfile").asText())
@@ -98,15 +99,6 @@ public class GoldenPathArguments {
                 && contract.findValues("$ref").stream().allMatch(ref -> ref.isTextual() && ref.textValue().startsWith("#/"))
                 && Set.of("$dynamicRef", "$recursiveRef", "$id", "$schema", "operationRef", "externalValue")
                         .stream().allMatch(field -> contract.findValues(field).isEmpty());
-    }
-
-    private static boolean componentFields(JsonNode values) {
-        var fields = new HashSet<>(Set.of("systemRef", "componentName", "description", "implementationProfile",
-                "implementsApi", "apiRef", "providedApiVersion", "consumedApis"));
-        if ("jvm".equals(values.path("quarkusBuildTarget").textValue())) {
-            fields.add("quarkusBuildTarget");
-        }
-        return exactFields(values, fields);
     }
 
     private static boolean exactFields(JsonNode node, String... fields) {
