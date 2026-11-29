@@ -65,8 +65,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               priority, or rejection with clarified test intent.
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
-                            - refine-epic: a verified Kaneo Epic ticket already exists and needs ownership, clarified Gherkin,
-                              priority or activation.
+                            - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
+                              lifecycle change. Choose this for a product-ready Epic still in planned. Move it to to-do so
+                              delivery can start, even while repositories or staffing are pending.
                             - create-epic: a required mission outcome is uncovered by Kaneo Epics. When the verified project has
                               no Epic tasks, choose create-epic. An outline in thought or chat is not a Kaneo Epic.
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
@@ -78,7 +79,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
-                            Normally keep 2–3 Epics active. Wait when coverage is adequate and the only gaps are delivery or QA evidence.
+                            Normally keep 2–3 Epics active. Wait when product-ready Epics have reached to-do or later and
+                            the only remaining gaps are delivery or QA evidence.
                             """))
                     .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,refine-epic,create-epic,qa-feedback,viability,coordination,complete,wait")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
@@ -101,8 +103,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
                         Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
                         Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
-                        existing matches. Report whether a matching Kaneo Epic exists and give its exact ticket. Incomplete
-                        inventory leaves coverage unknown. Report optional ideas separately.
+                        existing matches. Report each relevant Epic's exact ticket and status. Identify a product-ready Epic
+                        still in planned as an actionable promotion. Incomplete inventory leaves coverage unknown.
+                        Report optional ideas separately.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -137,9 +140,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Verify that the selected required mission outcome lacks coverage. Search likely existing Epic titles
                         and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
                         what needs checking. Create one Epic only for a verified gap in required behavior. Define observable
-                        Given/When/Then acceptance, create it planned, label it epic, and assign yourself before promoting
-                        product-ready work to to-do independently of delivery preparation. A verified Kaneo project is
-                        sufficient for creating product work while repository provisioning and channel access are pending.
+                        Given/When/Then acceptance and assign yourself. If product-ready, create it in to-do and attach the
+                        epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
+                        the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
+                        while repository provisioning, channel access and delivery staffing are pending.
                         Leave optional enhancements out.
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
