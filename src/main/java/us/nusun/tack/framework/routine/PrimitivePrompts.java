@@ -23,9 +23,10 @@ import java.util.Map;
 
 final class PrimitivePrompts {
     private static final String MEMORY_GUIDANCE = """
-            Write the complete updated working memory as one plain-text paragraph with inline labels in `content`. This replaces the existing thought, so omissions are lost.
-            Use the thought purpose to select what matters. Use these inline labels in order: Verified locators, Current state, Open conditions. Retain relevant locators from both the existing thought and new evidence.
-            Copy exact identifiers verbatim with what they identify. Change established facts only when supported by new evidence. Keep useful detail within the available budget.
+            Write the updated semantic working memory as one plain-text paragraph with inline labels in `content`. It replaces the previous prose. The framework retains verified references separately.
+            Use these inline labels in order: Current state, Open conditions. Keep relevant established facts unless new evidence warrants a correction.
+            The reference lists already satisfy the thought purpose's need for exact retained locators. Summarize what is known about each relevant resource using its label.
+            In `content`, keep the facts and open conditions. Drop any old locator inventory. Replace every retained value with its label, even when earlier prose or observations repeat the value. Keep useful names and other uncaptured facts.
             """.strip();
 
     private final ObjectMapper objectMapper;
@@ -50,7 +51,7 @@ final class PrimitivePrompts {
                     """;
             case SYNTHESIS -> """
 
-                    Maintain the thought for the next step. Put the working memory in `content` and evaluate the latest act separately.
+                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose. Evaluate the latest act separately.
                     """;
             case DECISION -> """
 
@@ -68,7 +69,7 @@ final class PrimitivePrompts {
                     """;
             case CONSOLIDATION -> """
 
-                    Maintain the parent's working memory using relevant evidence from the child.
+                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose.
                     """;
         };
     }
@@ -101,12 +102,13 @@ final class PrimitivePrompts {
                 ### Tool-profile guidance:
                 %s
 
+                %s
                 ## Act
                 %s
 
                 Report briefly using these lines when applicable:
                 Verified / exact locators:
-                Changed:
+                Changed: none, or the exact tool name followed by " — " and the confirmed change or new test result.
                 Unknown or blocked / next actionable condition:
                 """.formatted(
                 missionLevelContext(exchange),
@@ -115,10 +117,16 @@ final class PrimitivePrompts {
                 renderCurrentThought(ThoughtStack.on(exchange).leaf()),
                 renderAncestorThoughts(ThoughtStack.on(exchange).frames()),
                 profile.promptGuidance().isBlank() ? "(none)" : profile.promptGuidance(),
+                request.decision() == null ? "" : """
+                        ### Selected decision
+                        %s
+                        Use this rationale to select the target within the act objective.
+                        """.formatted(asJson(request.decision())),
                 safeText(request.prompt()));
     }
 
-    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, LlmJobResult toolResult, Instant observedAt) {
+    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, LlmJobResult toolResult,
+                                    Instant observedAt, boolean reportedChange) {
         return """
                 %s
 
@@ -130,6 +138,7 @@ final class PrimitivePrompts {
                 %s
 
                 ### Existing thought
+                %s
                 %s
 
                 ### Thought token budget
@@ -145,20 +154,29 @@ final class PrimitivePrompts {
                 %s
 
                 Evaluate only the latest act in `summary` (brief evidence), `outcome` (SUCCEEDED, PARTIAL, BLOCKED, NOOP,
-                or FAILED), `durableProgress` (boolean, false for reads), and `confidence` (number from 0 to 1).
+                or FAILED), `durableProgress` (true only for a confirmed change or new executed test result in Changed),
+                and `confidence` (number from 0 to 1). Successful reads, unchanged state and failed writes are false.
+                Act report names a successful tool in Changed: %s. If false, durableProgress is false.
 
-                Update the existing thought with relevant new observations according to its purpose.
+                Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
+                Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
+                Use one descriptive label and one bare value copied verbatim from successful evidence. Put names and associations in the label or prose. Capture a useful alternate locator as its own entry.
+                Use labels in `content` and keep the locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
+                Return an empty array only when there is no new reusable locator. Omit credentials.
+                Use `invalidateIdentifiers` only for existing references superseded or disproved by evidence.
                 """.formatted(
                 missionLevelContext(exchange),
                 safeText(request.id()),
                 safeText(leaf.context()),
                 safeText(leaf.content()),
+                renderIdentifiers(leaf),
                 leaf.maxTokens(),
                 renderAncestorThoughts(ThoughtStack.on(exchange).frames()),
                 safeText(request.prompt()),
                 observedAt,
                 safeText(toolResult.content()),
+                reportedChange,
                 MEMORY_GUIDANCE);
     }
 
@@ -182,6 +200,7 @@ final class PrimitivePrompts {
 
                 Choose one allowed answer. A yes requires affirmative evidence. When choosing a focus, prefer actionable
                 work. Revisit unchanged or blocked work when new evidence or a different next action warrants it.
+                Name the concrete target in reason when the selected action has one.
                 Return only result, confidence, and reason.
                 """.formatted(
                 missionLevelContext(exchange),
@@ -232,6 +251,7 @@ final class PrimitivePrompts {
                 updatedAt: %s
                 existing content:
                 %s
+                %s
 
                 ## Child thought being exited
                 name: %s
@@ -240,10 +260,13 @@ final class PrimitivePrompts {
                 updatedAt: %s
                 final content:
                 %s
+                %s
 
                 Start with the existing parent thought. Incorporate child evidence relevant to the parent's purpose.
                 %s
-                Omit internal thought identifiers.
+                Keep references by default. Return empty arrays for `invalidateParentIdentifiers` and `excludeChildIdentifiers` unless there is a specific reason to remove an entry.
+                Invalidate a parent reference only when supplied evidence shows it is obsolete or incorrect. Exclude a child reference only when it is irrelevant to the parent's purpose.
+                Prose edits, duplicate entries and completed work do not by themselves justify removal. Keep uncertain entries. Use reference numbers, and omit internal thought identifiers.
                 """.formatted(
                 missionLevelContext(exchange),
                 safeText(parent.name()),
@@ -251,11 +274,12 @@ final class PrimitivePrompts {
                 parent.maxTokens(),
                 parent.updatedAt(),
                 safeText(parent.content()),
+                renderIdentifiers(parent),
                 safeText(child.name()),
                 safeText(child.context()),
                 child.maxTokens(),
                 child.updatedAt(),
-                safeText(child.content()), MEMORY_GUIDANCE);
+                safeText(child.content()), renderIdentifiers(child), MEMORY_GUIDANCE);
     }
 
     private String missionLevelContext(Exchange exchange) {
@@ -285,12 +309,13 @@ final class PrimitivePrompts {
                 maxTokens: %s
                 updatedAt: %s
                 content: %s
+                %s
                 """.formatted(
                 safeText(frame.name()),
                 safeText(frame.context()),
                 frame.maxTokens(),
                 frame.updatedAt(),
-                safeText(frame.content())).strip();
+                safeText(frame.content()), renderIdentifiers(frame)).strip();
     }
 
     private String renderAncestorThoughts(List<ThoughtFrame> frames) {
@@ -311,8 +336,17 @@ final class PrimitivePrompts {
             out.append("  maxTokens: ").append(frame.maxTokens()).append('\n');
             out.append("  updatedAt: ").append(frame.updatedAt()).append('\n');
             out.append("  content: ").append(safeText(frame.content())).append('\n');
+            out.append(renderIdentifiers(frame));
         }
         return out.toString();
+    }
+
+    private static String renderIdentifiers(ThoughtFrame frame) {
+        if (frame.identifiers().isEmpty()) {
+            return "";
+        }
+        return "Verified references:\n" + String.join("\n",
+                frame.identifiers().stream().map(ThoughtFrame.Identifier::display).toList()) + "\n";
     }
 
     private String renderStepResultForModel(StepResult result) {

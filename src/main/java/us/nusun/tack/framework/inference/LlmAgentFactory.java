@@ -202,7 +202,11 @@ public class LlmAgentFactory {
                 if (settings.maxToolCalls() > 0) {
                     configuration.withMaxToolCallingRoundTrips(settings.maxToolCalls() + 1);
                 }
-                configuration.withChatMemoryProvider(id -> ToolLoopGuardChatMemory.forPass(id, settings.maxToolCalls()));
+                configuration.withChatMemoryProvider(id -> {
+                    var memory = ToolLoopGuardChatMemory.forPass(id, settings.maxToolCalls());
+                    exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
+                    return memory;
+                });
                 ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
                 String personaId = invocation.personaId();
                 if (blank(personaId)) {

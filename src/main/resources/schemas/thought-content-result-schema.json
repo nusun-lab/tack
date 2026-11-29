@@ -3,8 +3,18 @@
   "properties": {
     "content": {
       "type": "string",
-      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose, retaining exact identifiers and associations.",
+      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose. Refer to parent and child structured references by label only. Do not copy their values or lists here.",
       "minLength": 1
+    },
+    "invalidateParentIdentifiers": {
+      "type": "array",
+      "description": "Parent reference numbers shown obsolete or incorrect by supplied evidence. Default to an empty array. Prose edits do not invalidate references.",
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "excludeChildIdentifiers": {
+      "type": "array",
+      "description": "Child reference numbers whose resources are irrelevant to the parent's purpose. Default to an empty array. Finished work or omission from prose is insufficient.",
+      "items": {"type": "integer", "minimum": 1}
     }
   },
   "required": [

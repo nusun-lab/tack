@@ -50,8 +50,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
-                        system/component owner/repo pairs and readiness. Keep architecture decisions, assigned work locators,
-                        open PRs, conflicts, integration blockers and cross-role questions.
+                        system/component owner/repo pairs and readiness. Keep a selected ticket and title paired with
+                        its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
@@ -59,10 +59,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .to("direct:architect-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Architect focus.
-                            - repository-architecture: system repo/component repo model is missing, incomplete, or
-                              inconsistent with the current architecture.
-                            - reconcile: an ARCH-assigned Story or Defect needs a status update after verified merge or
-                              concrete in-review feedback requiring source changes.
+                            - repository-architecture: repo structure or its validation path needs repair, or an interface
+                              contract needs reconciliation with a recorded PO decision.
+                            - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
+                              shows a completed Story still lacks required behavior.
                             - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
                               needs a small integration adjustment. Architect owns and drains the whole integration queue,
                               including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
@@ -75,6 +75,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                             Prefer concrete implementation/integration over passive review. Choose exactly one value.
                             """))
                     .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                    .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
+                        .setHeader(TackHeaders.DECISION, body())
+                    .end()
                     .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}")
                 .end()
                 .end()
@@ -86,9 +89,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         agent-workspace repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
-                        reconciliation, open PRs across known mission repos, and actionable Defects before Stories.
-                        Check targeted conversation for a fresh question when needed. Integration candidates outrank new
-                        implementation. Report exact locators and evidence without mutation.
+                        reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
+                        Check targeted conversation for disputed completion or a PO decision affecting an interface
+                        contract. Integration candidates outrank new implementation. Report exact locators without mutation.
                         """))
                 .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -102,12 +105,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         "Exact system/component repository locators, responsibilities, canonical baseline paths and repository readiness."))
                 .to("tack:thought-enter?name=architect-repository-architecture-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Make one concrete repository-architecture advance. Use gitea.create_repo and organization agent-workspace
+                        If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
+                        link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
+                        Otherwise make one concrete repository-architecture advance. Use gitea.create_repo and organization agent-workspace
                         when provisioning is required. Reuse current mission repositories under agent-workspace when their
                         responsibility is already clear. Otherwise provision only what the architecture requires:
                         exactly one system repository and the justified component repository set. Establish the system
                         repository baseline with README.md, gitops/README.md, docs/architecture.md, and
                         tests/system/README.md so GitOps, system documentation, and behavioral-test ownership are explicit.
+                        Own a runnable integrated validation path in the system repo. Document executable start, readiness,
+                        test and stop commands, component revisions, configuration and dependencies in tests/system/README.md.
+                        Use a sandbox-local runtime where appropriate. Verify startup and a minimal behavior check when
+                        integrated behavior exists. Repair concrete QA runtime blockers within existing scope.
                         Document the component repository map and boundaries in system docs. Initialize component repos
                         with a minimal README/buildable baseline appropriate to the architecture, not speculative features.
                         Prefer <anchor>-service for deployable components that implement/expose APIs. Reserve <anchor>-api
@@ -125,8 +134,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reconcile one ARCH-assigned Story or Defect using its exact Gitea PR. Leave an open PR awaiting
                         merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
-                        to in-progress. After verified merge to the intended base, move a Story to done only with required
-                        validation. Return a merged Defect to in-progress for QA retest. Record exact merge/validation
+                        to in-progress. Before closing a Story after merge, read its current acceptance criteria and match
+                        each to integrated behavior and relevant checks. Keep or return incomplete Stories to in-progress
+                        with the exact gap. Return a merged Defect to in-progress for QA retest. Record exact merge/validation
                         evidence, and leave successful Defect closure to QA.
                         """))
                 .to("tack:act?id=architect-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
@@ -135,8 +145,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-implementation")
                 .routeId("architect-focus-implementation")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        One architecture-owned engineering unit: exact Kaneo id/classification/owner, Epic acceptance,
-                        repository locator, branch/PR, dependency state, validation, and current blocker.
+                        One assigned Story or Defect. Keep its exact ticket and title paired with the parent outcome,
+                        the concrete acceptance criteria, and which are proven or still open. Preserve branch, PR and blockers.
                         """))
                 .to("tack:thought-enter?name=architect-implementation-focus&maxTokens=500")
                 .to("direct:architect-implementation")
@@ -149,8 +159,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use your authenticated Kaneo user ID to list assigned in-progress and to-do tasks. Prioritize
                         actionable Defects before Stories, and in-progress before to-do within each kind. Skip in-review,
-                        integration-only waits and Defects awaiting QA. Verify exact labels, Epic relation and acceptance,
-                        repository and done incoming prerequisites. The first executable assigned Story can start under a
+                        integration-only waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
+                        and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
+                        done incoming prerequisites. The first executable assigned Story can start under a
                         to-do Epic. Claim one eligible to-do task with the dedicated status tool.
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
@@ -168,9 +179,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         .to("tack:decide?id=architect-work-kind&choices=investigation,implementation")
                         .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
                         .setHeader(TackHeaders.PROMPT, constant("""
-                                Record exact owner/repo/PR, head and validation evidence on the selected task. Move it to
-                                in-review when an open implementation PR has credible validation. Leave incomplete work
-                                in-progress with its concrete next action. Reconcile after merge in the separate focus.
+                                Record exact owner/repo/PR, head and criteria demonstrated or still open on the selected task.
+                                Move it to in-review when the open PR matches its stated task scope and has relevant validation.
+                                Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
+                                Reconcile after merge in the separate focus.
                                 For an investigation, record verified findings for PM. A Story whose sole evidence
                                 objective is fulfilled can be done without a PR.
                                 """))
@@ -189,13 +201,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-work-implementation")
                 .routeId("architect-work-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Implement one coherent assigned patch in the established system or component repository. Reuse
-                        the task branch/PR and validate directly in the sandbox. Repository provisioning has its own focus.
+                        Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
+                        against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
+                        Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
+                        compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
+                        head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
                         """))
                 .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the exact branch/head and Gitea PR state. Verify the evidence of checks actually run,
-                        applicable acceptance scope and remaining limitations.
+                        Check the exact branch/head and Gitea PR state. Compare the diff and checks that actually ran with
+                        the selected ticket's criteria, naming any mismatch or remaining gap.
                         """))
                 .to("tack:act?id=architect-validation-step&toolProfile=" + SourceControlToolProfile.ID);
 
@@ -235,15 +250,19 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and absence of a current product/QA blocker. If safe, merge it immediately and continue to the next
-                        candidate in the same act. If another candidate targets the same repository after a merge, refresh
+                        and applicable repository requirements. A combined pending status with zero checks means no checks
+                        were reported. Apply actual CI and approval requirements and let Gitea enforce repository policy.
+                        If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
+                        commit and any unfulfilled criteria for the lifecycle owner.
+                        Continue to the next candidate in the same act. For another PR in the same repository, refresh
                         its PR/base state before deciding. QA test-code PRs in the system repository are first-class.
 
                         Skip unsafe candidates and record concise blocker evidence. If one remaining candidate needs a
                         concrete source-level conflict recovery or small integration patch that does not require product
                         judgment, preserve its exact owner/repo/PR locator for the follow-up recovery decision. Do not
                         require a Kaneo in-review transition, Director approval, QA "green", review-ready phrases,
-                        or chat handoffs. Continue until no immediately safe candidate remains or the tool budget is reached.
+                        or chat handoffs. If a merge is rejected, record the exact repository rejection. Continue until no
+                        immediately safe candidate remains or the tool budget is reached.
                         """))
                 .to("tack:act?id=architect-integration-batch&toolProfile=" + IntegrationToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
@@ -274,7 +293,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current-mission shared channel for ordinary team coordination. Send/reply once only when
                         repository architecture, integration result, conflict, product question, QA finding, or DEV unblock
-                        will help another routine act sooner. Chat is awareness only and never establishes merge authority
+                        will help another routine act sooner. Route unresolved intended behavior to PO with technical evidence.
+                        Chat is awareness only and never establishes merge authority
                         or an approval gate. Missing channel access is onboarding work, not a reason
                         to use a DM. Avoid generic status.
                         """))

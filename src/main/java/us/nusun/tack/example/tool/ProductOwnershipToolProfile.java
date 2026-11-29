@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
+    public static final String NEW_EPIC_ID = "product-new-epic";
 
     private final KaneoMcpServer kaneo;
 
@@ -21,7 +22,15 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(profile(ID).build(), profile(NEW_EPIC_ID)
+                .allowTools(KaneoMcpServer.ID, "create_task", "create_label")
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
+                        + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
+                .build());
+    }
+
+    private ToolProfile.Builder profile(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
@@ -34,14 +43,11 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         "get_task_by_ticket_id",
                         "get_task_relations",
                         "list_task_comments",
-                        "create_task",
-                        "create_label",
                         "update_task",
                         "update_task_status",
                         "update_task_assignee",
                         "create_task_relation",
                         "create_task_comment")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
-                .build());
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE);
     }
 }

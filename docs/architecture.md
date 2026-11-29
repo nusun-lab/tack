@@ -76,6 +76,8 @@ When a request exceeds the effective budget, Tack replaces payloads one at a tim
 
 Tack also detects repeated completed tool executions, including cycles up to length five, and checks the call budget before executing more tools.
 
+Thoughts retain exact references separately from semantic working memory. Synthesis can propose references supported by case-sensitive matches in original successful results. The match checks the value; the model still supplies its association. Raw results stay in-process for the Act. References count against the existing thought budget, with room reserved for prose. Consolidation keeps existing references and adds eligible child references that fit; diagnostics count capacity refusals and exclusions.
+
 These mechanisms are safety rails, not the primary routine design. Act prompts should still define a valid stop when evidence is found, when required state is absent, or when an exact blocker is known.
 
 ## Inference Lane Parallelism
@@ -140,7 +142,7 @@ Run the full verification lifecycle:
 ./mvnw verify
 ```
 
-Framework tests use synthetic personas, routines, tool profiles, routes, and test-owned configuration. Keep example providers and application settings out of test setup. Live services belong in explicit environment validation.
+Automated tests cover reusable framework behavior. Use synthetic personas, routines, tool profiles, routes, and test-owned configuration. Validate the bundled example's workflows and service integrations through explicit mission and environment runs.
 
 JaCoCo reports handwritten framework code in `target/site/jacoco`, including sandbox clients, manager, and tool. The report excludes the example and generated protobuf and gRPC code.
 

@@ -54,6 +54,13 @@ public class AgentRunProjectionManager {
         }
     }
 
+    public void recordToolPassCompleted(Exchange exchange, String primitiveId, String report) {
+        AgentRun run = exchange.getProperty("agentRun", AgentRun.class);
+        if (run != null) {
+            record(exchange, run, new ProjectionEvent("TOOL_PASS_COMPLETED", "act", primitiveId, Map.of()), report);
+        }
+    }
+
     private void record(Exchange exchange, AgentRun run, ProjectionEvent event, String response) {
         Mission mission = exchange.getProperty("mission", Mission.class);
         ThoughtStack stack = exchange.getProperty(ThoughtStack.PROPERTY, ThoughtStack.class);
@@ -146,7 +153,7 @@ public class AgentRunProjectionManager {
             var completed = new LinkedHashMap<>(current);
             completed.put("response", response);
             current = Map.copyOf(completed);
-            if (!response.isBlank()) {
+            if (!response.isBlank() && !"TOOL_PASS_COMPLETED".equals(event.type())) {
                 completed.remove("request");
                 lastCompleted = Map.copyOf(completed);
             }
@@ -216,7 +223,7 @@ public class AgentRunProjectionManager {
     private static List<Map<String, Object>> timeline(AgentRunProjection previous, ProjectionEvent event) {
         List<Map<String, Object>> history = previous == null ? List.of() : previous.timeline();
         var entries = new ArrayList<>(history.subList(Math.max(0, history.size() - MAX_TIMELINE_ENTRIES + 1), history.size()));
-        entries.add(event.row(false));
+        entries.add(event.row("MEMORY_UPDATE_RETRY".equals(event.type())));
         return List.copyOf(entries);
     }
 

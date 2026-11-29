@@ -1,8 +1,11 @@
 package us.nusun.tack.framework.routine;
 
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import org.junit.jupiter.api.Test;
+import us.nusun.tack.framework.inference.ActionEvidence;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -28,8 +31,7 @@ class ThoughtStackSemanticsTest {
         assertEquals("scope-name", stack.frames().getFirst().name());
         assertEquals(rewritten, stack.frames().getFirst().updatedAt());
         String content = stack.frames().getFirst().content();
-        assertTrue(content.endsWith("[truncated]"));
-        assertTrue(content.length() <= 20);
+        assertEquals("abcdefgh", content);
     }
 
     @Test
@@ -72,5 +74,73 @@ class ThoughtStackSemanticsTest {
 
         IllegalStateException failure = assertThrows(IllegalStateException.class, stack::pop);
         assertEquals("Cannot pop an empty ThoughtStack", failure.getMessage());
+    }
+
+    @Test
+    void identifiersSurviveUpdatesAndNestedGraduationWithoutRetranscription() {
+        ThoughtStack stack = new ThoughtStack();
+        stack.push(frame("root", 100));
+        capture(stack, List.of(candidate("workspace", "AbQ-39")));
+        var original = stack.leaf().identifiers().getFirst();
+        stack.synthesize(stack.leaf(), answer(null), ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of(original), stack.leaf().identifiers());
+
+        stack.push(frame("child", 100));
+        capture(stack, List.of(candidate("project", "Kx41_Z"), candidate("workspace", "AbQ-39")));
+        var child = stack.leaf().identifiers().getFirst();
+        stack.push(frame("grandchild", 100));
+        capture(stack, List.of(candidate("branch", "mission/review"), candidate("task", "ABC-14")));
+        var branch = stack.leaf().identifiers().getFirst();
+        var task = stack.leaf().identifiers().getLast();
+        stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "first graduation", null, List.of(), Instant.now());
+        assertEquals(List.of(child, branch, task), List.of(stack.leaf().identifiers().getFirst(),
+                stack.leaf().identifiers().get(2), stack.leaf().identifiers().get(3)));
+
+        stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "second graduation",
+                List.of(task.reference(), 999), List.of(original.reference(), branch.reference()), Instant.now());
+        assertEquals(List.of(original, child, task), stack.leaf().identifiers());
+        assertEquals(1, stack.frames().size());
+        stack.synthesize(stack.leaf(), new ActSynthesisResult("updated", "", "", false, 0,
+                null, List.of(original.reference(), 999)), ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of(child, task), stack.leaf().identifiers());
+    }
+
+    @Test
+    void identifierCaptureRejectsCorruptedPartialFailedAndCredentialValuesAndRespectsCapacity() {
+        ThoughtStack stack = new ThoughtStack();
+        stack.push(frame("root", 25));
+        capture(stack, List.of(candidate("project", "Kx41_Z"), candidate("wrong case", "kx41_z"),
+                candidate("inserted", "Kxx41_Z"), candidate("substring", "Kx41"),
+                candidate("compound project", "Demo project (Kx41_Z)"),
+                candidate("wrong glyph", "Kx4l_Z"),
+                candidate("echo from failed request", "Guessed-55"),
+                candidate("API key", "sensitive-abc"), candidate("task", "ABC-14"),
+                candidate("deliberately lengthy label to make this entry exceed the reference budget", "AbQ-39")));
+        assertEquals(List.of("Kx41_Z", "ABC-14"), stack.leaf().identifiers().stream()
+                .map(ThoughtFrame.Identifier::value).toList());
+        var result = stack.rewrite("root", "c".repeat(200));
+        assertTrue(result.content().length() + result.identifierChars() <= result.maxTokens() * 4);
+        assertEquals(List.of(1, 2), result.identifiers().stream().map(ThoughtFrame.Identifier::reference).toList());
+    }
+
+    private static ThoughtFrame frame(String name, int budget) {
+        return new ThoughtFrame(name, name, "Scope for this work", budget, "old memory");
+    }
+
+    private static ActSynthesisResult.IdentifierCandidate candidate(String label, String value) {
+        return new ActSynthesisResult.IdentifierCandidate(label, value);
+    }
+
+    private static ActSynthesisResult answer(List<ActSynthesisResult.IdentifierCandidate> entries) {
+        return new ActSynthesisResult("new memory", "", "", false, 0, entries, null);
+    }
+
+    private static void capture(ThoughtStack stack, List<ActSynthesisResult.IdentifierCandidate> entries) {
+        var evidence = new ActionEvidence(List.of(
+                ToolExecutionResultMessage.builder().id("t1").toolName("list").isError(false)
+                        .text("{\"ids\":[\"Kx41_Z\",\"AbQ-39\",\"mission/review\",\"ABC-14\",\"sensitive-abc\"]}").build(),
+                ToolExecutionResultMessage.builder().id("t2").toolName("get").isError(true)
+                        .text("not found Guessed-55").build()));
+        stack.synthesize(stack.leaf(), answer(entries), evidence, Instant.now());
     }
 }

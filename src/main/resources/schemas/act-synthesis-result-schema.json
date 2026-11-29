@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string", "minLength": 1,
-      "description": "Complete replacement working memory governed by the thought purpose. Update the existing thought with new observations and retain relevant facts, exact identifiers and their associations, and unresolved conditions."
+      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Refer to structured references by label only. Do not copy their values or lists here."
     },
     "summary": {
       "type": "string", "minLength": 1,
@@ -15,13 +15,31 @@
     },
     "durableProgress": {
       "type": "boolean",
-      "description": "True when the latest act made a verified durable change, completed a handoff, or produced a new test result. False for reads, including first-time verification of readiness."
+      "description": "True only for a verified completed change or new executed test result reported in Changed for this act. False for discoveries, unchanged state, and failed writes."
     },
     "confidence": {
       "type": "number", "minimum": 0.0, "maximum": 1.0,
       "description": "Confidence in the latest act evaluation, for telemetry."
+    },
+    "identifiers": {
+      "type": "array", "maxItems": 12,
+      "description": "Capture newly verified reusable locators here, including those mentioned only in prior prose. Use an empty list only when there are none. Omit credentials and structured entries already retained.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Describe what the locator identifies."},
+          "value": {"type": "string", "minLength": 1, "maxLength": 256, "description": "One bare exact locator copied verbatim from a successful tool result. Omit display names, added punctuation, and other locators."}
+        },
+        "required": ["label", "value"],
+        "additionalProperties": false
+      }
+    },
+    "invalidateIdentifiers": {
+      "type": "array",
+      "description": "Existing reference numbers to remove only when invalidated by evidence. Omission keeps existing entries.",
+      "items": {"type": "integer", "minimum": 1}
     }
   },
-  "required": ["content", "summary", "outcome", "durableProgress", "confidence"],
+  "required": ["content", "summary", "outcome", "durableProgress", "confidence", "identifiers"],
   "additionalProperties": false
 }

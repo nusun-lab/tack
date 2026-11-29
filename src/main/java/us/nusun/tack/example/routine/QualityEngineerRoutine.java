@@ -61,7 +61,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             - test-engineering: an assigned to-do/in-progress Test has actionable authoring or execution work.
                             - test-planning: a non-planned test lacks QA ownership; a dependency-ready planned Test
                               can enter the executable queue; a Test needs QE-owned reset to to-do after PO rejected its
-                              linked Defect and clarified intent; an obsolete Test should be archived; or ready/active Epics
+                              linked Defect and clarified intent; a recorded PO decision changes Test intent; an obsolete
+                              Test should be archived; or ready/active Epics
                               lack sufficient test coverage and QA has room for roughly 2-3 active and 2-3 queued
                               executable test units.
                             - epic-evidence: one active Epic's implementation/test work is sufficiently settled to publish
@@ -84,7 +85,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
-                        Tests, clarified intent after rejected Defects and fresh QA questions.
+                        Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
                         Cross-component behavior tests belong in the system repo.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
@@ -95,6 +96,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Own Test lifecycle. Resolve your Kaneo user and repair any verified active Test ownership gap.
                         Compare one ready or active Epic's child relations with its Gherkin. Refine coverage or create
                         planned Tests with a test label, Epic subtask relation, observable scenario and yourself assigned.
+                        Reconcile affected Tests with the recorded Epic decision. Track independent acceptance requirements
+                        separately and ask PO about any still in conflict.
                         Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
                         Tests where practical. Authoring can run before implementation; gate execution when behavior is unavailable.
                         In-review or deployment-only waits do not consume active execution capacity. Surface ambiguity to PO.
@@ -180,8 +183,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-test-execute")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Execute the selected Test against current integrated source using the system repository test path.
-                        Local sandbox execution is evidence for behavior it directly exercises. Record exact integrated
-                        revisions, commands, results and any behavior that requires external deployment.
+                        Follow tests/system/README.md to launch the integrated runtime, verify readiness and run the
+                        selected behavioral checks. Record revision, command, expected and observed behavior, and stop
+                        what you started. If readiness fails, keep the Test open and give Architect the failing prerequisite.
+                        A component check counts only when it directly proves the required behavior on integrated source.
                         """))
                 .to("tack:act?id=qa-test-execution-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
@@ -219,11 +224,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        If the selected Defect and merged fix are verified, retest the integrated source locally or in an
-                        available target environment using the system-repo behavior test. Add a focused regression test when the defect exposes missing durable
-                        coverage. If the retest creates a required QA PR, preserve its exact locator and treat closure as
-                        pending until it integrates. Preserve exact
-                        execution evidence. Do not create a repository or alter product intent.
+                        Retest the original failure on the verified merged revision using the same system runtime path as
+                        Test execution. Check readiness first. Record a failed or unavailable retest and route a runtime
+                        blocker to Architect. A passing component check counts only if it directly reproduces and exercises
+                        the original failure and required acceptance. Add missing regression coverage and await integration
+                        of any required QA PR before closing. Preserve exact execution evidence.
                         """))
                 .to("tack:act?id=qa-defect-retest-execution&toolProfile=" + QualitySourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""

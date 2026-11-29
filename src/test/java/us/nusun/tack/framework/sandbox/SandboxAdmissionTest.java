@@ -72,10 +72,37 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport.SCHEDULED_TOPIC;
 
 class SandboxAdmissionTest {
+    @Test
+    void retriesWorkspaceLookupBeforeDispatchButNeverRetriesAnAmbiguousExecution() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.sandbox = Sandbox.newBuilder().setMetadata(ObjectMeta.newBuilder().setId("s-1").setName("sandbox"))
+                .setStatus(SandboxStatus.newBuilder().setPhase(SandboxPhase.SANDBOX_PHASE_READY)).build();
+        try (var fixture = new Fixture(gateway, 10)) {
+            gateway.lookupLocks.set(1);
+            var result = fixture.openshell.exec("sandbox", "(exit 7) | tail -n 1", "/sandbox");
+            assertEquals(7, result.exitCode());
+            assertEquals(2, gateway.lookups.get());
+            assertEquals(1, gateway.commands.get());
+            assertEquals(0, fixture.openshell.exec("sandbox", "true | tail -n 1", "/sandbox").exitCode());
+
+            gateway.lookupLocks.set(3);
+            var failure = assertThrows(IllegalStateException.class,
+                    () -> fixture.openshell.exec("sandbox", "true", "/sandbox"));
+            assertTrue(failure.getMessage().contains("database is locked"));
+            assertEquals(6, gateway.lookups.get());
+            assertEquals(2, gateway.commands.get());
+
+            gateway.failDispatchedExecution = true;
+            assertThrows(IllegalStateException.class, () -> fixture.openshell.exec("sandbox", "true", "/sandbox"));
+            assertEquals(3, gateway.commands.get());
+        }
+    }
+
     @Test
     void readinessCancelsOnlyTheWatchOnADuplicatedVertxWorker() throws Exception {
         Gateway gateway = new Gateway();
@@ -293,6 +320,9 @@ class SandboxAdmissionTest {
         private final Gate maven = new Gate();
         private final AtomicInteger creates = new AtomicInteger();
         private final AtomicInteger watches = new AtomicInteger();
+        private final AtomicInteger lookups = new AtomicInteger();
+        private final AtomicInteger lookupLocks = new AtomicInteger();
+        private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
         private final AtomicInteger providerCreations = new AtomicInteger();
         private final AtomicInteger attachments = new AtomicInteger();
@@ -309,6 +339,7 @@ class SandboxAdmissionTest {
         private volatile boolean terminal;
         private volatile boolean failPolicy;
         private volatile int gitExitCode;
+        private volatile boolean failDispatchedExecution;
 
         private Gateway() {
             rules.add("unrelated");
@@ -316,6 +347,12 @@ class SandboxAdmissionTest {
 
         @Override
         public void getSandbox(GetSandboxRequest request, StreamObserver<SandboxResponse> response) {
+            lookups.incrementAndGet();
+            if (lookupLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
+                        .asRuntimeException());
+                return;
+            }
             Sandbox current = sandbox;
             if (current == null) {
                 response.onError(Status.NOT_FOUND.asRuntimeException());
@@ -426,6 +463,21 @@ class SandboxAdmissionTest {
 
         @Override
         public void execSandbox(ExecSandboxRequest request, StreamObserver<ExecSandboxEvent> response) {
+            if ("s-1".equals(request.getSandboxId())) {
+                commands.incrementAndGet();
+                if (failDispatchedExecution) {
+                    response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
+                            .asRuntimeException());
+                    return;
+                }
+                try {
+                    int exitCode = new ProcessBuilder(request.getCommandList()).start().waitFor();
+                    send(response, ExecSandboxEvent.newBuilder().setExit(ExecSandboxExit.newBuilder().setExitCode(exitCode)).build());
+                } catch (IOException | InterruptedException failure) {
+                    response.onError(failure);
+                }
+                return;
+            }
             if (!request.getCommand(2).contains("git config --global")) {
                 assertEquals(List.of("/bin/sh", "-lc"), request.getCommandList().subList(0, 2));
                 assertEquals("/sandbox/.m2", request.getEnvironmentOrThrow("MAVEN_USER_HOME"));

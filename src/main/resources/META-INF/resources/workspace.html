@@ -101,6 +101,9 @@
     .context-panels { display:grid; gap:.65rem; }
     .timeline-terminal { scroll-behavior:auto; }
     .thought { border-left:4px solid var(--accent); }
+    .thought-references { list-style:none; margin:.35rem 0 0; padding:0; }
+    .thought-reference { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem .6rem; align-items:start; padding:.5rem 0; border-top:1px solid var(--line2); }
+    .thought-reference code { display:block; margin-top:.2rem; white-space:pre-wrap; overflow-wrap:anywhere; }
     .terminal { background:#050505; color:#F2F0EA; border-color:#1D1D20; font-size:.78rem; max-height:21rem; }
     .terminal-line { display:block; padding:.1rem 0; }
     .terminal-time { color:#8D877E; }
@@ -248,10 +251,30 @@
     }, true);
 
     document.addEventListener('click', event => {
+      const copy = event.target.closest('[data-copy-reference]');
+      if (copy) {
+        copyReference(copy);
+        return;
+      }
       const el = event.target.closest('[data-agent-run-select]');
       if (!el) return;
       selectAgentRun(el.dataset.agentRunSelect);
     });
+
+    async function copyReference(button) {
+      const value = button.closest('.thought-reference').querySelector('code');
+      try {
+        await navigator.clipboard.writeText(value.textContent);
+        button.textContent = 'Copied';
+      } catch {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = 'Selected';
+      }
+    }
 
     async function refresh() {
       const previous = latest;
@@ -376,7 +399,8 @@
               ${renderContextDetails(`projection:${p.agentRunId}:input`, 'Agent input', p.input, 'No input supplied.')}
             </div>
             <h4>ThoughtStack (${thoughts.length})</h4>
-            ${thoughts.length ? thoughts.map((thought, index) => renderThought(p.agentRunId, thought, index)).join('') : '<div class="empty">No active ThoughtFrames on this projection.</div>'}
+            ${thoughts.length ? thoughts.map((thought, index) => renderThought(p.agentRunId, thought, index,
+              thoughts.slice(0, index).some(frame => arr(frame.identifiers).length))).join('') : '<div class="empty">No active ThoughtFrames on this projection.</div>'}
           </aside>
         </div>
       </article>`;
@@ -411,9 +435,10 @@
       return `<pre class="terminal timeline-terminal" data-timeline-terminal>${timeline.map(t => `<span class="terminal-line"><span class="terminal-time">${esc(formatTime(t.at) || t.at || '')}</span> <span class="terminal-event">${esc(t.type || '')}</span>${t.primitive ? ` <span class="terminal-step">${esc(t.primitive)}:${esc(t.stepId || '')}</span>` : ''}</span>`).join('\n')}</pre>`;
     }
 
-    function renderThought(agentRunId, t, index) {
+    function renderThought(agentRunId, t, index, hasAncestorReferences) {
       const content = t.content ?? '';
       const context = t.context ?? '';
+      const references = arr(t.identifiers);
       const displayId = t.name || t.id || `thought-${index + 1}`;
       const contentIsDuplicateContext = content.trim() && content.trim() === context.trim();
       const hasUsefulContent = content.trim() && !contentIsDuplicateContext;
@@ -428,6 +453,13 @@
           <dt>Content tokens</dt><dd>${esc(usefulApproxTokens)}</dd>
         </dl>
         ${hasUsefulContent ? `<h4>Content</h4>${renderExpandableText(`${key}:content`, content)}` : '<div class="empty">No synthesized thought content beyond the static context yet.</div>'}
+        ${references.length ? `<h4>Retained references</h4>
+          <ul class="thought-references">${references.map(ref => `
+            <li class="thought-reference">
+              <div><span class="muted">#${esc(ref.reference)}</span> ${esc(ref.label)}<code>${esc(ref.value)}</code></div>
+              <button type="button" data-copy-reference aria-label="Copy reference #${esc(ref.reference)}">Copy</button>
+            </li>`).join('')}</ul>` : ''}
+        ${hasAncestorReferences ? '<p class="muted">Inherited references are shown in ancestor frames.</p>' : ''}
       </details>`;
     }
 

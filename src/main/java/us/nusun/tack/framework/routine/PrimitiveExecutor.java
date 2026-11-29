@@ -4,9 +4,13 @@ import static us.nusun.tack.framework.FrameworkText.firstNonBlank;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.Exchange;
 import org.apache.camel.ProducerTemplate;
+import org.apache.camel.support.ExchangeHelper;
+import us.nusun.tack.framework.inference.ActionEvidence;
+import us.nusun.tack.framework.inference.LlmRouteSupport.MalformedStructuredOutputException;
 import us.nusun.tack.framework.persona.PersonaCatalog;
 import us.nusun.tack.framework.tool.ToolProfileRegistry;
 import us.nusun.tack.framework.inference.SchemaContract;
@@ -24,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 @ApplicationScoped
 public class PrimitiveExecutor {
@@ -48,7 +53,10 @@ public class PrimitiveExecutor {
         this.prompts = new PrimitivePrompts(objectMapper, personas);
     }
 
-    public record ActRequest(String id, String prompt, String toolProfile, String lane) {
+    public record ActRequest(String id, String prompt, String toolProfile, String lane, DecisionResult decision) {
+        public ActRequest(String id, String prompt, String toolProfile, String lane) {
+            this(id, prompt, toolProfile, lane, null);
+        }
     }
 
     public record DecideRequest(String id, String prompt, String choices, String lane) {
@@ -87,20 +95,21 @@ public class PrimitiveExecutor {
                         prompts.renderToolPassPrompt(exchange, request, profile), null, profile.id()),
                 "tool/action pass");
         Instant observedAt = Instant.now();
-        projections.record(exchange, "TOOL_PASS_COMPLETED");
-
-        LlmJobResult synthesisResult = callLlm(
-                exchange,
-                llmRequest(exchange, request.lane(), LlmPassType.SYNTHESIS, request.prompt(),
-                        prompts.renderActSynthesisPrompt(exchange, request, leaf, toolResult, observedAt),
-                        ACT_SYNTHESIS_SCHEMA, profile.id()),
-                "act thought synthesis pass");
-        projections.record(exchange, "SYNTHESIS_PASS_COMPLETED");
-        ActSynthesisResult synthesis = parse(synthesisResult.content(), ActSynthesisResult.class);
-        if (synthesis.content() == null || synthesis.content().isBlank()) {
-            throw new FrameworkPrimitiveException("Act synthesis returned blank thought content");
+        ActionEvidence evidence = exchange.getProperty(ActionEvidence.PROPERTY, ActionEvidence.class);
+        exchange.removeProperty(ActionEvidence.PROPERTY);
+        if (evidence == null) {
+            evidence = ActionEvidence.EMPTY;
         }
-        ThoughtFrame rewritten = stack.rewrite(leaf.id(), synthesis.content(), Instant.now());
+        projections.recordToolPassCompleted(exchange, request.id(), toolResult.content());
+
+        boolean reportedChange = evidence.supportsReportedChange(toolResult.content());
+        String prompt = prompts.renderActSynthesisPrompt(exchange, request, leaf, toolResult, observedAt, reportedChange);
+        ActSynthesisResult synthesis = updateMemory(exchange,
+                text -> llmRequest(exchange, request.lane(), LlmPassType.SYNTHESIS, request.prompt(),
+                        text, ACT_SYNTHESIS_SCHEMA, profile.id()),
+                prompt, "act thought synthesis pass", ActSynthesisResult.class, ActSynthesisResult::content);
+        projections.record(exchange, "SYNTHESIS_PASS_COMPLETED");
+        ThoughtFrame rewritten = stack.synthesize(leaf, synthesis, evidence, Instant.now());
         recordThoughtRewritten(exchange, rewritten, "act", request.id());
 
         StepResult result = new StepResult(
@@ -108,7 +117,8 @@ public class PrimitiveExecutor {
                 rewritten.content(),
                 synthesis.summary(),
                 synthesis.outcome(),
-                synthesis.durableProgress(),
+                synthesis.durableProgress() && reportedChange
+                        && ("SUCCEEDED".equals(synthesis.outcome()) || "PARTIAL".equals(synthesis.outcome())),
                 synthesis.confidence());
         run.apply(result);
         exchange.setProperty("act." + request.id() + ".outcome", result.outcome());
@@ -199,35 +209,38 @@ public class PrimitiveExecutor {
             exchange.getMessage().setBody(popped);
             return;
         }
-        if (child.content() == null || child.content().isBlank()) {
+        if (child.content().isBlank() && child.identifiers().isEmpty()) {
             ThoughtFrame popped = stack.pop();
             recordThoughtExited(exchange, popped, false, true);
             exchange.getMessage().setBody(popped);
             return;
         }
 
-        LlmJobResult llmResult = callLlm(
-                exchange,
-                llmRequest(exchange, request.lane(), LlmPassType.CONSOLIDATION, null,
-                        prompts.renderConsolidationPrompt(exchange, parent, child), THOUGHT_CONTENT_SCHEMA, null),
-                "thought consolidation pass");
-        ThoughtContentAnswer consolidated = parse(llmResult.content(), ThoughtContentAnswer.class);
-        if (consolidated.content() == null || consolidated.content().isBlank()) {
-            throw new FrameworkPrimitiveException("Thought consolidation returned blank parent content");
-        }
-        ThoughtFrame rewrittenParent = stack.rewrite(parent.id(), consolidated.content(), Instant.now());
+        ThoughtContentAnswer consolidated = updateMemory(exchange,
+                text -> llmRequest(exchange, request.lane(), LlmPassType.CONSOLIDATION, null,
+                        text, THOUGHT_CONTENT_SCHEMA, null),
+                prompts.renderConsolidationPrompt(exchange, parent, child),
+                "thought consolidation pass", ThoughtContentAnswer.class, ThoughtContentAnswer::content);
+        ThoughtFrame rewrittenParent = stack.consolidate(parent, child, consolidated.content(),
+                consolidated.invalidateParentIdentifiers(), consolidated.excludeChildIdentifiers(), Instant.now());
         recordThoughtRewritten(exchange, rewrittenParent, "thought-exit", request.name());
-        ThoughtFrame popped = stack.pop();
-        projections.record(exchange, "THOUGHT_CONSOLIDATED", consolidationDetails(popped, rewrittenParent, rewrittenParent.content()));
-        recordThoughtExited(exchange, popped, false, false);
-        exchange.getMessage().setBody(popped);
+        projections.record(exchange, "THOUGHT_CONSOLIDATED", consolidationDetails(child, rewrittenParent, rewrittenParent.content()));
+        recordThoughtExited(exchange, child, false, false);
+        exchange.getMessage().setBody(child);
     }
 
     private LlmJobResult callLlm(Exchange exchange, LlmJobEnvelope request, String passDescription) {
+        return callLlm(exchange, exchange, request, passDescription);
+    }
+
+    private LlmJobResult callLlm(Exchange exchange, Exchange invocation, LlmJobEnvelope request, String passDescription) {
         try {
-            clearLlmExchangeState(exchange);
-            exchange.getMessage().setBody(request);
-            Exchange routed = llm.send("direct:llm", exchange);
+            clearLlmExchangeState(invocation);
+            invocation.getMessage().setBody(request);
+            Exchange routed = llm.send("direct:llm", invocation);
+            if (routed != exchange) {
+                exchange.setProperty(LlmExecutionContext.PROPERTY, LlmExecutionContext.on(routed));
+            }
             if (routed.getException() != null) {
                 throw routed.getException();
             }
@@ -242,6 +255,45 @@ public class PrimitiveExecutor {
         }
     }
 
+    private <T> T updateMemory(Exchange exchange, Function<String, LlmJobEnvelope> request, String prompt,
+                               String pass, Class<T> type, Function<T, String> content) throws Exception {
+        try {
+            return memoryAttempt(exchange, request.apply(prompt), pass, type, content);
+        } catch (MalformedStructuredOutputException invalid) {
+            projections.record(exchange, "MEMORY_UPDATE_RETRY", Map.of("reason", invalid.getMessage()));
+        }
+        // The Act has already completed. Only the tool-free memory pass may be attempted again.
+        String retry = prompt + "\nThe prior response was malformed. Return one JSON object. Keep content to a short paragraph.";
+        T updated = memoryAttempt(exchange, request.apply(retry), pass, type, content);
+        exchange.removeProperty("latestPrimitiveFailure");
+        return updated;
+    }
+
+    private <T> T memoryAttempt(Exchange exchange, LlmJobEnvelope request, String pass, Class<T> type,
+                                Function<T, String> content) throws Exception {
+        // Keep a failed memory request's Camel error state out of the routine and its next attempt.
+        Exchange invocation = ExchangeHelper.createCorrelatedCopy(exchange, false);
+        var result = callLlm(exchange, invocation, request, pass);
+        try {
+            T answer = objectMapper.readerFor(type)
+                    .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readValue(result.content());
+            if (answer == null || content.apply(answer) == null || content.apply(answer).isBlank()) {
+                throw new MalformedStructuredOutputException("LLM " + pass + " returned blank thought content", null);
+            }
+            return answer;
+        } catch (JsonProcessingException e) {
+            var invalid = new MalformedStructuredOutputException("LLM " + pass + " returned malformed structured output", e);
+            exchange.setProperty("latestPrimitiveFailure", invalid.getMessage());
+            projections.record(exchange, "LLM_PASS_FAILED");
+            throw invalid;
+        } catch (MalformedStructuredOutputException invalid) {
+            exchange.setProperty("latestPrimitiveFailure", invalid.getMessage());
+            projections.record(exchange, "LLM_PASS_FAILED");
+            throw invalid;
+        }
+    }
+
     private void clearLlmExchangeState(Exchange exchange) {
         exchange.removeProperty("llmJob");
         exchange.removeProperty(LlmExecutionContext.PROPERTY);
@@ -252,6 +304,11 @@ public class PrimitiveExecutor {
             throw new FrameworkPrimitiveException("LLM " + pass + " did not return a result");
         }
         if (llm.status() != LlmJobStatus.SUCCEEDED) {
+            if (llm.passType() == LlmPassType.SYNTHESIS || llm.passType() == LlmPassType.CONSOLIDATION) {
+                if (llm.error() != null && llm.error().startsWith("LLM response failure: reason=empty-final-content")) {
+                    throw new MalformedStructuredOutputException("LLM " + pass + " returned empty content", null);
+                }
+            }
             throw new FrameworkPrimitiveException("LLM " + pass + " failed: " + firstNonBlank(llm.error(), "unknown error"));
         }
         if (llm.content() == null || llm.content().isBlank()) {
@@ -392,7 +449,8 @@ public class PrimitiveExecutor {
         return objectMapper.readValue(content, type);
     }
 
-    private record ThoughtContentAnswer(String content) {}
+    private record ThoughtContentAnswer(String content, List<Integer> invalidateParentIdentifiers,
+                                        List<Integer> excludeChildIdentifiers) {}
 
     private record DecisionAnswer(String result, double confidence, String reason) {}
 

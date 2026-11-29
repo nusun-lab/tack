@@ -14,17 +14,21 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
     public static final String SANDBOX_EXEC = "sandbox_exec";
 
     private final GiteaMcpServer gitea;
+    private final KaneoMcpServer kaneo;
 
     @Inject
     public ArchitectSourceControlWriteToolProfile(
-            GiteaMcpServer gitea) {
+            GiteaMcpServer gitea, KaneoMcpServer kaneo) {
         this.gitea = gitea;
+        this.kaneo = kaneo;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(gitea.definition())
+                .mcpServer(kaneo.definition())
+                .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool(SANDBOX_SERVER, SANDBOX_EXEC)
                 .allowTools(GiteaMcpServer.ID,
                         "get_me",

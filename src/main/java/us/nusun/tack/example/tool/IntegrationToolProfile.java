@@ -45,7 +45,10 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_commit")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
                         - Use the exact PR and linked Kaneo project/ticket. The calling routine owns candidate selection.
-                        - Before each merge, fresh-read the PR head, base, mergeability, conflicts, and relevant validation.
+                        - Before each merge, compare the current PR diff, validation and any mismatch notes against the
+                          linked task's actual criteria. Hold a mismatched PR and surface the gap. A correctly scoped partial
+                          PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
+                          Verify current head, base, mergeability and conflicts.
                           Use pull_request_write only for merges. Stop if Gitea already shows the PR closed or merged.
                         """)
                 .build());

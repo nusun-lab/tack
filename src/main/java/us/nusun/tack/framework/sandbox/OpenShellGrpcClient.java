@@ -83,6 +83,7 @@ public class OpenShellGrpcClient {
 
     // Login profiles can put the UDI's default JDK back on PATH.
     private static final String EXEC_ENVIRONMENT = """
+            if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
             if [ -n "${JAVA_HOME_21:-}" ] && [ -x "$JAVA_HOME_21/bin/javac" ]; then
                 JAVA_HOME=$JAVA_HOME_21
             else
@@ -185,17 +186,32 @@ public class OpenShellGrpcClient {
     }
 
     public Optional<Sandbox> getSandbox(String name) {
-        try {
-            var response = controlStub().getSandbox(GetSandboxRequest.newBuilder()
-                    .setName(name)
-                    .setWorkspace(WORKSPACE)
-                    .build());
-            return response.hasSandbox() ? Optional.of(response.getSandbox()) : Optional.empty();
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
-                return Optional.empty();
+        Deadline deadline = Deadline.after(controlTimeout.toNanos(), TimeUnit.NANOSECONDS);
+        var request = GetSandboxRequest.newBuilder().setName(name).setWorkspace(WORKSPACE).build();
+        for (int attempt = 1; ; attempt++) {
+            try {
+                var response = stub.withDeadline(deadline).getSandbox(request);
+                return response.hasSandbox() ? Optional.of(response.getSandbox()) : Optional.empty();
+            } catch (StatusRuntimeException e) {
+                var status = e.getStatus();
+                if (status.getCode() == Status.Code.NOT_FOUND) {
+                    return Optional.empty();
+                }
+                int backoffMs = attempt * 100;
+                if (attempt == 3 || status.getCode() != Status.Code.INTERNAL || status.getDescription() == null
+                        || !status.getDescription().contains("(code: 5) database is locked")
+                        || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs) {
+                    throw failure("get sandbox " + name, e);
+                }
+                System.getLogger(OpenShellGrpcClient.class.getName()).log(System.Logger.Level.WARNING,
+                        "OpenShell workspace lookup locked sandbox={0} attempt={1}; retrying read", name, attempt);
+                try {
+                    Thread.sleep(backoffMs);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while looking up OpenShell sandbox " + name, interrupted);
+                }
             }
-            throw failure("get sandbox " + name, e);
         }
     }
 

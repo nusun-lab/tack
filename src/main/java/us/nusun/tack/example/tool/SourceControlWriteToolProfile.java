@@ -12,17 +12,21 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "source-control-write";
 
     private final GiteaMcpServer gitea;
+    private final KaneoMcpServer kaneo;
 
     @Inject
     public SourceControlWriteToolProfile(
-            GiteaMcpServer gitea) {
+            GiteaMcpServer gitea, KaneoMcpServer kaneo) {
         this.gitea = gitea;
+        this.kaneo = kaneo;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(gitea.definition())
+                .mcpServer(kaneo.definition())
+                .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
                         "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
