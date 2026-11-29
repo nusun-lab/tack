@@ -13,9 +13,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
 
+    private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
+    private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private final McpServerDefinition server;
+    private final ContractFirstScope scope;
 
-    public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url) {
+    public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
+                                   ContractFirstScope scope) {
+        this.scope = scope;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
 
@@ -23,11 +28,9 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(server)
-                .allowTools(SERVER,
-                        "software-catalog-mcp-extras.query-catalog-entities",
-                        "catalog.get-catalog-entity",
-                        "scaffolder-mcp-extras.fetch-template-metadata",
-                        "techdocs-mcp-extras.retrieve-techdocs-content")
+                .allowTools(SERVER, QUERY, TECHDOCS)
+                .guardToolArguments(SERVER, QUERY, scope::catalogQuery)
+                .guardToolArguments(SERVER, TECHDOCS, scope::techDocs)
                 .build());
     }
 }

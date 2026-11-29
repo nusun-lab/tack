@@ -119,6 +119,24 @@ class ToolProfileSemanticsTest {
     }
 
     @Test
+    void argumentGuardRejectsOutOfScopeCallsBeforeDispatch() {
+        var client = new FakeMcpClient(List.of(ToolSpecification.builder().name("lookup").build()));
+        var profile = ToolProfile.builder("restricted")
+                .allowTool("catalog", "lookup")
+                .guardToolArguments("catalog", "lookup", "{\"name\":\"allowed\"}"::equals)
+                .build();
+        var executor = policy(client, "catalog", profile).provideTools(DISCOVERY).toolExecutorByName("lookup");
+        var context = InvocationContext.builder().chatMemoryId("run-1").build();
+        var rejected = ToolExecutionRequest.builder().name("lookup").arguments("{\"name\":\"elsewhere\"}").build();
+        var allowed = rejected.toBuilder().arguments("{\"name\":\"allowed\"}").build();
+
+        assertTrue(executor.executeWithContext(rejected, context).isError());
+        assertNull(client.lastRequest);
+        assertEquals("ok", executor.executeWithContext(allowed, context).resultText());
+        assertEquals(allowed, client.lastRequest);
+    }
+
+    @Test
     void serverErrorPayloadAndExceptionsKeepTheirSemantics() {
         var profile = ToolProfile.builder("limited").allowTool("catalog", "lookup").build();
         var spec = ToolSpecification.builder().name("lookup").build();

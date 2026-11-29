@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public record ToolProfile(
         String id,
@@ -35,11 +36,17 @@ public record ToolProfile(
         }
     }
 
+    public boolean permitsArguments(String server, String tool, String arguments) {
+        Predicate<String> guard = policies.get(server).argumentGuards().get(tool);
+        return guard == null || guard.test(arguments);
+    }
+
     public record ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied,
-                               boolean allowAll) {
+                               boolean allowAll, Map<String, Predicate<String>> argumentGuards) {
         public ServerPolicy {
             allowed = Set.copyOf(allowed);
             denied = Set.copyOf(denied);
+            argumentGuards = Map.copyOf(argumentGuards);
         }
     }
 
@@ -105,6 +112,11 @@ public record ToolProfile(
             return this;
         }
 
+        public Builder guardToolArguments(String server, String tool, Predicate<String> guard) {
+            policy(server).argumentGuards.put(tool, guard);
+            return this;
+        }
+
         public Builder promptGuidance(String promptGuidance) {
             this.promptGuidance = promptGuidance;
             return this;
@@ -120,10 +132,11 @@ public record ToolProfile(
             private McpServerDefinition connection;
             private final Set<String> allowed = new LinkedHashSet<>();
             private final Set<String> denied = new LinkedHashSet<>();
+            private final Map<String, Predicate<String>> argumentGuards = new LinkedHashMap<>();
             private boolean allowAll;
 
             private ServerPolicy build() {
-                return new ServerPolicy(connection, allowed, denied, allowAll);
+                return new ServerPolicy(connection, allowed, denied, allowAll, argumentGuards);
             }
         }
     }

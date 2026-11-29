@@ -62,6 +62,11 @@ final class McpToolPolicy {
                 }
                 profile.checkExecution(server, toolName);
                 String tool = "TOOL " + server + "." + toolName;
+                if (!profile.permitsArguments(server, toolName, request.arguments())) {
+                    log(tool + " DENIED by argument policy");
+                    return ToolExecutionResult.builder().isError(true)
+                            .resultText("This request is outside the configured scope for this tool.").build();
+                }
                 log(tool + " REQUEST " + abbreviateToolValue(request.arguments()));
                 try {
                     ToolExecutionResult result = executor.executeWithContext(request, context);

@@ -3,7 +3,9 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
+import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
+import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
@@ -22,6 +24,12 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
+
+    private final ContractFirstScope platformScope;
+
+    public ArchitectRoutine(ContractFirstScope platformScope) {
+        this.platformScope = platformScope;
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -51,14 +59,27 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public void configure() {
         from("direct:architect-platform-discovery")
                 .routeId("architect-platform-discovery")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Use Developer Hub MCP to verify Domain agent, its platform target lab, and the System
-                        named in the mission. Read full catalog records for relationships and repository locations.
-                        Discover the System, OpenAPI Specification and Component golden paths and retrieve their metadata.
-                        Record the exact catalog references, template names and missing prerequisites in your result.
-                        Do not infer or claim provisioning, publication, or deployment from catalog metadata.
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        Exact Developer Hub entity references and originating Gitea revisions,
+                        OpenShift dev namespace, observed workloads and builds, and missing prerequisites.
                         """))
-                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
+                .to("tack:thought-enter?name=contract-first-platform&maxTokens=850")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use Developer Hub MCP to read Domain agent, Resource lab and System %s. Query each by exact
+                        kind and name, with verbose=true to recover relationships and repository URLs. Discover Template
+                        system-golden-path, openapi-specification-golden-path and component-golden-path by their exact
+                        names. Use each entity's managed-by-location to identify the cf-idp-lab template from Gitea.
+                        Record exact references and missing prerequisites. Catalog presence by itself proves no deployment.
+                        """.formatted(platformScope.system())))
+                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Observe the System's dev namespace %s-dev through OpenShift MCP. Use resources_list with
+                        apiVersion apps/v1 and kind Deployment, then tekton.dev/v1 and kind PipelineRun. Use the exact
+                        namespace on each request. Record real names and statuses, including empty result sets.
+                        Preserve the catalog references and clearly identify any missing deployment or build evidence.
+                        """.formatted(platformScope.system())))
+                .to("tack:act?id=architect-runtime-observation&toolProfile=" + OpenShiftObservationToolProfile.ID)
+                .to("tack:thought-exit?name=contract-first-platform");
 
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")

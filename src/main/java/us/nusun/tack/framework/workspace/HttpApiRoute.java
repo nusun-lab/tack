@@ -51,7 +51,7 @@ public class HttpApiRoute extends RouteBuilder {
                         .to(output)
                     .otherwise()
                         .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(401))
-                        .setBody(constant(null))
+                        .setBody(constant((Object) null))
                 .end();
     }
 }
