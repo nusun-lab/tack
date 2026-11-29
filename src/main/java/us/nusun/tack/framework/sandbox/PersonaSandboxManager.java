@@ -9,12 +9,14 @@ import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
+import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
 import us.nusun.tack.framework.sandbox.grpc.Sandbox;
 import us.nusun.tack.framework.run.AgentRun;
 
 import java.net.URI;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -51,11 +53,13 @@ public class PersonaSandboxManager {
         if (mission == null || persona == null || run == null) {
             throw new IllegalArgumentException("Mission, persona, and AgentRun are required for sandbox admission");
         }
-        run.sandboxName(provision(mission, persona, run));
+        if (persona.sandboxRequired()) {
+            run.sandboxName(provision(mission, persona, run));
+        }
     }
 
     public SandboxExecTool tool(String sandboxName, Persona persona, Mission mission) {
-        if (!openshell.enabled() || sandboxName == null || sandboxName.isBlank()) {
+        if (!openshell.enabled() || !persona.sandboxRequired() || sandboxName == null || sandboxName.isBlank()) {
             return null;
         }
         return new SandboxExecTool(openshell, sandboxName, persona, logTokens, command -> {
@@ -125,17 +129,16 @@ public class PersonaSandboxManager {
             LOG.infof("OpenShell sandbox ready %s elapsedMs=%d timeoutSeconds=%d %s",
                     context, elapsedMillis(stageStarted), timeout.toSeconds(), OpenShellGrpcClient.describe(sandbox));
 
-            stage = "developer package policy";
+            stage = "network policy";
             stageStarted = System.nanoTime();
             timeout = openshell.controlTimeout();
-            openshell.authorizeDeveloperPackages(sandboxName);
+            var rules = new ArrayList<NetworkPolicyRule>();
             if (missionAccess != null) {
                 for (MissionSandboxAccess policy : missionAccess) {
-                    for (var rule : policy.rules(mission)) {
-                        openshell.applyNetworkRule(sandboxName, rule, "mission endpoint");
-                    }
+                    rules.addAll(policy.rules(mission));
                 }
             }
+            openshell.authorizeSandboxEgress(sandbox, rules, endpoint);
 
             if (providerName != null) {
                 if (!sandbox.getSpec().getProvidersList().contains(providerName)) {
@@ -143,10 +146,6 @@ public class PersonaSandboxManager {
                     stageStarted = System.nanoTime();
                     openshell.attachProvider(sandboxName, providerName);
                 }
-                stage = "Git network policy";
-                stageStarted = System.nanoTime();
-                openshell.authorizeGit(sandboxName, endpoint);
-
                 stage = "Git identity and credentials";
                 stageStarted = System.nanoTime();
                 timeout = openshell.execTimeout();
@@ -166,8 +165,8 @@ public class PersonaSandboxManager {
                     + (stage.equals("readiness") ? "" : OpenShellGrpcClient.describe(sandbox) + " ")
                     + e.getMessage();
             LOG.warn(message);
-            if (stage.equals("sandbox lookup") && e instanceof SandboxLookupUnavailableException) {
-                throw new SandboxLookupUnavailableException(message, e);
+            if (e instanceof SandboxAdmissionDeferredException) {
+                throw new SandboxAdmissionDeferredException(message, e);
             }
             throw new IllegalStateException(message, e);
         }

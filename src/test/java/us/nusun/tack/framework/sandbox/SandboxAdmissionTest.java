@@ -110,7 +110,7 @@ class SandboxAdmissionTest {
         try (var fixture = new Fixture(gateway, 10)) {
             gateway.unavailableLookups.set(12);
             var failed = fixture.admit(false).getException();
-            var unavailable = assertInstanceOf(SandboxLookupUnavailableException.class, failed);
+            var unavailable = assertInstanceOf(SandboxAdmissionDeferredException.class, failed);
             assertTrue(unavailable.getMessage().contains("UNAVAILABLE"));
             assertTrue(fixture.kafka.sentTopics().isEmpty());
             assertTrue(fixture.store.runs().isEmpty());
@@ -120,6 +120,25 @@ class SandboxAdmissionTest {
             gateway.unavailableLookups.set(1);
             assertNull(fixture.admit(false).getException());
             assertEquals(previousLookups + 2, gateway.lookupsAtCreation.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
+        }
+    }
+
+    @Test
+    void resumesPolicyObservationWithoutWritingAnotherRevisionOrSchedulingTwice() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.policyReadTimeouts.set(1);
+        try (var fixture = new Fixture(gateway, 10)) {
+            var failure = assertInstanceOf(SandboxAdmissionDeferredException.class, fixture.admit(false).getException());
+            assertTrue(failure.getMessage().contains("DEADLINE_EXCEEDED"));
+            assertEquals(1, gateway.policyWrites.get());
+            assertEquals(1, gateway.creates.get());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+
+            assertNull(fixture.admit(false).getException());
+            assertEquals(1, gateway.policyWrites.get());
             assertEquals(1, gateway.creates.get());
             assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
         }
@@ -238,7 +257,7 @@ class SandboxAdmissionTest {
 
             gateway.markReady();
             gateway.failPolicy = true;
-            assertFailure(fixture, true, "stage=developer package policy", "test policy rejection");
+            assertFailure(fixture, true, "stage=network policy", "test policy rejection");
             assertEquals(0, gateway.gitExecutions.get());
 
             gateway.failPolicy = false;
@@ -348,6 +367,8 @@ class SandboxAdmissionTest {
         private final AtomicInteger lookupLocks = new AtomicInteger();
         private final AtomicInteger unavailableLookups = new AtomicInteger();
         private final AtomicInteger policyStatusLocks = new AtomicInteger();
+        private final AtomicInteger policyReadTimeouts = new AtomicInteger();
+        private final AtomicInteger policyWrites = new AtomicInteger();
         private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
         private final AtomicInteger providerCreations = new AtomicInteger();
@@ -476,18 +497,23 @@ class SandboxAdmissionTest {
 
         @Override
         public void updateConfig(UpdateConfigRequest request, StreamObserver<UpdateConfigResponse> response) {
+            policyWrites.incrementAndGet();
             request.getMergeOperationsList().forEach(operation -> rules.add(operation.getAddRule().getRuleName()));
             send(response, UpdateConfigResponse.newBuilder().setVersion(rules.size()).build());
         }
 
         @Override
         public void getSandboxPolicyStatus(GetSandboxPolicyStatusRequest request, StreamObserver<GetSandboxPolicyStatusResponse> response) {
+            if (policyReadTimeouts.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.DEADLINE_EXCEEDED.withDescription("policy read deadline").asRuntimeException());
+                return;
+            }
             if (policyStatusLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
                 response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
                         .asRuntimeException());
                 return;
             }
-            if (gatePreparation && !rules.contains("tack-gitea")) {
+            if (gatePreparation) {
                 packages.block();
             }
             var revision = SandboxPolicyRevision.newBuilder().setStatus(PolicyStatus.POLICY_STATUS_LOADED);

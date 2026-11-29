@@ -14,7 +14,7 @@ import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.run.AgentRunAdmissionService;
 import us.nusun.tack.framework.routine.TackHeaders;
-import us.nusun.tack.framework.sandbox.SandboxLookupUnavailableException;
+import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
 import us.nusun.tack.framework.tool.ToolProfileRegistry;
 
 import java.util.List;
@@ -105,8 +105,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-admit-staff")
                 .doTry()
                     .to("direct:start-agent-runs")
-                .doCatch(SandboxLookupUnavailableException.class)
-                    .log(LoggingLevel.WARN, "Director deferred staffing after an unavailable sandbox lookup: "
+                .doCatch(SandboxAdmissionDeferredException.class)
+                    .log(LoggingLevel.WARN, "Director deferred staffing while waiting for sandbox admission evidence: "
                             + "${exchangeProperty.CamelExceptionCaught.message}")
                     .setBody(constant(List.of()))
                 .end();

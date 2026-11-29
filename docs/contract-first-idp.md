@@ -55,9 +55,12 @@ is never rerun by this recovery path. Active AgentRun memory is local to the
 Tack process. Preserve mission evidence before replacing the deployment, then
 submit a fresh mission if the previous run cannot continue.
 
-An unavailable OpenShell lookup retries the read before dispatching sandbox
-preparation. If the read still fails, the Director defers child admission and
-checks eligibility again on its normal loop. Execution and scheduling keep
+The Director and Product Owner use MCP and run without a sandbox. Shell roles
+wait for one combined OpenShell network-policy revision. An unavailable
+lookup retries the read before sandbox creation. If a lookup or policy read
+still fails, the Director defers child admission and checks eligibility on its
+normal loop. Once OpenShell acknowledges a policy write, the next admission
+resumes observing that revision. Other admission and execution failures keep
 their existing error handling.
 
 The v1 template selects the Quarkus Camel Java DSL profile and its explicit

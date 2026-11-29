@@ -39,6 +39,7 @@ public class NoahPersona implements PersonaProvider {
                 .label("DIR")
                 .color("38;2;64;224;255")
                 .agentRunStartAssignable(false)
+                .withoutSandbox()
                 .identity("mattermost", account.token("mattermost"), "@director-agent")
                 .identity("gitea", account.token("gitea"), "director-agent")
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))

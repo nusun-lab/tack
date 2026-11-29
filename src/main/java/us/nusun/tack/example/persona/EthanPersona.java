@@ -24,6 +24,7 @@ public class EthanPersona implements PersonaProvider {
 
     public Persona persona() {
         return Persona.builder(ID)
+                .withoutSandbox()
                 .name("Ethan")
                 .email(account.email().orElse(""))
                 .description("Product owner persona who owns product Epics, user value, priority, acceptance intent, and evidence-based completion.")
