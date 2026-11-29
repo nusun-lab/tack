@@ -105,7 +105,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, simple("""
                         When the trusted anchor "${exchangeProperty.cfIdpAnchor}" is present, look up that exact
                         Kaneo project slug and Mattermost channel name before evaluating foundations or membership.
-                        Reuse verified foundations. Compare the active mission_roster with actual channel members whenever
+                        Reuse verified foundations. For a scoped Contract-First IDP mission, the Architect provisions the
+                        System and component through golden paths. Use its repository map. Pending scaffolding is a delivery
+                        dependency, so wait for its outputs instead of filing a task to create a repository named for the anchor.
+                        Compare the active mission_roster with actual channel members whenever
                         staffing changes. Report a mapping or membership gap with the exact user and channel when available.
                         Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
                         for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.

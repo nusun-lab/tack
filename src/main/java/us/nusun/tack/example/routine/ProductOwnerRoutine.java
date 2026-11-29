@@ -34,7 +34,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .name("Product Owner")
                 .main("Own epic product outcomes from definition through evidence-based acceptance.",
                         "direct:example-software-team-product-owner")
-                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-epic-work")
+                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-refine-epic")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
                 .subroutine("defect-triage", "Validate QA defects and decide product priority.",
@@ -65,8 +65,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               priority, or rejection with clarified test intent.
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
-                            - epic-work: a specific existing Epic needs ownership, clarified Gherkin, priority or activation.
-                            - scope-gap: a named outcome required by the mission is demonstrably uncovered by existing Epics.
+                            - refine-epic: a verified Kaneo Epic ticket already exists and needs ownership, clarified Gherkin,
+                              priority or activation.
+                            - create-epic: a required mission outcome is uncovered by Kaneo Epics. When the verified project has
+                              no Epic tasks, choose create-epic. An outline in thought or chat is not a Kaneo Epic.
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
@@ -78,8 +80,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
                             Normally keep 2–3 Epics active. Wait when coverage is adequate and the only gaps are delivery or QA evidence.
                             """))
-                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,scope-gap,qa-feedback,viability,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap", "qa-feedback", "coordination"))
+                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,refine-epic,create-epic,qa-feedback,viability,coordination,complete,wait")
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -99,12 +101,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
                         Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
                         Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
-                        existing matches. Incomplete inventory leaves coverage unknown. Report optional ideas separately.
+                        existing matches. Report whether a matching Kaneo Epic exists and give its exact ticket. Incomplete
+                        inventory leaves coverage unknown. Report optional ideas separately.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
-        from("direct:po-focus-epic-work")
-                .routeId("po-focus-epic-work")
+        from("direct:po-focus-refine-epic")
+                .routeId("po-focus-refine-epic")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Selected Epic, exact locator, Gherkin acceptance, priority, readiness and next product decision.
                         """))
@@ -128,8 +131,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
-        from("direct:po-focus-scope-gap")
-                .routeId("po-focus-scope-gap")
+        from("direct:po-focus-create-epic")
+                .routeId("po-focus-create-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Verify that the selected required mission outcome lacks coverage. Search likely existing Epic titles
                         and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
