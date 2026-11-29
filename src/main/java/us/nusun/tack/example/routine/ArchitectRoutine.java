@@ -3,6 +3,7 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
@@ -32,6 +33,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .name("Architect")
                 .main("Make architecture concrete through repositories, implementation, and integration.",
                         "direct:example-software-team-architect")
+                .subroutine("platform-discovery", "Discover CF-IDP catalog relationships and golden paths.",
+                        "direct:architect-platform-discovery")
                 .subroutine("repository-architecture", "Establish the system and component repository model.",
                         "direct:architect-repository-architecture")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
@@ -46,6 +49,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     @Override
     public void configure() {
+        from("direct:architect-platform-discovery")
+                .routeId("architect-platform-discovery")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use Developer Hub MCP to verify Domain agent, its platform target lab, and the System
+                        named in the mission. Read full catalog records for relationships and repository locations.
+                        Discover the System, OpenAPI Specification and Component golden paths and retrieve their metadata.
+                        Record the exact catalog references, template names and missing prerequisites in your result.
+                        Do not infer or claim provisioning, publication, or deployment from catalog metadata.
+                        """))
+                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
+
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
