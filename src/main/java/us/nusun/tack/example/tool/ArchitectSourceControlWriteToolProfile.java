@@ -27,7 +27,7 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(observations.addTo(ToolProfile.builder(ID))
+        return List.of(gitea.allowPullRequestWrites(observations.addTo(ToolProfile.builder(ID)))
                 .mcpServer(gitea.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")
@@ -42,8 +42,7 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                         "list_commits",
                         "get_commit",
                         "list_pull_requests",
-                        "pull_request_read",
-                        "pull_request_write")
+                        "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Use the exact mission repository references returned by the catalog or golden paths. Reuse existing repositories and
                         repair incomplete baselines. Initialize a missing main baseline in the sandbox.

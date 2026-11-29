@@ -36,3 +36,15 @@ separately managed `TACK_WORKSPACE_WRITE_TOKEN`. Workspace reads retain their
 existing access policy. See the lab platform repository's
 `docs/tack-contract-first-idp.md` for the submission command and deployment
 configuration.
+
+Managed application PRs use the protected branch's normal merge path. The
+merge tool checks the current PR and its Git ancestry before requesting a
+merge. If the base advanced, update the existing contribution branch, rerun
+checks, then merge using the new head. Force merge is disabled.
+
+A malformed working-memory update retries once. If it still fails, Tack keeps
+the previous validated thought and carries the Act observations into the next
+routine step. Workspace reports the deferred update. An Act that already ran
+is never rerun by this recovery path. Active AgentRun memory is local to the
+Tack process. Preserve mission evidence before replacing the deployment, then
+submit a fresh mission if the previous run cannot continue.

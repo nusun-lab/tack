@@ -39,6 +39,10 @@ public class LlmRouteSupport {
         public MalformedStructuredOutputException(String message, Throwable cause) { super(message, cause); }
     }
 
+    static final class EmptyAgentResponseException extends LlmResponseException {
+        EmptyAgentResponseException(String message) { super(message); }
+    }
+
     private final ObjectMapper objectMapper;
     private final InFlightReplyManager inFlightReplyManager;
     private final LlmDeadLetterFactory deadLetterFactory;
@@ -151,7 +155,8 @@ public class LlmRouteSupport {
 
     public void requireAgentResponse(@Body String rawResponse, Exchange exchange) {
         if (rawResponse == null || rawResponse.isBlank()) {
-            throw new LlmResponseException("LLM response failure: reason=empty-final-content " + agentResponseContext(exchange));
+            throw new EmptyAgentResponseException("LLM response failure: reason=empty-final-content "
+                    + agentResponseContext(exchange, providerDiagnostics(exchange)));
         }
     }
 
@@ -161,11 +166,17 @@ public class LlmRouteSupport {
                 || job == null || !job.hasResponseSchema()) {
             return;
         }
+        String diagnostics = agentResponseContext(exchange, result.provider());
+        if (result.provider() != null && "LENGTH".equals(result.provider().finishReason())) {
+            throw new MalformedStructuredOutputException(
+                    "LLM response failure: reason=truncated-structured-output " + diagnostics
+                            + " responseChars=" + result.content().length(), null);
+        }
         SchemaContract contract;
         try {
             contract = SchemaContract.resolve(exchange.getContext(), objectMapper, job.responseSchema());
         } catch (java.io.IOException | IllegalArgumentException failure) {
-            throw new LlmResponseException("Unable to resolve response schema " + agentResponseContext(exchange), failure);
+            throw new LlmResponseException("Unable to resolve response schema " + diagnostics, failure);
         }
         JsonNode response;
         try {
@@ -173,15 +184,13 @@ public class LlmRouteSupport {
         } catch (JsonProcessingException e) {
             throw new MalformedStructuredOutputException(
                     "LLM response failure: reason=malformed-structured-output "
-                            + agentResponseContext(exchange)
-                            + " responseChars=" + result.content().length()
-                            + " responseTail=" + responseTail(result.content()),
+                            + diagnostics + " responseChars=" + result.content().length(),
                     e);
         }
         try {
             contract.validate(response);
         } catch (IllegalArgumentException failure) {
-            throw new MalformedStructuredOutputException(failure.getMessage() + " " + agentResponseContext(exchange), failure);
+            throw new MalformedStructuredOutputException(failure.getMessage() + " " + diagnostics, failure);
         }
     }
 
@@ -190,7 +199,8 @@ public class LlmRouteSupport {
             @ExchangeProperty("llmJob") LlmJobEnvelope job,
             @ExchangeProperty("llmStartedAt") Instant startedAt,
             Exchange exchange) {
-        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt);
+        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt,
+                providerDiagnostics(exchange));
     }
 
     public void verifySelectedRoutesAvailable(Exchange exchange) {
@@ -210,31 +220,26 @@ public class LlmRouteSupport {
         }
     }
 
-    private static String agentResponseContext(Exchange exchange) {
+    static LlmJobResult.ProviderDiagnostics providerDiagnostics(Exchange exchange) {
+        var message = exchange.getMessage();
+        return new LlmJobResult.ProviderDiagnostics(
+                message.getHeader("CamelLangChain4jAgentFinishReason", String.class),
+                message.getHeader("CamelLangChain4jAgentInputTokenCount", Integer.class),
+                message.getHeader("CamelLangChain4jAgentOutputTokenCount", Integer.class),
+                message.getHeader("CamelLangChain4jAgentTotalTokenCount", Integer.class),
+                exchange.getProperty(LlmCallDiagnostics.FINAL_SUMMARY, String.class));
+    }
+
+    private static String agentResponseContext(Exchange exchange, LlmJobResult.ProviderDiagnostics provider) {
         LlmExecutionContext invocation = LlmExecutionContext.on(exchange);
-        String diagnostics = exchange.getProperty(LlmCallDiagnostics.FINAL_SUMMARY, String.class);
         return (invocation == null ? "" : "jobId=" + invocation.jobId()
                 + " operation=" + invocation.primitive() + "/" + invocation.primitiveId()
                 + " lane=" + invocation.laneId() + " passType=" + invocation.passType())
-                + " finishReason=" + header(exchange, "CamelLangChain4jAgentFinishReason")
-                + " inputTokens=" + header(exchange, "CamelLangChain4jAgentInputTokenCount")
-                + " outputTokens=" + header(exchange, "CamelLangChain4jAgentOutputTokenCount")
-                + " totalTokens=" + header(exchange, "CamelLangChain4jAgentTotalTokenCount")
-                + (diagnostics == null ? "" : " " + diagnostics);
+                + (provider == null ? "" : " " + provider.describe());
     }
 
     private static String header(Exchange exchange, String name) {
         Object value = exchange.getMessage().getHeader(name);
         return value == null ? "unknown" : String.valueOf(value);
-    }
-
-    private static String responseTail(String content) {
-        if (content == null) {
-            return "<null>";
-        }
-        String compact = content.replaceAll("\\s+", " ").strip();
-        int max = 240;
-        String tail = compact.length() <= max ? compact : "..." + compact.substring(compact.length() - max);
-        return "'" + tail.replace("'", "\\'") + "'";
     }
 }

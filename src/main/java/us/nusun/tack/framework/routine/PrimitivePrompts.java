@@ -23,10 +23,10 @@ import java.util.Map;
 
 final class PrimitivePrompts {
     private static final String MEMORY_GUIDANCE = """
-            Write the updated semantic working memory as one plain-text paragraph with inline labels in `content`. It replaces the previous prose. The framework retains verified references separately.
-            Use these inline labels in order: Current state, Open conditions. Keep relevant established facts unless new evidence warrants a correction.
-            The reference lists already satisfy the thought purpose's need for exact retained locators. Summarize what is known about each relevant resource using its label.
-            In `content`, keep the facts and open conditions. Drop any old locator inventory. Replace every retained value with its label, even when earlier prose or observations repeat the value. Keep useful names and other uncaptured facts.
+            Write one short paragraph in `content` with Current state and Open conditions.
+            It replaces the previous prose. The framework retains verified references separately.
+            Keep relevant established facts unless new evidence warrants a correction. Incorporate relevant new observations.
+            Replace every retained value with its label. Drop any old locator inventory. Stop after the JSON object.
             """.strip();
 
     private final ObjectMapper objectMapper;
@@ -296,7 +296,18 @@ final class PrimitivePrompts {
                 %s""".formatted(
                 mission == null ? "(none)" : safeText(mission.goal()),
                 renderAgentRunInput(currentRun(exchange)),
-                renderRoutineSummary(currentRoutine(exchange)));
+                renderRoutineSummary(currentRoutine(exchange))) + pendingObservations(exchange);
+    }
+
+    private static String pendingObservations(Exchange exchange) {
+        String pending = ThoughtStack.on(exchange).deferredContext();
+        if (pending.isBlank()) {
+            return "";
+        }
+        return "\n\n### Observations awaiting working-memory recovery\n"
+                + "The previous thought is unchanged. Use these newer observations as well. Verify uncertain outcomes "
+                + "before repeating an external operation. Incorporate relevant observations in the next memory update.\n"
+                + pending;
     }
 
     private String renderCurrentThought(ThoughtFrame frame) {

@@ -112,7 +112,7 @@ public class ContractFirstGitHandoff {
         if (request("GET", OWNER + repo + "/contents/" + directory + "environments/dev.yaml", null) == null) {
             return;
         }
-        JsonNode head = request("GET", OWNER + system + "-" + component + "-service/branches/main", null);
+        JsonNode head = request("GET", OWNER + ContractFirstScope.applicationRepository(system) + "/branches/main", null);
         String commit = head == null ? "" : head.path("commit").path("id").asText();
         if (!commit.matches("[a-f0-9]{40}")) {
             return;

@@ -39,6 +39,10 @@ public class ContractFirstScope {
         return "tack-" + anchor + "-" + suffix;
     }
 
+    static String applicationRepository(String system) {
+        return system + "-" + system + "-app-service";
+    }
+
     public boolean hasMissionScope(@ExchangeProperty("mission") Mission mission) {
         return mission != null && mission.scope().containsKey("cfIdpAnchor") && !system(mission).isBlank();
     }

@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import us.nusun.tack.framework.run.Mission;
@@ -39,12 +40,16 @@ public record ToolProfile(
     }
 
     public boolean permitsArguments(String server, String tool, Mission mission, String arguments) {
-        BiPredicate<Mission, String> guard = policies.get(server).argumentGuards().get(tool);
-        return guard == null || guard.test(mission, arguments);
+        return argumentRejection(server, tool, mission, arguments) == null;
+    }
+
+    public String argumentRejection(String server, String tool, Mission mission, String arguments) {
+        var guard = policies.get(server).argumentGuards().get(tool);
+        return guard == null ? null : guard.apply(mission, arguments);
     }
 
     public record ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied,
-                               boolean allowAll, Map<String, BiPredicate<Mission, String>> argumentGuards) {
+                               boolean allowAll, Map<String, BiFunction<Mission, String, String>> argumentGuards) {
         public ServerPolicy {
             allowed = Set.copyOf(allowed);
             denied = Set.copyOf(denied);
@@ -119,7 +124,13 @@ public record ToolProfile(
         }
 
         public Builder guardMissionToolArguments(String server, String tool, BiPredicate<Mission, String> guard) {
-            policy(server).argumentGuards.put(tool, guard);
+            return rejectToolArguments(server, tool, (mission, arguments) -> guard.test(mission, arguments)
+                    ? null : "This request is outside the configured scope for this tool.");
+        }
+
+        /** Checks the original arguments and supplies a tool error when an operation must not be dispatched. */
+        public Builder rejectToolArguments(String server, String tool, BiFunction<Mission, String, String> rejection) {
+            policy(server).argumentGuards.put(tool, rejection);
             return this;
         }
 
@@ -138,7 +149,7 @@ public record ToolProfile(
             private McpServerDefinition connection;
             private final Set<String> allowed = new LinkedHashSet<>();
             private final Set<String> denied = new LinkedHashSet<>();
-            private final Map<String, BiPredicate<Mission, String>> argumentGuards = new LinkedHashMap<>();
+            private final Map<String, BiFunction<Mission, String, String>> argumentGuards = new LinkedHashMap<>();
             private boolean allowAll;
 
             private ServerPolicy build() {

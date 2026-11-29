@@ -185,10 +185,17 @@ public class LlmAgentFactory {
                             if (initial) {
                                 routeSupport.logPrompt(job, exchange);
                             }
-                            if (responseFormat == null && diagnostics == null) {
+                            boolean memoryUpdate = passType == LlmPassType.SYNTHESIS
+                                    || passType == LlmPassType.CONSOLIDATION;
+                            if (responseFormat == null && diagnostics == null && !memoryUpdate) {
                                 return request;
                             }
                             var effectiveRequest = request.toBuilder();
+                            if (memoryUpdate) {
+                                int configured = request.maxOutputTokens() == null
+                                        ? settings.maxOutputTokens() : request.maxOutputTokens();
+                                effectiveRequest.maxOutputTokens(Math.min(configured, 2_048));
+                            }
                             if (responseFormat != null) {
                                 effectiveRequest.responseFormat(responseFormat);
                             }

@@ -86,10 +86,10 @@ final class McpToolPolicy {
                                         BiFunction<ToolExecutionRequest, InvocationContext, ToolExecutionResult> executor) {
         profile.checkExecution(server, toolName);
         String tool = "TOOL " + server + "." + toolName;
-        if (!profile.permitsArguments(server, toolName, mission, request.arguments())) {
-            log(tool + " DENIED by argument policy");
-            return ToolExecutionResult.builder().isError(true)
-                    .resultText("This request is outside the configured scope for this tool.").build();
+        String rejection = profile.argumentRejection(server, toolName, mission, request.arguments());
+        if (rejection != null) {
+            log(tool + " DENIED by argument policy: " + abbreviateToolValue(rejection));
+            return ToolExecutionResult.builder().isError(true).resultText(rejection).build();
         }
         log(tool + " REQUEST " + abbreviateToolValue(request.arguments()));
         try {

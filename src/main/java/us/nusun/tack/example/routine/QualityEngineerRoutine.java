@@ -175,7 +175,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Author or revise one durable behavior-test slice from the selected Epic's Gherkin. For a generated
                         single-component CF-IDP System, use its component repo. Otherwise use the system repo.
-                        Reuse the QA branch and PR. Open the required test-code PR with evidence of checks
+                        Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
+                        its test changes and the exact last result. Open the required test-code PR with evidence of checks
                         actually run. If implementation is absent, report what compiled or otherwise ran and what
                         behavioral execution must wait.
                         """))
