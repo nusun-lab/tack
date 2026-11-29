@@ -116,14 +116,17 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. Promote product-ready
-                        planned Epics to to-do independently of delivery preparation. Activate within the shallow active
+                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
+                        filed Epic matches the mission and has no epic label, attach it with create_label (epic, #7c3aed)
+                        on the existing task, verify the label, and retain its ticket. An empty queue filtered by epic does
+                        not rule out a partially filed Epic. Check its exact ticket or search for its known title.
+                        Promote product-ready planned Epics to to-do independently of delivery preparation. Activate within the shallow active
                         set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
                         downstream capacity supports delivery.
                         Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
                         If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
                         """))
-                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.ID);
+                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
         from("direct:po-focus-scope-gap")
                 .routeId("po-focus-scope-gap")

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.apache.camel.Body;
 import org.apache.camel.ExchangeProperty;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
@@ -23,6 +24,7 @@ import us.nusun.tack.framework.tool.mcp.McpClientFactory;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class ContractFirstStaffing {
@@ -97,6 +99,18 @@ public class ContractFirstStaffing {
             LOG.warn("Unable to verify mission foundations for {}", anchor);
         }
         return List.of();
+    }
+
+    public List<AgentRunRequest> missing(@Body List<AgentRunRequest> requests,
+                                         @ExchangeProperty("mission") Mission mission) {
+        if (scope.anchor(mission).isEmpty()) {
+            return requests;
+        }
+        var covered = runs.runsByMission(mission.id()).stream()
+                .filter(run -> AgentRunStore.isActiveStatus(run.status()))
+                .map(AgentRun::personaId)
+                .collect(Collectors.toSet());
+        return requests.stream().filter(request -> covered.add(request.personaId())).toList();
     }
 
     private JsonNode read(Persona persona, ToolProfile profile, Mission mission, String server,

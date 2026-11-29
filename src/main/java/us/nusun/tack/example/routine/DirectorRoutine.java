@@ -165,6 +165,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
+                .setBody(method(platformStaffing, "missing"))
                 .to("direct:start-agent-runs");
 
         from("direct:director-focus-guidance")
