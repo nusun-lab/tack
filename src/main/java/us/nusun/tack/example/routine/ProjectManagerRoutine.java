@@ -201,8 +201,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Keep independent DEV and ARCH ready buffers of roughly 2–3 to-do Stories where work exists. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
                         Promote planned Stories only when prerequisites are done and persistent ownership is verified.
-                        Beneath a to-do Epic, seed only the first executable Story. An existing to-do, in-progress, in-review
-                        or done Story already satisfies that seed. Verify relation ID, direction and impact before repairing
+                        The Product Owner creates product Epics. If no PO-owned Epic exists, request one through team
+                        coordination. Once it exists, seed only the first executable Story beneath a to-do Epic. An existing
+                        to-do, in-progress, in-review or done Story already satisfies that seed. Do not create Stories to
+                        repeat completed golden-path provisioning. Verify relation ID, direction and impact before repairing
                         a bad edge. Archive obsolete Stories with a reason when warranted.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
                         """ + engineeringIdentities))
