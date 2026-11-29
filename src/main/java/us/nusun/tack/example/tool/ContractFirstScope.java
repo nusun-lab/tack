@@ -5,7 +5,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.apache.camel.ExchangeProperty;
+import us.nusun.tack.framework.run.Mission;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import java.util.Set;
 
@@ -14,37 +18,53 @@ public class ContractFirstScope {
     private static final Set<String> TEMPLATES = Set.of(
             "system-golden-path", "openapi-specification-golden-path", "component-golden-path");
 
-    private final String system;
     private final ObjectMapper mapper;
 
-    public ContractFirstScope(@ConfigProperty(name = "agent.cf-idp.system") String system, ObjectMapper mapper) {
-        this.system = system;
+    public ContractFirstScope(ObjectMapper mapper) {
         this.mapper = mapper;
     }
 
-    public String system() {
-        return system;
+    public String system(@ExchangeProperty("mission") Mission mission) {
+        if (mission == null || !mission.scope().containsKey("cfIdpAnchor")) {
+            return "";
+        }
+        String anchor = mission.scope().get("cfIdpAnchor");
+        if (!anchor.matches("[a-z]{3,12}")) {
+            return "";
+        }
+        String suffix = UUID.nameUUIDFromBytes(mission.id().getBytes(StandardCharsets.UTF_8))
+                .toString().replace("-", "").substring(0, 12);
+        return anchor + "-" + suffix;
     }
 
-    public boolean catalogQuery(String arguments) {
+    public boolean hasMissionScope(@ExchangeProperty("mission") Mission mission) {
+        return mission != null && mission.scope().containsKey("cfIdpAnchor") && !system(mission).isBlank();
+    }
+
+    public boolean catalogQuery(Mission mission, String arguments) {
         JsonNode query = parse(arguments);
         String name = query.path("name").asText();
+        String system = system(mission);
         return switch (query.path("kind").asText()) {
             case "Domain" -> name.equals("agent");
             case "Resource" -> name.equals("lab");
             case "System" -> !system.isBlank() && name.equals(system);
+            case "API" -> hasMissionScope(mission) && name.equals(system + "-api");
+            case "Component" -> hasMissionScope(mission) && name.equals(system + "-app");
             case "Template" -> TEMPLATES.contains(name);
             default -> false;
         };
     }
 
-    public boolean techDocs(String arguments) {
+    public boolean techDocs(Mission mission, String arguments) {
         JsonNode query = parse(arguments);
+        String system = system(mission);
         return !system.isBlank() && ("system:default/" + system).equals(query.path("entityRef").asText())
                 && query.path("pagePath").asText("index.html").equals("index.html");
     }
 
-    public boolean runtimeQuery(String arguments) {
+    public boolean runtimeQuery(Mission mission, String arguments) {
+        String system = system(mission);
         return !system.isBlank() && (system + "-dev").equals(parse(arguments).path("namespace").asText());
     }
 

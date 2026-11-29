@@ -19,9 +19,8 @@ On the lab deployment, `POST /missions` and `POST /workspace/reset` require
 `TACK_WORKSPACE_WRITE_TOKEN` setting. Workspace reads retain their existing
 access policy. Local instances may leave the setting blank for development.
 
-Set `TACK_CF_IDP_SYSTEM` to the platform-approved System name. The discovery
-profile constrains catalog requests to that System, the Agent Domain, the
-Lab Target and the approved template names. The observation profile uses
+The discovery profile constrains catalog requests to the mission's System,
+the Agent Domain, the Lab Target and the approved template names. The observation profile uses
 `OPENSHIFT_MCP_URL` and `OPENSHIFT_MCP_TOKEN` to read the System's dev
 namespace through the internal upstream OpenShift MCP server. The runtime
 ServiceAccount lives with that server. Tack's token authenticates HTTP MCP
@@ -32,3 +31,24 @@ after activation. It permits observation of deployments, pods, events,
 services, routes and Tekton runs. It excludes pod logs, Secrets and shared
 Argo CD objects. The platform supplies the System and environment through
 GitOps independently of the mission text.
+
+## Mission-scoped implementation branch
+
+The authenticated submission can carry non-secret scope in
+`scope.cfIdpAnchor`. A lowercase anchor of 3–12 characters and the assigned
+mission ID derive the System name. Persona child runs use the mission's
+retained scope. The Architect main route begins with the corresponding
+catalog reads and uses golden paths as the source of repository identities.
+
+The optional golden-path action profile accepts the three lab template
+references and enforces exact argument keys and the derived System,
+API and Component names. The pilot supports one self-contained OpenAPI
+JSON upload and one Quarkus Camel JVM component pinned to a commit version.
+Scope admission and argument filtering are application-side controls.
+The live portal credential still requires a downstream execution boundary,
+including ownership checks on returned scaffolder tasks and Git handoffs.
+Keep `TACK_CF_IDP_EXECUTE_GOLDEN_PATHS` disabled while that boundary is pending.
+
+The deployed OpenShift observation service remains scoped to the earlier
+pilot. A dynamically named mission needs a matching platform authorization
+and sandbox route policy before delivery and deployed verification can run.

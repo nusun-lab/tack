@@ -12,15 +12,18 @@ import java.util.List;
 public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
+    public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
 
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private final McpServerDefinition server;
     private final ContractFirstScope scope;
+    private final GoldenPathArguments goldenPaths;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
-                                   ContractFirstScope scope) {
+                                   ContractFirstScope scope, GoldenPathArguments goldenPaths) {
         this.scope = scope;
+        this.goldenPaths = goldenPaths;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
 
@@ -29,8 +32,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(server)
                 .allowTools(SERVER, QUERY, TECHDOCS)
-                .guardToolArguments(SERVER, QUERY, scope::catalogQuery)
-                .guardToolArguments(SERVER, TECHDOCS, scope::techDocs)
-                .build());
+                .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
+                .guardMissionToolArguments(SERVER, TECHDOCS, scope::techDocs)
+                .build(),
+                ToolProfile.builder(GOLDEN_PATHS)
+                        .mcpServer(server)
+                        .allowTools(SERVER, QUERY, "scaffolder-mcp-extras.execute-template")
+                        .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
+                        .guardMissionToolArguments(SERVER, "scaffolder-mcp-extras.execute-template", goldenPaths::permits)
+                        .build());
     }
 }

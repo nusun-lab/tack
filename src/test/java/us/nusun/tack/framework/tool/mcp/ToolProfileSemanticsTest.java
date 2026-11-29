@@ -137,6 +137,30 @@ class ToolProfileSemanticsTest {
     }
 
     @Test
+    void missionArgumentGuardUsesAdmissionScopeInsteadOfModelArguments() {
+        var client = new FakeMcpClient(List.of(ToolSpecification.builder().name("lookup").build()));
+        var profile = ToolProfile.builder("restricted")
+                .allowTool("catalog", "lookup")
+                .guardMissionToolArguments("catalog", "lookup", (mission, args) ->
+                        mission != null && mission.scope().get("target").equals(args))
+                .build();
+        var identity = Persona.builder("reader").build();
+        var mission = new us.nusun.tack.framework.run.Mission("m", "Inspect", List.of(), "active",
+                java.time.Instant.EPOCH, Map.of("target", "{}"));
+        var provider = McpToolPolicy.provider(client, "catalog", profile, identity, null, mission);
+        var executor = provider.provideTools(DISCOVERY).toolExecutorByName("lookup");
+        var context = InvocationContext.builder().chatMemoryId("m").build();
+        var unauthorized = ToolExecutionRequest.builder().name("lookup")
+                .arguments("{\"target\":\"unrelated\"}").build();
+        var authorized = unauthorized.toBuilder().arguments("{}").build();
+
+        assertTrue(executor.executeWithContext(unauthorized, context).isError());
+        assertNull(client.lastRequest);
+        assertEquals("ok", executor.executeWithContext(authorized, context).resultText());
+        assertEquals(authorized, client.lastRequest);
+    }
+
+    @Test
     void serverErrorPayloadAndExceptionsKeepTheirSemantics() {
         var profile = ToolProfile.builder("limited").allowTool("catalog", "lookup").build();
         var spec = ToolSpecification.builder().name("lookup").build();

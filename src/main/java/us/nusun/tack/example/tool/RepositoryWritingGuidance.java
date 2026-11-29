@@ -5,7 +5,7 @@ final class RepositoryWritingGuidance {
 
     static final String DISCOVERY = """
             Reuse verified Gitea owner/repo pairs. To recover, search by mission anchor and confirm the exact
-            repository and owner. For software-team missions the owner is agent-workspace.
+            repository and owner. Use the verified repository owner from the catalog or mission repository map.
             """;
 
     static final String REPOSITORY_GUIDANCE = DISCOVERY + """

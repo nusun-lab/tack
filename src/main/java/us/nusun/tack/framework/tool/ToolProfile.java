@@ -4,7 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+import us.nusun.tack.framework.run.Mission;
 
 public record ToolProfile(
         String id,
@@ -36,13 +38,13 @@ public record ToolProfile(
         }
     }
 
-    public boolean permitsArguments(String server, String tool, String arguments) {
-        Predicate<String> guard = policies.get(server).argumentGuards().get(tool);
-        return guard == null || guard.test(arguments);
+    public boolean permitsArguments(String server, String tool, Mission mission, String arguments) {
+        BiPredicate<Mission, String> guard = policies.get(server).argumentGuards().get(tool);
+        return guard == null || guard.test(mission, arguments);
     }
 
     public record ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied,
-                               boolean allowAll, Map<String, Predicate<String>> argumentGuards) {
+                               boolean allowAll, Map<String, BiPredicate<Mission, String>> argumentGuards) {
         public ServerPolicy {
             allowed = Set.copyOf(allowed);
             denied = Set.copyOf(denied);
@@ -113,6 +115,10 @@ public record ToolProfile(
         }
 
         public Builder guardToolArguments(String server, String tool, Predicate<String> guard) {
+            return guardMissionToolArguments(server, tool, (mission, arguments) -> guard.test(arguments));
+        }
+
+        public Builder guardMissionToolArguments(String server, String tool, BiPredicate<Mission, String> guard) {
             policy(server).argumentGuards.put(tool, guard);
             return this;
         }
@@ -132,7 +138,7 @@ public record ToolProfile(
             private McpServerDefinition connection;
             private final Set<String> allowed = new LinkedHashSet<>();
             private final Set<String> denied = new LinkedHashSet<>();
-            private final Map<String, Predicate<String>> argumentGuards = new LinkedHashMap<>();
+            private final Map<String, BiPredicate<Mission, String>> argumentGuards = new LinkedHashMap<>();
             private boolean allowAll;
 
             private ServerPolicy build() {

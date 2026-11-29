@@ -18,6 +18,7 @@ import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.tool.McpServerDefinition;
 import us.nusun.tack.framework.persona.Persona;
+import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.tool.ToolProfile;
 
 import java.time.Duration;
@@ -49,18 +50,22 @@ public class McpClientFactory {
     private boolean closed;
 
     public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile) {
+        return toolProvidersFor(persona, profile, null);
+    }
+
+    public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile, Mission mission) {
         if (profile == null || profile.none()) {
             return List.of();
         }
         return profile.policies().values().stream()
                 .map(ToolProfile.ServerPolicy::connection)
                 .filter(Objects::nonNull)
-                .map(server -> toolProvider(persona, profile, server))
+                .map(server -> toolProvider(persona, profile, server, mission))
                 .flatMap(Stream::ofNullable)
                 .toList();
     }
 
-    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server) {
+    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server, Mission mission) {
         CachedMcpConnection connection = cachedConnection(persona, profile, server);
         if (connection == null) {
             return null;
@@ -76,7 +81,7 @@ public class McpClientFactory {
                         server.id(), persona.id(), profile.id(), rootMessage(unavailable));
                 return ToolProviderResult.builder().build();
             }
-            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens).provideTools(request);
+            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens, mission).provideTools(request);
         };
     }
 

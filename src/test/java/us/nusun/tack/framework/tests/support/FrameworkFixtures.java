@@ -146,13 +146,14 @@ public final class FrameworkFixtures {
             String lane, ChatModel model, McpClientFactory clients, TokenCountEstimator estimator,
             int memoryTokens, int maxToolCalls, LlmRouteSupport routeSupport) {
         var personas = personaCatalog();
-        var roster = missionRosterService(new AgentRunStore(), personas, routineCatalog());
+        var agentRuns = new AgentRunStore();
+        var roster = missionRosterService(agentRuns, personas, routineCatalog());
         var support = routeSupport == null
                 ? llmRouteSupport(new InFlightReplyManager(), new LlmDeadLetterFactory(), new LogTokens(false))
                 : routeSupport;
         return new LlmAgentFactory.DynamicAgentFactory(Map.of(lane, new LlmAgentFactory.LaneRuntime(model,
                 new ToolPassSettings(memoryTokens, maxToolCalls, 69632, 4092))),
-                clients, toolProfileRegistry(), personas, estimator, disabledSandboxes(), roster, support, new ObjectMapper());
+                clients, toolProfileRegistry(), personas, estimator, disabledSandboxes(), roster, agentRuns, support, new ObjectMapper());
     }
 
     public static InferenceLaneRegistry inferenceLaneRegistry() {

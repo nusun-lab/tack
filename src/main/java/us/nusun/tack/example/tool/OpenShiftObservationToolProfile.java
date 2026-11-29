@@ -28,7 +28,7 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         var profile = ToolProfile.builder(ID).mcpServer(server);
         for (String tool : TOOLS) {
-            profile.allowTool(SERVER, tool).guardToolArguments(SERVER, tool, scope::runtimeQuery);
+            profile.allowTool(SERVER, tool).guardMissionToolArguments(SERVER, tool, scope::runtimeQuery);
         }
         return List.of(profile.build());
     }

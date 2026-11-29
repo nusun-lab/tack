@@ -2,6 +2,7 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
@@ -26,9 +27,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
 
     private final ContractFirstScope platformScope;
+    private final boolean goldenPathExecutionEnabled;
 
-    public ArchitectRoutine(ContractFirstScope platformScope) {
+    public ArchitectRoutine(ContractFirstScope platformScope,
+                            @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
+                            boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
+        this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
     @Override
@@ -64,22 +69,27 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         OpenShift dev namespace, observed workloads and builds, and missing prerequisites.
                         """))
                 .to("tack:thought-enter?name=contract-first-platform&maxTokens=850")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Use Developer Hub MCP to read Domain agent, Resource lab and System %s. Query each by exact
+                .to("direct:architect-catalog-discovery")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Observe the System's dev namespace ${exchangeProperty.cfIdpSystem}-dev through OpenShift MCP. Use resources_list with
+                        apiVersion apps/v1 and kind Deployment, then tekton.dev/v1 and kind PipelineRun. Use the exact
+                        namespace on each request. Record real names and statuses, including empty result sets.
+                        Preserve the catalog references and clearly identify any missing deployment or build evidence.
+                        """))
+                .to("tack:act?id=architect-runtime-observation&toolProfile=" + OpenShiftObservationToolProfile.ID)
+                .to("tack:thought-exit?name=contract-first-platform");
+
+        from("direct:architect-catalog-discovery")
+                .routeId("architect-catalog-discovery")
+                .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Use Developer Hub MCP to read Domain agent, Resource lab and System ${exchangeProperty.cfIdpSystem}. Query each by exact
                         kind and name, with verbose=true to recover relationships and repository URLs. Discover Template
                         system-golden-path, openapi-specification-golden-path and component-golden-path by their exact
                         names. Use each entity's managed-by-location to identify the cf-idp-lab template from Gitea.
                         Record exact references and missing prerequisites. Catalog presence by itself proves no deployment.
-                        """.formatted(platformScope.system())))
-                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Observe the System's dev namespace %s-dev through OpenShift MCP. Use resources_list with
-                        apiVersion apps/v1 and kind Deployment, then tekton.dev/v1 and kind PipelineRun. Use the exact
-                        namespace on each request. Record real names and statuses, including empty result sets.
-                        Preserve the catalog references and clearly identify any missing deployment or build evidence.
-                        """.formatted(platformScope.system())))
-                .to("tack:act?id=architect-runtime-observation&toolProfile=" + OpenShiftObservationToolProfile.ID)
-                .to("tack:thought-exit?name=contract-first-platform");
+                        """))
+                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
 
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
@@ -89,6 +99,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
+                .filter(method(platformScope, "hasMissionScope"))
+                    .to("direct:architect-catalog-discovery")
+                .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:architect-orientation")
@@ -122,7 +135,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
-                        agent-workspace repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
+                        repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
                         reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
                         Check targeted conversation for disputed completion or a PO decision affecting an interface
@@ -139,30 +152,39 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact system/component repository locators, responsibilities, canonical baseline paths and repository readiness."))
                 .to("tack:thought-enter?name=architect-repository-architecture-focus&maxTokens=400")
+                .filter(and(constant(goldenPathExecutionEnabled).isEqualTo(true), method(platformScope, "hasMissionScope")))
+                    .to("direct:architect-golden-path")
+                .end()
                 .setHeader(TackHeaders.PROMPT, constant("""
                         If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
                         link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
-                        Otherwise make one concrete repository-architecture advance. Use gitea.create_repo and organization agent-workspace
-                        when provisioning is required. Reuse current mission repositories under agent-workspace when their
-                        responsibility is already clear. Otherwise provision only what the architecture requires:
-                        exactly one system repository and the justified component repository set. Establish the system
-                        repository baseline with README.md, gitops/README.md, docs/architecture.md, and
-                        tests/system/README.md so GitOps, system documentation, and behavioral-test ownership are explicit.
-                        Own a runnable integrated validation path in the system repo. Document executable start, readiness,
-                        test and stop commands, component revisions, configuration and dependencies in tests/system/README.md.
-                        Use a sandbox-local runtime where appropriate. Verify startup and a minimal behavior check when
-                        integrated behavior exists. Repair concrete QA runtime blockers within existing scope.
-                        Document the component repository map and boundaries in system docs. Initialize component repos
-                        with a minimal README/buildable baseline appropriate to the architecture, not speculative features.
-                        Prefer <anchor>-service for deployable components that implement/expose APIs. Reserve <anchor>-api
-                        for repositories whose primary responsibility is an API specification/contract such as OpenAPI or
-                        AsyncAPI, so runtime services do not collide with future API-spec golden paths.
+                        Use the catalog System and its Component and API relationships to locate repositories.
+                        The System, OpenAPI Specification and Component golden paths own repository provisioning.
+                        Record a provisioning blocker if those operations are unavailable. Keep architecture and
+                        integrated behavioral-test instructions in the existing System repository. Verify the known
+                        baseline and record missing contracts, builds, deployments or QA evidence separately.
+                        Prefer an executable validation path that identifies each component revision and dependency.
                         Do not create a separate docs or QA repository. Avoid duplicate/near-duplicate repositories.
                         """))
                 .to("tack:act?id=architect-repository-step&toolProfile="
                         + ArchitectSourceControlWriteToolProfile.ID)
                 .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-repository-architecture-focus");
+
+        from("direct:architect-golden-path")
+                .routeId("architect-golden-path")
+                .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Advance one authorized golden path for System ${exchangeProperty.cfIdpSystem} in the Agent Domain.
+                        Query the System, API and Component and the applicable cf-idp-lab template before submitting.
+                        The names authorized for this System's API and Component are
+                        ${exchangeProperty.cfIdpSystem}-api and ${exchangeProperty.cfIdpSystem}-app.
+                        For API creation supply a self-contained OpenAPI JSON document as a base64 data URL.
+                        For Component creation use Quarkus Camel Java DSL and the exact published commit version.
+                        Avoid submitting requests that are already pending or completed. Record the exact task ID and
+                        leave publication, merge, deployment and behavior verification as separate stages.
+                        """))
+                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")

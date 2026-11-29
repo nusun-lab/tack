@@ -53,8 +53,14 @@ public class AgentRunAdmissionService {
                 request.goal(),
                 List.of(),
                 "active",
-                Instant.now());
-        List<AgentRunHandle> handles = admit(mission, null, request.agentRuns(), capacityMaximum(exchange));
+                Instant.now(), request.scope());
+        List<AgentRunHandle> handles;
+        synchronized (agentRuns) {
+            if (agentRuns.getMission(mission.id()) != null) {
+                throw new IllegalArgumentException("Mission ID is already in use");
+            }
+            handles = admit(mission, null, request.agentRuns(), capacityMaximum(exchange));
+        }
         exchange.setProperty("mission", mission);
         return handles;
     }

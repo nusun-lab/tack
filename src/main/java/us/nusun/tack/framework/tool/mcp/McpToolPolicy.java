@@ -12,6 +12,7 @@ import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.Persona;
+import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.tool.ToolProfile;
 
 final class McpToolPolicy {
@@ -19,16 +20,23 @@ final class McpToolPolicy {
     private final ToolProfile profile;
     private final Persona persona;
     private final LogTokens logTokens;
+    private final Mission mission;
 
-    private McpToolPolicy(String server, ToolProfile profile, Persona persona, LogTokens logTokens) {
+    private McpToolPolicy(String server, ToolProfile profile, Persona persona, LogTokens logTokens, Mission mission) {
         this.server = server;
         this.profile = profile;
         this.persona = persona;
         this.logTokens = logTokens;
+        this.mission = mission;
     }
 
     static ToolProvider provider(McpClient client, String server, ToolProfile profile, Persona persona, LogTokens logTokens) {
-        var policy = new McpToolPolicy(server, profile, persona, logTokens);
+        return provider(client, server, profile, persona, logTokens, null);
+    }
+
+    static ToolProvider provider(McpClient client, String server, ToolProfile profile, Persona persona,
+                                 LogTokens logTokens, Mission mission) {
+        var policy = new McpToolPolicy(server, profile, persona, logTokens, mission);
         boolean multipleServers = profile.policies().values().stream()
                 .filter(entry -> entry.connection() != null).limit(2).count() == 2;
         String prefix = multipleServers ? server.replaceAll("[^A-Za-z0-9_]", "_") + "__" : "";
@@ -62,7 +70,7 @@ final class McpToolPolicy {
                 }
                 profile.checkExecution(server, toolName);
                 String tool = "TOOL " + server + "." + toolName;
-                if (!profile.permitsArguments(server, toolName, request.arguments())) {
+                if (!profile.permitsArguments(server, toolName, mission, request.arguments())) {
                     log(tool + " DENIED by argument policy");
                     return ToolExecutionResult.builder().isError(true)
                             .resultText("This request is outside the configured scope for this tool.").build();

@@ -33,7 +33,6 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                 .allowTools(GiteaMcpServer.ID,
                         "get_me",
                         "search_repos",
-                        "create_repo",
                         "get_repository_tree",
                         "get_dir_contents",
                         "get_file_contents",
@@ -44,7 +43,7 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                         "pull_request_read",
                         "pull_request_write")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Search for the exact mission repositories before creating any. Reuse existing repositories and
+                        Use the exact mission repository references returned by the catalog or golden paths. Reuse existing repositories and
                         repair incomplete baselines. Initialize a missing main baseline in the sandbox.
                         """)
                 .build());

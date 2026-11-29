@@ -47,6 +47,7 @@ class ApiRouteTest {
                     from("direct:start-mission").process(exchange -> {
                         MissionRequest request = assertInstanceOf(MissionRequest.class, exchange.getMessage().getBody());
                         assertEquals("Build", request.goal());
+                        assertEquals(Map.of("target", "operator-approved"), request.scope());
                         var input = assertInstanceOf(Map.class, request.agentRuns().getFirst().input());
                         assertEquals(List.of(3, "note"), input.get("items"));
                         exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", "accepted"));
@@ -61,7 +62,7 @@ class ApiRouteTest {
             httpRequest(endpoints.get("/workspace/reset"), "POST", 401, null,
                     Map.of("Authorization", "Bearer incorrect"));
             assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202, """
-                    {"goal":"Build","agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
+                    {"goal":"Build","scope":{"target":"operator-approved"},"agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
                     """, authorized)).get("missionId").textValue());
             assertEquals("OK", mapper.readTree(httpRequest(endpoints.get("/workspace/view"), "GET", 200, null, Map.of()))
                     .get("status").textValue());
