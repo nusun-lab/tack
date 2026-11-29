@@ -40,7 +40,10 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         String system = scope.system(mission);
         String contract = artifactPath(system) + "/**";
         List<NetworkPolicyRule> rules = new ArrayList<>();
-        rules.add(rule("tack-contract-registry", registryHost, contract, "read-only"));
+        rules.add(rule("tack-contract-registry", registryHost, contract, "read-only").toBuilder()
+                .addBinaries(NetworkBinary.newBuilder()
+                        .setPath("/home/tooling/.sdkman/candidates/java/21.*/bin/java"))
+                .build());
         rules.add(rule("tack-development-service", applicationHost(system), "/**", "full"));
         if (!spectralRulesUrl.isBlank()) {
             URI ruleset = URI.create(spectralRulesUrl);

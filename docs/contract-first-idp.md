@@ -26,8 +26,10 @@ The observation profile uses `OPENSHIFT_MCP_URL` and `OPENSHIFT_MCP_TOKEN`
 to read the managed dev namespace through the internal OpenShift MCP gateway.
 The System chart grants its observer permissions after activation. The profile
 covers deployments, pods, events, services, routes and Tekton runs. OpenShell
-grants access to the exact contract artifact and the deterministic dev Route.
-The QA routine uses the Route for behavioral evidence.
+grants curl and the sandbox Java 21 runtime read-only access to the exact
+contract artifact. This lets Maven retrieve the pinned contract for local tests.
+Curl can exercise the deterministic dev Route. The QA routine uses it for
+behavioral evidence.
 
 The lab authenticates `POST /missions` and `POST /workspace/reset` with the
 separately managed `TACK_WORKSPACE_WRITE_TOKEN`. Workspace reads retain their
