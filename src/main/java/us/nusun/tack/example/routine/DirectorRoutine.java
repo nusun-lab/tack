@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import us.nusun.tack.example.tool.ContractFirstScope;
+import us.nusun.tack.example.tool.ContractFirstStaffing;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -22,9 +23,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
 
     private final ContractFirstScope platformScope;
+    private final ContractFirstStaffing platformStaffing;
 
-    public DirectorRoutine(ContractFirstScope platformScope) {
+    public DirectorRoutine(ContractFirstScope platformScope, ContractFirstStaffing platformStaffing) {
         this.platformScope = platformScope;
+        this.platformStaffing = platformStaffing;
     }
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
@@ -64,6 +67,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:director-start-missing-runs")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
+                    .filter(method(platformScope, "hasMissionScope"))
+                        .to("direct:director-foundation-staffing")
+                    .end()
                     .to("direct:director-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Director focus.
@@ -85,6 +91,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .end()
                 .end()
                 .to("tack:thought-exit?name=director-root");
+
+        from("direct:director-foundation-staffing")
+                .routeId("director-foundation-staffing")
+                .setBody(method(platformStaffing, "eligible"))
+                .filter(simple("${body.size} > 0"))
+                    .to("direct:start-agent-runs")
+                .end();
 
         from("direct:director-orientation")
                 .routeId("director-orientation")

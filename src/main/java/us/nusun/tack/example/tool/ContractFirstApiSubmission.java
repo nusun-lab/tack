@@ -2,9 +2,6 @@ package us.nusun.tack.example.tool;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.invocation.InvocationContext;
-import dev.langchain4j.service.tool.ToolProviderRequest;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.ExchangeProperty;
 import us.nusun.tack.framework.persona.PersonaCatalog;
@@ -64,18 +61,8 @@ public class ContractFirstApiSubmission {
                         "specificationFile", "data:application/json;base64," + file.stdout().strip())));
 
         var profile = profiles.getRequired(DeveloperHubToolProfile.GOLDEN_PATHS);
-        var providers = clients.toolProvidersFor(personas.getRequired(run.personaId()), profile, mission);
-        if (providers.isEmpty()) {
-            return "Developer Hub connection unavailable";
-        }
-        var request = new ToolProviderRequest(run.id(), UserMessage.from("Submit the validated mission contract"));
-        var executor = providers.getFirst().provideTools(request)
-                .toolExecutorByName(DeveloperHubToolProfile.EXECUTE_TEMPLATE);
-        if (executor == null) {
-            return "Developer Hub execute-template tool unavailable";
-        }
         var tool = ToolExecutionRequest.builder().name(DeveloperHubToolProfile.EXECUTE_TEMPLATE)
                 .arguments(arguments).build();
-        return executor.executeWithContext(tool, InvocationContext.builder().chatMemoryId(run.id()).build()).resultText();
+        return clients.executeTool(personas.getRequired(run.personaId()), profile, mission, run.id(), tool).resultText();
     }
 }
