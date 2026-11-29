@@ -1,6 +1,7 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import us.nusun.tack.example.tool.ContractFirstScope;
@@ -13,6 +14,7 @@ import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.run.AgentRunAdmissionService;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.sandbox.SandboxLookupUnavailableException;
 import us.nusun.tack.framework.tool.ToolProfileRegistry;
 
 import java.util.List;
@@ -96,7 +98,17 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-foundation-staffing")
                 .setBody(method(platformStaffing, "eligible"))
                 .filter(simple("${body.size} > 0"))
+                    .to("direct:director-admit-staff")
+                .end();
+
+        from("direct:director-admit-staff")
+                .routeId("director-admit-staff")
+                .doTry()
                     .to("direct:start-agent-runs")
+                .doCatch(SandboxLookupUnavailableException.class)
+                    .log(LoggingLevel.WARN, "Director deferred staffing after an unavailable sandbox lookup: "
+                            + "${exchangeProperty.CamelExceptionCaught.message}")
+                    .setBody(constant(List.of()))
                 .end();
 
         from("direct:director-orientation")
@@ -166,7 +178,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
                 .setBody(method(platformStaffing, "missing"))
-                .to("direct:start-agent-runs");
+                .to("direct:director-admit-staff");
 
         from("direct:director-focus-guidance")
                 .routeId("director-focus-guidance")

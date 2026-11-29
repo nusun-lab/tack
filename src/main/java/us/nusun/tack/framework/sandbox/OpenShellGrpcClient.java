@@ -197,13 +197,18 @@ public class OpenShellGrpcClient {
                 if (status.getCode() == Status.Code.NOT_FOUND) {
                     return Optional.empty();
                 }
-                int backoffMs = attempt * 100;
-                if (attempt == 3 || !isWorkspaceDatabaseLocked(status)
-                        || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs) {
+                boolean unavailable = status.getCode() == Status.Code.UNAVAILABLE;
+                int backoffMs = unavailable ? 500 << Math.min(attempt - 1, 4) : attempt * 100;
+                if (unavailable && (attempt >= 6 || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs)) {
+                    throw new SandboxLookupUnavailableException("OpenShell failed to get sandbox " + name + ": " + status, e);
+                }
+                if (!unavailable && (attempt >= 3 || !isWorkspaceDatabaseLocked(status)
+                        || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs)) {
                     throw failure("get sandbox " + name, e);
                 }
                 System.getLogger(OpenShellGrpcClient.class.getName()).log(System.Logger.Level.WARNING,
-                        "OpenShell workspace lookup locked sandbox={0} attempt={1}; retrying read", name, attempt);
+                        "OpenShell sandbox lookup temporarily failed sandbox={0} attempt={1} code={2}; retrying read",
+                        name, attempt, status.getCode());
                 try {
                     Thread.sleep(backoffMs);
                 } catch (InterruptedException interrupted) {

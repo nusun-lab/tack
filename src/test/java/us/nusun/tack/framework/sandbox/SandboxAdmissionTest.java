@@ -69,6 +69,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -100,6 +101,27 @@ class SandboxAdmissionTest {
             gateway.failDispatchedExecution = true;
             assertThrows(IllegalStateException.class, () -> fixture.openshell.exec("sandbox", "true", "/sandbox"));
             assertEquals(3, gateway.commands.get());
+        }
+    }
+
+    @Test
+    void transientGatewayOutageRetriesTheReadBeforeAdmittingTheChildRun() throws Exception {
+        Gateway gateway = new Gateway();
+        try (var fixture = new Fixture(gateway, 10)) {
+            gateway.unavailableLookups.set(12);
+            var failed = fixture.admit(false).getException();
+            var unavailable = assertInstanceOf(SandboxLookupUnavailableException.class, failed);
+            assertTrue(unavailable.getMessage().contains("UNAVAILABLE"));
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertEquals(0, gateway.creates.get());
+
+            int previousLookups = gateway.lookups.get();
+            gateway.unavailableLookups.set(1);
+            assertNull(fixture.admit(false).getException());
+            assertEquals(previousLookups + 2, gateway.lookupsAtCreation.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
         }
     }
 
@@ -322,7 +344,9 @@ class SandboxAdmissionTest {
         private final AtomicInteger creates = new AtomicInteger();
         private final AtomicInteger watches = new AtomicInteger();
         private final AtomicInteger lookups = new AtomicInteger();
+        private final AtomicInteger lookupsAtCreation = new AtomicInteger();
         private final AtomicInteger lookupLocks = new AtomicInteger();
+        private final AtomicInteger unavailableLookups = new AtomicInteger();
         private final AtomicInteger policyStatusLocks = new AtomicInteger();
         private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
@@ -350,6 +374,10 @@ class SandboxAdmissionTest {
         @Override
         public void getSandbox(GetSandboxRequest request, StreamObserver<SandboxResponse> response) {
             lookups.incrementAndGet();
+            if (unavailableLookups.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.UNAVAILABLE.withDescription("gateway readiness").asRuntimeException());
+                return;
+            }
             if (lookupLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
                 response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
                         .asRuntimeException());
@@ -366,6 +394,7 @@ class SandboxAdmissionTest {
         @Override
         public void createSandbox(CreateSandboxRequest request, StreamObserver<SandboxResponse> response) {
             creates.incrementAndGet();
+            lookupsAtCreation.set(lookups.get());
             sandbox = Sandbox.newBuilder()
                     .setMetadata(ObjectMeta.newBuilder().setId("gateway-id").setName(request.getName()))
                     .setSpec(request.getSpec())

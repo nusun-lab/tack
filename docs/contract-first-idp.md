@@ -55,6 +55,11 @@ is never rerun by this recovery path. Active AgentRun memory is local to the
 Tack process. Preserve mission evidence before replacing the deployment, then
 submit a fresh mission if the previous run cannot continue.
 
+An unavailable OpenShell lookup retries the read before dispatching sandbox
+preparation. If the read still fails, the Director defers child admission and
+checks eligibility again on its normal loop. Execution and scheduling keep
+their existing error handling.
+
 The v1 template selects the Quarkus Camel Java DSL profile and its explicit
 JVM build target. The generated Maven lifecycle downloads the independently
 published API version during `initialize`. Implement its generated Camel

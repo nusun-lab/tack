@@ -166,6 +166,9 @@ public class PersonaSandboxManager {
                     + (stage.equals("readiness") ? "" : OpenShellGrpcClient.describe(sandbox) + " ")
                     + e.getMessage();
             LOG.warn(message);
+            if (stage.equals("sandbox lookup") && e instanceof SandboxLookupUnavailableException) {
+                throw new SandboxLookupUnavailableException(message, e);
+            }
             throw new IllegalStateException(message, e);
         }
     }
