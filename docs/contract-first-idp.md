@@ -6,6 +6,12 @@ with a fresh lowercase anchor of 3–9 letters. Tack combines the anchor with
 the admitted mission ID to derive the Agent Domain System name. Child runs
 retain that scope. The lab uses one active Agent Domain mission at a time.
 
+After the project and channel are established, the Director checks the
+managed System's reviewed Component source receipt and the Product Owner's
+ready Epic. The existing admission route starts any missing Developer and
+Quality Engineer runs within mission capacity. A stale conversation about a
+scaffolding delay cannot keep those roles out once both gates are satisfied.
+
 The Architect's main routine discovers catalog entities and invokes the
 System, OpenAPI Specification and Component golden paths through native
 Developer Hub MCP. The action profile checks the template, Domain, System,

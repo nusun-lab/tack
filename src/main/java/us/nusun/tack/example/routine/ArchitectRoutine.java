@@ -163,6 +163,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Latest managed CF-IDP Git delivery changes: ${exchangeProperty.cfIdpDeliveryEvidence}
                         API golden path result: ${exchangeProperty.cfIdpApiTask}
+                        When a managed handoff records the Component source, treat the generated System GitOps
+                        as authoritative. Verify the current PR and build before carrying forward a provisioning
+                        blocker. Do not create deployment manifests in the application repository.
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
