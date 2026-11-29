@@ -38,6 +38,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 ToolProfile.builder(GOLDEN_PATHS)
                         .mcpServer(server)
                         .allowTools(SERVER, QUERY, "scaffolder-mcp-extras.execute-template")
+                        .allowTool("sandbox", "sandbox_exec")
                         .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
                         .guardMissionToolArguments(SERVER, "scaffolder-mcp-extras.execute-template", goldenPaths::permits)
                         .build());

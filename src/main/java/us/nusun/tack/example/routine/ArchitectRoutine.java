@@ -5,6 +5,8 @@ import org.apache.camel.builder.RouteBuilder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.ContractFirstScope;
+import us.nusun.tack.example.tool.ContractFirstGitHandoff;
+import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
@@ -28,11 +30,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     private final ContractFirstScope platformScope;
     private final boolean goldenPathExecutionEnabled;
+    private final ContractFirstGitHandoff gitHandoff;
+    private final ContractFirstSandboxAccess sandboxAccess;
 
-    public ArchitectRoutine(ContractFirstScope platformScope,
+    public ArchitectRoutine(ContractFirstScope platformScope, ContractFirstGitHandoff gitHandoff,
+                            ContractFirstSandboxAccess sandboxAccess,
                             @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
                             boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
+        this.gitHandoff = gitHandoff;
+        this.sandboxAccess = sandboxAccess;
         this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
@@ -104,6 +111,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
+                    .filter(method(platformScope, "hasMissionScope"))
+                        .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"))
+                    .end()
                     .to("direct:architect-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Architect focus.
@@ -133,7 +143,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Latest managed CF-IDP Git delivery changes: ${exchangeProperty.cfIdpDeliveryEvidence}
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
@@ -159,6 +170,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
                         link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
                         Use the catalog System and its Component and API relationships to locate repositories.
+                        Add the exact scaffolded component repository and contract version to task coordination.
+                        Keep the generated System desired state under the managed delivery identity.
+                        For a single-component System, put architecture and behavior test documentation in its
+                        component repository when the generated System repository only permits managed writes.
                         The System, OpenAPI Specification and Component golden paths own repository provisioning.
                         Record a provisioning blocker if those operations are unavailable. Keep architecture and
                         integrated behavioral-test instructions in the existing System repository. Verify the known
@@ -174,17 +189,22 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-golden-path")
                 .routeId("architect-golden-path")
                 .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance one authorized golden path for System ${exchangeProperty.cfIdpSystem} in the Agent Domain.
                         Query the System, API and Component and the applicable cf-idp-lab template before submitting.
                         The names authorized for this System's API and Component are
                         ${exchangeProperty.cfIdpSystem}-api and ${exchangeProperty.cfIdpSystem}-app.
-                        For API creation supply a self-contained OpenAPI JSON document as a base64 data URL.
-                        For Component creation use Quarkus Camel Java DSL and the exact published commit version.
+                        For API creation author self-contained OpenAPI JSON in OpenShell, then use base64 -w0 to
+                        supply the document as a data:application/json;base64, URL. Each path accepts one request.
+                        When a submission outcome is uncertain, look for its Git or catalog outputs before proceeding.
+                        Before Component creation, use sandbox curl to read the published versions at
+                        ${exchangeProperty.cfIdpVersions}. Use Quarkus Camel Java DSL and the exact published commit version.
                         Avoid submitting requests that are already pending or completed. Record the exact task ID and
                         leave publication, merge, deployment and behavior verification as separate stages.
                         """))
-                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
+                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"));
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")

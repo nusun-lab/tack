@@ -183,7 +183,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-test-execute")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Execute the selected Test against current integrated source using the system repository test path.
-                        Follow tests/system/README.md to launch the integrated runtime, verify readiness and run the
+                        For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
+                        dev Route. Execute the product behavior checks against that HTTPS Route with curl in OpenShell.
+                        Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.
+                        For a local System, use its documented runtime instructions and run the
                         selected behavioral checks. Record revision, command, expected and observed behavior, and stop
                         what you started. If readiness fails, keep the Test open and give Architect the failing prerequisite.
                         A component check counts only when it directly proves the required behavior on integrated source.

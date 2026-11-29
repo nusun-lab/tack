@@ -29,12 +29,12 @@ public class ContractFirstScope {
             return "";
         }
         String anchor = mission.scope().get("cfIdpAnchor");
-        if (!anchor.matches("[a-z]{3,12}")) {
+        if (!anchor.matches("[a-z]{3,9}")) {
             return "";
         }
         String suffix = UUID.nameUUIDFromBytes(mission.id().getBytes(StandardCharsets.UTF_8))
                 .toString().replace("-", "").substring(0, 12);
-        return anchor + "-" + suffix;
+        return "tack-" + anchor + "-" + suffix;
     }
 
     public boolean hasMissionScope(@ExchangeProperty("mission") Mission mission) {

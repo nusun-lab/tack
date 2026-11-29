@@ -1,6 +1,8 @@
 package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.persona.PersonaProvider;
 import us.nusun.tack.framework.persona.Persona;
@@ -12,8 +14,11 @@ public class MilesPersona implements PersonaProvider {
     public static final String ID = "software-team/miles";
 
     private final PersonaAccounts.Account account;
+    private final String openShiftToken;
 
-    public MilesPersona(PersonaAccounts accounts) {
+    public MilesPersona(PersonaAccounts accounts,
+                         @ConfigProperty(name = "agent.tool.mcp.openshift.token") String openShiftToken) {
+        this.openShiftToken = openShiftToken;
         this.account = accounts.accounts().get("miles");
     }
 
@@ -37,6 +42,7 @@ public class MilesPersona implements PersonaProvider {
                 .identity("mattermost", account.token("mattermost"), "@app-developer-agent")
                 .identity("gitea", account.token("gitea"), "application-developer-agent")
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
+                .identity(OpenShiftObservationToolProfile.SERVER, openShiftToken, "tack-observer")
                 .build();
     }
 }

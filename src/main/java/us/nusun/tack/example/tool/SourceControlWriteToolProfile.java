@@ -12,18 +12,20 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "source-control-write";
 
     private final GiteaMcpServer gitea;
+    private final OpenShiftObservationToolProfile observations;
     private final KaneoMcpServer kaneo;
 
     @Inject
     public SourceControlWriteToolProfile(
-            GiteaMcpServer gitea, KaneoMcpServer kaneo) {
+            GiteaMcpServer gitea, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
         this.gitea = gitea;
+        this.observations = observations;
         this.kaneo = kaneo;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(observations.addTo(ToolProfile.builder(ID))
                 .mcpServer(gitea.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")

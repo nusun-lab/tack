@@ -1,6 +1,8 @@
 package us.nusun.tack.framework.sandbox;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 import us.nusun.tack.framework.logging.LogTokens;
@@ -29,6 +31,7 @@ public class PersonaSandboxManager {
     private final String configuredGiteaUrl;
     private final Object giteaProfileLock = new Object();
     private volatile String installedGiteaProfileEndpoint;
+    @Inject Instance<MissionSandboxAccess> missionAccess;
 
     public PersonaSandboxManager(
             OpenShellGrpcClient openshell,
@@ -114,6 +117,13 @@ public class PersonaSandboxManager {
             stageStarted = System.nanoTime();
             timeout = openshell.controlTimeout();
             openshell.authorizeDeveloperPackages(sandboxName);
+            if (missionAccess != null) {
+                for (MissionSandboxAccess policy : missionAccess) {
+                    for (var rule : policy.rules(mission)) {
+                        openshell.applyNetworkRule(sandboxName, rule, "mission endpoint");
+                    }
+                }
+            }
 
             if (providerName != null) {
                 if (!sandbox.getSpec().getProvidersList().contains(providerName)) {

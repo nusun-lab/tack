@@ -10,6 +10,7 @@ import us.nusun.tack.framework.run.Mission;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -23,6 +24,7 @@ public class GoldenPathArguments {
 
     private final ContractFirstScope scope;
     private final ObjectMapper mapper;
+    private final Set<String> submitted = ConcurrentHashMap.newKeySet();
 
     public GoldenPathArguments(ContractFirstScope scope, ObjectMapper mapper) {
         this.scope = scope;
@@ -45,7 +47,8 @@ public class GoldenPathArguments {
             }
             String system = scope.system(mission);
             String systemRef = "system:default/" + system;
-            return switch (request.path("templateRef").asText()) {
+            String template = request.path("templateRef").asText();
+            boolean authorized = switch (template) {
                 case SYSTEM -> exactFields(values, "systemName", "domainRef", "description")
                         && system.equals(values.path("systemName").asText())
                         && "domain:default/agent".equals(values.path("domainRef").asText());
@@ -64,6 +67,7 @@ public class GoldenPathArguments {
                         && values.path("consumedApis").isArray() && values.path("consumedApis").isEmpty();
                 default -> false;
             };
+            return authorized && submitted.add(mission.id() + "/" + template);
         } catch (JsonProcessingException | IllegalArgumentException invalid) {
             return false;
         }

@@ -456,7 +456,7 @@ public class OpenShellGrpcClient {
         applyNetworkRule(sandboxName, rule, "git");
     }
 
-    private void applyNetworkRule(String sandboxName, NetworkPolicyRule rule, String egress) {
+    void applyNetworkRule(String sandboxName, NetworkPolicyRule rule, String egress) {
         int version;
         try {
             version = controlStub().updateConfig(UpdateConfigRequest.newBuilder()
