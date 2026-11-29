@@ -3,6 +3,7 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
+import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -19,6 +20,12 @@ import java.util.List;
 public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
+
+    private final ContractFirstScope platformScope;
+
+    public DirectorRoutine(ContractFirstScope platformScope) {
+        this.platformScope = platformScope;
+    }
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
 
@@ -47,6 +54,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         owner/repo pairs, qualifying Epic and PO IDs, and verified readiness across thought updates.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
+                .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read mission_roster with view coverage. Record active roles and remaining capacity.
@@ -80,7 +88,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-orientation")
                 .routeId("director-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        When supplied, "${exchangeProperty.cfIdpAnchor}" is the exact Kaneo project slug and
+                        Mattermost channel name for this mission.
                         Read only the smallest fresh slice needed to rank Director focus: authoritative active AgentRun
                         coverage/capacity, verified staffing gates and new signs that missing-role gates can be resolved,
                         product completion and fresh Director-level escalations. Carry forward
@@ -99,7 +109,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Epic evidence. Preserve exact resource IDs, slugs, owner/repo pairs, assignee and Epic locators.
                         """))
                 .to("tack:thought-enter?name=director-staffing-focus&maxTokens=400")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        When supplied, check the exact project slug and channel name "${exchangeProperty.cfIdpAnchor}".
                         Resolve each applicable staffing condition using the current mission and verified facts.
                         - Read mission_roster coverage for active roles and capacity. PM is always required.
                         - Verify a usable Kaneo mission project and team channel. These foundations make PO and ARCH required.

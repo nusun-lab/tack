@@ -24,12 +24,14 @@ public class ContractFirstScope {
         this.mapper = mapper;
     }
 
+    public String anchor(@ExchangeProperty("mission") Mission mission) {
+        String anchor = mission == null ? "" : mission.scope().getOrDefault("cfIdpAnchor", "");
+        return anchor.matches("[a-z]{3,9}") ? anchor : "";
+    }
+
     public String system(@ExchangeProperty("mission") Mission mission) {
-        if (mission == null || !mission.scope().containsKey("cfIdpAnchor")) {
-            return "";
-        }
-        String anchor = mission.scope().get("cfIdpAnchor");
-        if (!anchor.matches("[a-z]{3,9}")) {
+        String anchor = anchor(mission);
+        if (anchor.isEmpty()) {
             return "";
         }
         String suffix = UUID.nameUUIDFromBytes(mission.id().getBytes(StandardCharsets.UTF_8))
