@@ -5,6 +5,7 @@ import org.apache.camel.builder.RouteBuilder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.ContractFirstScope;
+import us.nusun.tack.example.tool.ContractFirstApiSubmission;
 import us.nusun.tack.example.tool.ContractFirstGitHandoff;
 import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
@@ -34,15 +35,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     private final ContractFirstGitHandoff gitHandoff;
     private final ContractFirstSandboxAccess sandboxAccess;
     private final GoldenPathArguments goldenPaths;
+    private final ContractFirstApiSubmission apiSubmission;
 
     public ArchitectRoutine(ContractFirstScope platformScope, ContractFirstGitHandoff gitHandoff,
                             ContractFirstSandboxAccess sandboxAccess, GoldenPathArguments goldenPaths,
+                            ContractFirstApiSubmission apiSubmission,
                             @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
                             boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
         this.gitHandoff = gitHandoff;
         this.sandboxAccess = sandboxAccess;
         this.goldenPaths = goldenPaths;
+        this.apiSubmission = apiSubmission;
         this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
@@ -116,41 +120,49 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .filter(method(platformScope, "hasMissionScope"))
                         .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"))
-                        .filter(constant(goldenPathExecutionEnabled).isEqualTo(true))
+                    .end()
+                    .setProperty("cfIdpTemplate", method(goldenPaths, "nextTemplate"))
+                    .choice()
+                        .when(and(constant(goldenPathExecutionEnabled).isEqualTo(true),
+                                exchangeProperty("cfIdpTemplate").isNotEqualTo("")))
                             .to("direct:architect-golden-path")
-                        .end()
+                        .otherwise()
+                            .to("direct:architect-operate")
                     .end()
-                    .to("direct:architect-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value Architect focus.
-                            - repository-architecture: repo structure or its validation path needs repair, or an interface
-                              contract needs reconciliation with a recorded PO decision.
-                            - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
-                              shows a completed Story still lacks required behavior.
-                            - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
-                              needs a small integration adjustment. Architect owns and drains the whole integration queue,
-                              including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
-                            - implementation: an assigned, classification-verified ARCH story or defect is actionable
-                              and no safe integration candidate is waiting.
-                            - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
-                            - complete: every required product Epic is accepted and done, the repository model is established, no
-                              ARCH-assigned engineering or integration remains, and no architecture blocker remains.
-                            - wait: the mission is not complete and none of the other focuses is useful now.
-                            Prefer concrete implementation/integration over passive review. Choose exactly one value.
-                            """))
-                    .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
-                        .setHeader(TackHeaders.DECISION, body())
-                    .end()
-                    .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}")
-                .end()
                 .end()
                 .to("tack:thought-exit?name=architect-root");
+
+        from("direct:architect-operate")
+                .routeId("architect-operate")
+                .to("direct:architect-orientation")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Choose exactly one highest-value Architect focus.
+                        - repository-architecture: repo structure or its validation path needs repair, or an interface
+                          contract needs reconciliation with a recorded PO decision.
+                        - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
+                          shows a completed Story still lacks required behavior.
+                        - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
+                          needs a small integration adjustment. Architect owns and drains the whole integration queue,
+                          including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
+                        - implementation: an assigned, classification-verified ARCH story or defect is actionable
+                          and no safe integration candidate is waiting.
+                        - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
+                        - complete: every required product Epic is accepted and done, the repository model is established, no
+                          ARCH-assigned engineering or integration remains, and no architecture blocker remains.
+                        - wait: the mission is not complete and none of the other focuses is useful now.
+                        Prefer concrete implementation/integration over passive review. Choose exactly one value.
+                        """))
+                .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
+                    .setHeader(TackHeaders.DECISION, body())
+                .end()
+                .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}");
 
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Latest managed CF-IDP Git delivery changes: ${exchangeProperty.cfIdpDeliveryEvidence}
+                        API golden path result: ${exchangeProperty.cfIdpApiTask}
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
@@ -191,41 +203,49 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-golden-path")
                 .routeId("architect-golden-path")
-                .setProperty("cfIdpTemplate", method(goldenPaths, "nextTemplate"))
-                .filter(exchangeProperty("cfIdpTemplate").isNotEqualTo(""))
                 .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .choice()
+                    .when(exchangeProperty("cfIdpTemplate").isEqualTo(GoldenPathArguments.API))
+                        .to("direct:architect-author-contract")
+                    .otherwise()
+                        .to("direct:architect-provision")
+                .end()
+                .delay(15000);
+
+        from("direct:architect-author-contract")
+                .routeId("architect-author-contract")
                 .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Prepare the OpenAPI contract for System ${exchangeProperty.cfIdpSystem} using the product goal
+                        and verified acceptance. Query the exact catalog System if its availability is uncertain.
+                        Author self-contained OpenAPI JSON in OpenShell at /sandbox/openapi-draft.json.
+                        The lab requires application/hal+json for successful response bodies. When a rules URL is
+                        configured, download ${exchangeProperty.cfIdpSpectralRules} with curl to /sandbox/cf-idp-ruleset.yaml.
+                        Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml
+                        /sandbox/openapi-draft.json. Correct lint errors. After a zero exit status, move the file to
+                        /sandbox/openapi.json and report readiness. Tack reads those exact bytes for the native
+                        scaffolder submission, then handles the generated Git handoff.
+                        """))
+                .to("tack:act?id=architect-author-openapi&toolProfile=" + DeveloperHubToolProfile.CONTRACT_AUTHORING)
+                .setProperty("cfIdpApiTask", method(apiSubmission, "submit"));
+
+        from("direct:architect-provision")
+                .routeId("architect-provision")
                 .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance only ${exchangeProperty.cfIdpTemplate} for System ${exchangeProperty.cfIdpSystem}.
-                        Check prerequisites once, then yield until a later pass if an earlier stage is pending.
-                        Use a catalog query with kind "System" and name "${exchangeProperty.cfIdpSystem}" for System readiness.
-                        If missing, execute template:cf-idp-lab/system-golden-path with the exact System name
+                        For template:cf-idp-lab/system-golden-path, use the exact System name
                         ${exchangeProperty.cfIdpSystem} and Domain reference domain:default/agent.
-                        Once the System exists, check API ${exchangeProperty.cfIdpSystem}-api and Component
-                        ${exchangeProperty.cfIdpSystem}-app. The approved templates for these are
-                        template:cf-idp-lab/openapi-specification-golden-path and template:cf-idp-lab/component-golden-path.
-                        Read the applicable template's parameters with fetch-template-metadata using its plain name.
-                        Pass its parameters inside the execute-template values object. For the Component set consumedApis
-                        to an empty array and supply the required provided API fields. Developer Hub MCP already has its
-                        own identity. Use OpenShell for contract authoring and registry reads.
-                        For API creation author self-contained OpenAPI JSON in OpenShell at /sandbox/openapi.json.
-                        The lab's contract quality gate requires application/hal+json for successful response bodies.
-                        Run the same Spectral check before submission when a rules URL is supplied. Download
-                        ${exchangeProperty.cfIdpSpectralRules} with curl to /sandbox/cf-idp-ruleset.yaml, then run
-                        npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml /sandbox/openapi.json.
-                        Correct any lint errors before creating the API. Use base64 -w0 to supply the validated
-                        document as a data:application/json;base64, URL. Each path accepts one request.
-                        When a submission outcome is uncertain, look for its Git or catalog outputs before proceeding.
-                        Before Component creation, use sandbox curl to read the published versions at
-                        ${exchangeProperty.cfIdpVersions}. Use Quarkus Camel Java DSL and the exact published commit version.
-                        Return as soon as your request yields a task ID. Record it and leave publication, merge,
-                        deployment and behavior verification as separate stages. Tack handles the generated Git
-                        handoff after this pass.
+                        Before template:cf-idp-lab/component-golden-path, check the published versions once with
+                        sandbox curl at ${exchangeProperty.cfIdpVersions}. If there is no published version, yield.
+                        Use Quarkus Camel Java DSL, the exact published commit version of
+                        api:default/${exchangeProperty.cfIdpSystem}-api, and Component ${exchangeProperty.cfIdpSystem}-app.
+                        For the Component set consumedApis to an empty array and supply the provided API fields.
+                        Use fetch-template-metadata with the applicable plain name. Pass the native parameters
+                        inside the execute-template values object. Return as soon as the request yields a task ID.
+                        Tack coordinates the generated Git handoff and the platform controllers handle publication and deployment.
                         """))
-                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
-                .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"))
-                .end();
+                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")

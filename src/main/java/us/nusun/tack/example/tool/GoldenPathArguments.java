@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class GoldenPathArguments {
     private static final String SYSTEM = "template:cf-idp-lab/system-golden-path";
-    private static final String API = "template:cf-idp-lab/openapi-specification-golden-path";
+    public static final String API = "template:cf-idp-lab/openapi-specification-golden-path";
     private static final String COMPONENT = "template:cf-idp-lab/component-golden-path";
     private static final String JSON_UPLOAD = "data:application/json;base64,";
     private static final Pattern DESCRIPTION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 .,-]{0,139}");
