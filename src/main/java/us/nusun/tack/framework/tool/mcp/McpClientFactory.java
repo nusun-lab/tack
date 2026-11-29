@@ -3,7 +3,6 @@ package us.nusun.tack.framework.tool.mcp;
 import static us.nusun.tack.framework.FrameworkText.isBlank;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
@@ -11,7 +10,6 @@ import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolProvider;
-import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -70,17 +68,16 @@ public class McpClientFactory {
                 .toList();
     }
 
-    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, Mission mission, String invocationId,
-                                           ToolExecutionRequest request) {
-        var providerRequest = new ToolProviderRequest(invocationId, UserMessage.from(request.name()));
-        var context = InvocationContext.builder().chatMemoryId(invocationId).build();
-        for (var provider : toolProvidersFor(persona, profile, mission)) {
-            var executor = provider.provideTools(providerRequest).toolExecutorByName(request.name());
-            if (executor != null) {
-                return executor.executeWithContext(request, context);
-            }
+    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, Mission mission, String serverId,
+                                           String invocationId, ToolExecutionRequest request) {
+        profile.checkExecution(serverId, request.name());
+        var server = profile.policies().get(serverId).connection();
+        var connection = server == null ? null : cachedConnection(persona, profile, server);
+        if (connection == null) {
+            return ToolExecutionResult.builder().isError(true).resultText("Configured MCP connection is unavailable.").build();
         }
-        return ToolExecutionResult.builder().isError(true).resultText("Configured MCP tool is unavailable.").build();
+        var context = InvocationContext.builder().chatMemoryId(invocationId).build();
+        return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, mission, request, context);
     }
 
     private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server, Mission mission) {

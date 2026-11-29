@@ -63,6 +63,7 @@ public class ContractFirstApiSubmission {
         var profile = profiles.getRequired(DeveloperHubToolProfile.GOLDEN_PATHS);
         var tool = ToolExecutionRequest.builder().name(DeveloperHubToolProfile.EXECUTE_TEMPLATE)
                 .arguments(arguments).build();
-        return clients.executeTool(personas.getRequired(run.personaId()), profile, mission, run.id(), tool).resultText();
+        return clients.executeTool(personas.getRequired(run.personaId()), profile, mission,
+                DeveloperHubToolProfile.SERVER, run.id(), tool).resultText();
     }
 }

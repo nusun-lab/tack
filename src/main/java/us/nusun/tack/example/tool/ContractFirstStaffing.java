@@ -78,12 +78,13 @@ public class ContractFirstStaffing {
 
         var persona = personas.getRequired(director.personaId());
         try {
-            var board = read(persona, projects, mission, director.id(), "search",
+            var board = read(persona, projects, mission, KaneoMcpServer.ID, director.id(), "search",
                     Map.of("q", anchor, "type", "projects", "workspaceId", workspace, "limit", 5));
             for (JsonNode project : board.path("results")) {
                 if (anchor.equals(project.path("projectSlug").asText())
                         && workspace.equals(project.path("workspaceId").asText())) {
-                    var channel = read(persona, channels, mission, director.id(), "get_channel_by_name",
+                    var channel = read(persona, channels, mission, MattermostMcpServer.ID, director.id(),
+                            "get_channel_by_name",
                             Map.of("team_id", team, "channel_name", anchor));
                     if (team.equals(channel.path("team_id").asText())
                             && anchor.equals(channel.path("name").asText())
@@ -98,10 +99,10 @@ public class ContractFirstStaffing {
         return List.of();
     }
 
-    private JsonNode read(Persona persona, ToolProfile profile, Mission mission, String invocationId,
-                          String name, Map<String, Object> arguments) throws JsonProcessingException {
+    private JsonNode read(Persona persona, ToolProfile profile, Mission mission, String server,
+                          String invocationId, String name, Map<String, Object> arguments) throws JsonProcessingException {
         var request = ToolExecutionRequest.builder().name(name).arguments(mapper.writeValueAsString(arguments)).build();
-        var response = clients.executeTool(persona, profile, mission, invocationId, request);
+        var response = clients.executeTool(persona, profile, mission, server, invocationId, request);
         return response.isError() ? mapper.createObjectNode() : mapper.readTree(response.resultText());
     }
 }

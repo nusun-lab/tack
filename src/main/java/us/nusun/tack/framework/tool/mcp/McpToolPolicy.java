@@ -15,6 +15,8 @@ import us.nusun.tack.framework.persona.Persona;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.tool.ToolProfile;
 
+import java.util.function.BiFunction;
+
 final class McpToolPolicy {
     private final String server;
     private final ToolProfile profile;
@@ -56,6 +58,13 @@ final class McpToolPolicy {
                 .toList());
     }
 
+    static ToolExecutionResult invoke(McpClient client, String server, ToolProfile profile, Persona persona,
+                                      LogTokens logTokens, Mission mission, ToolExecutionRequest request,
+                                      InvocationContext context) {
+        var policy = new McpToolPolicy(server, profile, persona, logTokens, mission);
+        return policy.executeGuarded(request.name(), request, context, client::executeTool);
+    }
+
     private ToolExecutor wrap(String exposedName, String toolName, ToolExecutor executor) {
         return new ToolExecutor() {
             @Override
@@ -68,25 +77,29 @@ final class McpToolPolicy {
                 if (!exposedName.equals(request.name())) {
                     throw new IllegalArgumentException("MCP executor for " + exposedName + " cannot execute " + request.name());
                 }
-                profile.checkExecution(server, toolName);
-                String tool = "TOOL " + server + "." + toolName;
-                if (!profile.permitsArguments(server, toolName, mission, request.arguments())) {
-                    log(tool + " DENIED by argument policy");
-                    return ToolExecutionResult.builder().isError(true)
-                            .resultText("This request is outside the configured scope for this tool.").build();
-                }
-                log(tool + " REQUEST " + abbreviateToolValue(request.arguments()));
-                try {
-                    ToolExecutionResult result = executor.executeWithContext(request, context);
-                    log(tool + " RESPONSE isError=" + result.isError()
-                            + " " + abbreviateToolValue(result.resultContents()));
-                    return result;
-                } catch (RuntimeException failure) {
-                    log(tool + " ERROR " + abbreviateToolValue(failure.getMessage()));
-                    throw failure;
-                }
+                return executeGuarded(toolName, request, context, executor::executeWithContext);
             }
         };
+    }
+
+    private ToolExecutionResult executeGuarded(String toolName, ToolExecutionRequest request, InvocationContext context,
+                                        BiFunction<ToolExecutionRequest, InvocationContext, ToolExecutionResult> executor) {
+        profile.checkExecution(server, toolName);
+        String tool = "TOOL " + server + "." + toolName;
+        if (!profile.permitsArguments(server, toolName, mission, request.arguments())) {
+            log(tool + " DENIED by argument policy");
+            return ToolExecutionResult.builder().isError(true)
+                    .resultText("This request is outside the configured scope for this tool.").build();
+        }
+        log(tool + " REQUEST " + abbreviateToolValue(request.arguments()));
+        try {
+            ToolExecutionResult result = executor.apply(request, context);
+            log(tool + " RESPONSE isError=" + result.isError() + " " + abbreviateToolValue(result.resultContents()));
+            return result;
+        } catch (RuntimeException failure) {
+            log(tool + " ERROR " + abbreviateToolValue(failure.getMessage()));
+            throw failure;
+        }
     }
 
     private void log(String message) {
