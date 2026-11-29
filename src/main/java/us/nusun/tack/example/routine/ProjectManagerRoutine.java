@@ -75,17 +75,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story under a
                               to-do Epic where delivery has yet to start, or replenish an engineer's queue. Count DEV and ARCH separately.
-                            - planning: the repository map is established and a to-do or in-progress Epic lacks Story coverage or
-                              needs a dedicated technical investigation before its dependencies can be planned.
+                            - planning: the repository map is established and an Epic needs Story coverage, reconciliation
+                              after a recorded PO decision, or a dedicated technical investigation.
                             - documentation: system-repo docs/project-basics.md is missing or stale.
-                            - coordination: a fresh delivery question needs PM judgment.
+                            - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
                             - wait: none of the other actions is useful now. Name a missing Kaneo workspace grant as a provisioning blocker.
                             Prioritize verified onboarding gaps, defect routing, then existing executable work before more planning.
                             """))
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
                             + "active-flow,planning,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.pm-focus.result").isEqualTo("active-flow"))
+                    .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:pm-focus-${exchangeProperty.decision.pm-focus.result}")
@@ -217,6 +217,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
+                        When PO reconciles acceptance, align the affected existing Stories and hand any premature
+                        completion back to the assigned engineer. Raise unresolved product intent with PO.
                         Use the Architect's repository map to create or refine only missing implementation Stories.
                         Create each Story planned with its story label and one subtask relation from the Epic. Record repository
                         and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
@@ -240,7 +242,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current-mission shared channel. Send/reply once only when changed assignment, dependency,
                         defect routing, merge reconciliation, QA handoff, blocker, or WIP pressure will help another
-                        routine act sooner. Chat is awareness only: acknowledgments, approval phrases, "green" signals,
+                        routine act sooner. For a selected PR mismatch, link the exact PR and ticket, state expected
+                        versus changed behavior, and ask its owner and Architect to correct, re-scope, or hold it.
+                        Chat is awareness only: acknowledgments, approval phrases, "green" signals,
                         and handoff messages never gate Kaneo lifecycle or Gitea integration. Missing channel access is
                         onboarding work, not a reason to use a DM. Avoid generic status.
                         """))

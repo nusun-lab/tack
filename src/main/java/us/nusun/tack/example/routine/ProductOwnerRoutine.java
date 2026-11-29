@@ -44,7 +44,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("example-software-team-product-owner")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Mission value, exact Kaneo workspace/project IDs and slug, authenticated PO ID, prioritized Epic
-                        locators, acceptance intent, QA evidence, open Defects, product questions and viability findings.
+                        locators, acceptance intent, QA evidence, open Defects, and viability findings. Keep unanswered
+                        product questions with their source, affected Epic and conflicting requirements until decided there.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=450")
                 .setProperty("decision.product-owner-mission-complete.result", constant("no"))
@@ -58,18 +59,19 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               acceptance decision.
                             - epic-work: a specific existing Epic needs ownership, clarified Gherkin, priority or activation.
                             - scope-gap: a named outcome required by the mission is demonstrably uncovered by existing Epics.
-                            - qa-feedback: QA raised an acceptance ambiguity or evidence question requiring product judgment.
+                            - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
+                              shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
                             - coordination: another fresh product question needs a concise response.
                             - complete: all required mission outcomes are represented by epic tasks, every
                               required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
                               defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
-                            Prefer an acceptance decision over refining or adding scope. Normally keep 2–3 Epics active.
-                            If current Epics cover the mission and delivery or QA evidence is pending, wait.
+                            Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
+                            Normally keep 2–3 Epics active. Wait when coverage is adequate and the only gaps are delivery or QA evidence.
                             """))
                     .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,scope-gap,qa-feedback,viability,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap"))
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -80,8 +82,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse known Epic locators. Use small PO queue pages or one planned Defect to choose a product action.
-                        Check only the relevant Epic's ownership, Gherkin, Story readiness, QA evidence and blocking Defects.
+                        Check a small page of recent mission-channel messages for questions about intended behavior or
+                        conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
+                        relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it
+                        actually changed.
+                        Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
+                        Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
                         Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
                         existing matches. Incomplete inventory leaves coverage unknown. Report optional ideas separately.
                         """))
@@ -170,9 +176,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-qa-feedback")
                 .routeId("po-focus-qa-feedback")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Resolve one QA-raised acceptance ambiguity or evidence question. Clarify the affected Epic's
-                        acceptance intent and update that Epic when necessary. Preserve QA ownership of test engineering.
-                        Do not convert uncertainty into a Developer defect merely to keep flow moving.
+                        Resolve the selected conflict on its existing Epic. Compare the mission goal, Epic acceptance,
+                        affected Stories or Tests, and shipped behavior. Decide each independent question separately.
+                        A Story marked Done or a PR title is a claim. Use the actual change or behavioral evidence to
+                        establish what shipped. Keep unverified behavior open.
+                        Record intended behavior and rationale on the Epic. Revise conflicting acceptance criteria and
+                        name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
+                        Leave Story, test and interface changes to their owners. Escalate only unresolved mission-level intent.
                         """))
                 .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID)
                 .to("direct:po-product-awareness");
@@ -196,8 +206,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current-mission shared channel. Send/reply once only when an Epic lifecycle change,
                         defect triage, acceptance decision, product clarification, or viability question will help PM, QA,
-                        Architect, Developer, or Director act sooner. Missing channel access is onboarding work, not a
-                        reason to use a DM. Avoid generic status.
+                        Architect, Developer, or Director act sooner. For a product clarification, link the Epic decision
+                        and name the Stories for PM, Tests for QA, and interface contracts for Architect to reconcile.
+                        Missing channel access is onboarding work, not a reason to use a DM. Avoid generic status.
                         """))
                 .to("tack:act?id=po-product-awareness&toolProfile=" + TeamChatToolProfile.ID);
 
