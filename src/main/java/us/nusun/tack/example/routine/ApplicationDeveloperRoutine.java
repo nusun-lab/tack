@@ -348,9 +348,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Implement one coherent slice of those criteria in the established repository. Use/create the task branch,
-                                        validate changed behavior locally when practical, commit, push, and create/update one PR;
-                                        avoid duplicate PRs. Do not initialize or provision repository architecture. Do not
+                                        Before cloning or editing, inspect existing OpenShell checkouts for the selected task branch. Use
+                                        git status and git diff to recover unfinished work there, including after a tool-pass limit.
+                                        Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
+                                        Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
+                                        commit, push and create/update one PR. If validation fails, preserve the checkout and record the
+                                        exact failed check so the next pass can begin there. Avoid duplicate checkouts and PRs.
+                                        Do not initialize or provision repository architecture. Do not
                                         preflight hypothetical collaborator
                                         permission. Attempt the ordinary push/PR workflow; only a real auth/authorization rejection is a
                                         blocker. For evidence-backed source-refresh feedback, recover the same task branch against
