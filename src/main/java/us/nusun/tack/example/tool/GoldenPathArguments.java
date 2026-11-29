@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.apache.camel.ExchangeProperty;
 import us.nusun.tack.framework.run.Mission;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -29,6 +31,15 @@ public class GoldenPathArguments {
     public GoldenPathArguments(ContractFirstScope scope, ObjectMapper mapper) {
         this.scope = scope;
         this.mapper = mapper;
+    }
+
+    public String nextTemplate(@ExchangeProperty("mission") Mission mission) {
+        if (!scope.hasMissionScope(mission)) {
+            return "";
+        }
+        return List.of(SYSTEM, API, COMPONENT).stream()
+                .filter(template -> !submitted.contains(mission.id() + "/" + template))
+                .findFirst().orElse("");
     }
 
     public boolean permits(Mission mission, String arguments) {

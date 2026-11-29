@@ -8,6 +8,8 @@ import us.nusun.tack.framework.sandbox.grpc.NetworkBinary;
 import us.nusun.tack.framework.sandbox.grpc.NetworkEndpoint;
 import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
 
+import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 
 @ApplicationScoped
@@ -16,15 +18,18 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
     private final String registryHost;
     private final String routerDomain;
     private final String registryGroup;
+    private final String spectralRulesUrl;
 
     public ContractFirstSandboxAccess(ContractFirstScope scope,
                                       @ConfigProperty(name = "agent.cf-idp.registry-host") String registryHost,
                                       @ConfigProperty(name = "agent.cf-idp.router-domain") String routerDomain,
-                                      @ConfigProperty(name = "agent.cf-idp.registry-group") String registryGroup) {
+                                      @ConfigProperty(name = "agent.cf-idp.registry-group") String registryGroup,
+                                      @ConfigProperty(name = "agent.cf-idp.spectral-rules-url") String spectralRulesUrl) {
         this.scope = scope;
         this.registryHost = registryHost;
         this.routerDomain = routerDomain;
         this.registryGroup = registryGroup;
+        this.spectralRulesUrl = spectralRulesUrl;
     }
 
     @Override
@@ -34,8 +39,20 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         }
         String system = scope.system(mission);
         String contract = artifactPath(system) + "/**";
-        return List.of(rule("tack-contract-registry", registryHost, contract, "read-only"),
-                rule("tack-development-service", applicationHost(system), "/**", "full"));
+        List<NetworkPolicyRule> rules = new ArrayList<>();
+        rules.add(rule("tack-contract-registry", registryHost, contract, "read-only"));
+        rules.add(rule("tack-development-service", applicationHost(system), "/**", "full"));
+        if (!spectralRulesUrl.isBlank()) {
+            URI ruleset = URI.create(spectralRulesUrl);
+            if ("https".equals(ruleset.getScheme()) && ruleset.getHost() != null) {
+                rules.add(rule("tack-contract-validation", ruleset.getHost(), ruleset.getRawPath(), "read-only"));
+            }
+        }
+        return List.copyOf(rules);
+    }
+
+    public String spectralRulesUrl() {
+        return spectralRulesUrl;
     }
 
     public String registryVersions(String system) {

@@ -15,17 +15,19 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
 
     private final GiteaMcpServer gitea;
     private final KaneoMcpServer kaneo;
+    private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public ArchitectSourceControlWriteToolProfile(
-            GiteaMcpServer gitea, KaneoMcpServer kaneo) {
+            GiteaMcpServer gitea, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
         this.gitea = gitea;
         this.kaneo = kaneo;
+        this.observations = observations;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(observations.addTo(ToolProfile.builder(ID))
                 .mcpServer(gitea.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")

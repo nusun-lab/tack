@@ -8,6 +8,7 @@ import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.ContractFirstGitHandoff;
 import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
+import us.nusun.tack.example.tool.GoldenPathArguments;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
@@ -32,14 +33,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     private final boolean goldenPathExecutionEnabled;
     private final ContractFirstGitHandoff gitHandoff;
     private final ContractFirstSandboxAccess sandboxAccess;
+    private final GoldenPathArguments goldenPaths;
 
     public ArchitectRoutine(ContractFirstScope platformScope, ContractFirstGitHandoff gitHandoff,
-                            ContractFirstSandboxAccess sandboxAccess,
+                            ContractFirstSandboxAccess sandboxAccess, GoldenPathArguments goldenPaths,
                             @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
                             boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
         this.gitHandoff = gitHandoff;
         this.sandboxAccess = sandboxAccess;
+        this.goldenPaths = goldenPaths;
         this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
@@ -108,14 +111,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .filter(method(platformScope, "hasMissionScope"))
                     .to("direct:architect-catalog-discovery")
-                    .filter(constant(goldenPathExecutionEnabled).isEqualTo(true))
-                        .to("direct:architect-golden-path")
-                    .end()
                 .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .filter(method(platformScope, "hasMissionScope"))
                         .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"))
+                        .filter(constant(goldenPathExecutionEnabled).isEqualTo(true))
+                            .to("direct:architect-golden-path")
+                        .end()
                     .end()
                     .to("direct:architect-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
@@ -166,9 +169,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact system/component repository locators, responsibilities, canonical baseline paths and repository readiness."))
                 .to("tack:thought-enter?name=architect-repository-architecture-focus&maxTokens=400")
-                .filter(and(constant(goldenPathExecutionEnabled).isEqualTo(true), method(platformScope, "hasMissionScope")))
-                    .to("direct:architect-golden-path")
-                .end()
                 .setHeader(TackHeaders.PROMPT, constant("""
                         If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
                         link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
@@ -191,11 +191,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-golden-path")
                 .routeId("architect-golden-path")
+                .setProperty("cfIdpTemplate", method(goldenPaths, "nextTemplate"))
+                .filter(exchangeProperty("cfIdpTemplate").isNotEqualTo(""))
                 .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
                 .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Advance one authorized golden path for System ${exchangeProperty.cfIdpSystem} in the Agent Domain.
-                        Start with a catalog query using kind "System" and name "${exchangeProperty.cfIdpSystem}".
+                        Advance only ${exchangeProperty.cfIdpTemplate} for System ${exchangeProperty.cfIdpSystem}.
+                        Check prerequisites once, then yield until a later pass if an earlier stage is pending.
+                        Use a catalog query with kind "System" and name "${exchangeProperty.cfIdpSystem}" for System readiness.
                         If missing, execute template:cf-idp-lab/system-golden-path with the exact System name
                         ${exchangeProperty.cfIdpSystem} and Domain reference domain:default/agent.
                         Once the System exists, check API ${exchangeProperty.cfIdpSystem}-api and Component
@@ -205,16 +209,23 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Pass its parameters inside the execute-template values object. For the Component set consumedApis
                         to an empty array and supply the required provided API fields. Developer Hub MCP already has its
                         own identity. Use OpenShell for contract authoring and registry reads.
-                        For API creation author self-contained OpenAPI JSON in OpenShell, then use base64 -w0 to
-                        supply the document as a data:application/json;base64, URL. Each path accepts one request.
+                        For API creation author self-contained OpenAPI JSON in OpenShell at /sandbox/openapi.json.
+                        The lab's contract quality gate requires application/hal+json for successful response bodies.
+                        Run the same Spectral check before submission when a rules URL is supplied. Download
+                        ${exchangeProperty.cfIdpSpectralRules} with curl to /sandbox/cf-idp-ruleset.yaml, then run
+                        npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml /sandbox/openapi.json.
+                        Correct any lint errors before creating the API. Use base64 -w0 to supply the validated
+                        document as a data:application/json;base64, URL. Each path accepts one request.
                         When a submission outcome is uncertain, look for its Git or catalog outputs before proceeding.
                         Before Component creation, use sandbox curl to read the published versions at
                         ${exchangeProperty.cfIdpVersions}. Use Quarkus Camel Java DSL and the exact published commit version.
-                        Avoid submitting requests that are already pending or completed. Record the exact task ID and
-                        leave publication, merge, deployment and behavior verification as separate stages.
+                        Return as soon as your request yields a task ID. Record it and leave publication, merge,
+                        deployment and behavior verification as separate stages. Tack handles the generated Git
+                        handoff after this pass.
                         """))
                 .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
-                .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"));
+                .setProperty("cfIdpDeliveryEvidence", method(gitHandoff, "reconcile"))
+                .end();
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
