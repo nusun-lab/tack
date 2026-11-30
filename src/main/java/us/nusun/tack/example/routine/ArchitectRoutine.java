@@ -97,11 +97,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-catalog-discovery")
                 .setProperty("cfIdpSystem", method(platformScope, "system"))
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Use Developer Hub MCP to read Domain agent, Resource lab and System ${exchangeProperty.cfIdpSystem}. Query each by exact
-                        kind and name, with verbose=true to recover relationships and repository URLs. Discover Template
-                        system-golden-path, openapi-specification-golden-path and component-golden-path by their exact
-                        names. Use each entity's managed-by-location to identify the cf-idp-lab template from Gitea.
-                        Record exact references and missing prerequisites. Catalog presence by itself proves no deployment.
+                        Study the organization's developer platform, architectural principles, available golden paths, and
+                        operational practices. Start with component:cf-idp-lab/contract-first-idp, Domain agent, and
+                        platform target Resource lab. Discover the relationships and the native interfaces relevant to
+                        ${exchangeProperty.cfIdpSystem}. Keep authoritative links, exact entity references and actionable
+                        prerequisites in thought so later passes can work from them.
                         """))
                 .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
 

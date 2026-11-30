@@ -17,6 +17,7 @@ import java.util.Set;
 public class ContractFirstScope {
     private static final Set<String> TEMPLATES = Set.of(
             "system-golden-path", "openapi-specification-golden-path", "component-golden-path");
+    private static final String PLATFORM_DOCS = "component:cf-idp-lab/contract-first-idp";
 
     private final ObjectMapper mapper;
 
@@ -56,7 +57,8 @@ public class ContractFirstScope {
             case "Resource" -> name.equals("lab");
             case "System" -> !system.isBlank() && name.equals(system);
             case "API" -> hasMissionScope(mission) && name.equals(system + "-api");
-            case "Component" -> hasMissionScope(mission) && name.equals(system + "-app");
+            case "Component" -> name.equals("contract-first-idp")
+                    || (hasMissionScope(mission) && name.equals(system + "-app"));
             case "Template" -> TEMPLATES.contains(name);
             default -> false;
         };
@@ -70,8 +72,12 @@ public class ContractFirstScope {
     public boolean techDocs(Mission mission, String arguments) {
         JsonNode query = parse(arguments);
         String system = system(mission);
-        return !system.isBlank() && ("system:default/" + system).equals(query.path("entityRef").asText())
-                && query.path("pagePath").asText("index.html").equals("index.html");
+        String entity = query.path("entityRef").asText();
+        String page = query.path("pagePath").asText("index.html");
+        if (PLATFORM_DOCS.equals(entity)) {
+            return page.matches("[a-z][a-z-]*(?:/index)?(?:\\.html)?");
+        }
+        return !system.isBlank() && ("system:default/" + system).equals(entity) && page.equals("index.html");
     }
 
     public boolean runtimeQuery(Mission mission, String arguments) {
