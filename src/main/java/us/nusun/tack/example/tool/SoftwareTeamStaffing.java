@@ -85,19 +85,20 @@ public class SoftwareTeamStaffing {
         if (anchor.isEmpty() || workspace.isBlank() || team.isBlank() || capacity == null) {
             return List.of();
         }
-        var active = runs.runsByMission(mission.id()).stream()
-                .filter(run -> AgentRunStore.isActiveStatus(run.status())).toList();
-        var activePersonas = active.stream().map(AgentRun::personaId).collect(Collectors.toSet());
-        long openings = capacity - active.size();
+        var missionRuns = runs.runsByMission(mission.id());
+        var coveredPersonas = missionRuns.stream()
+                .filter(run -> AgentRunStore.isActiveStatus(run.status()) || AgentRun.STATUS_COMPLETE.equals(run.status()))
+                .map(AgentRun::personaId).collect(Collectors.toSet());
+        long openings = capacity - missionRuns.stream().filter(run -> AgentRunStore.isActiveStatus(run.status())).count();
         if (openings <= 0) {
             return List.of();
         }
-        if (!activePersonas.contains(PROJECT_MANAGER.personaId())) {
+        if (!coveredPersonas.contains(PROJECT_MANAGER.personaId())) {
             return List.of(PROJECT_MANAGER);
         }
-        var foundations = FOUNDATION_ROLES.stream().filter(request -> !activePersonas.contains(request.personaId()))
+        var foundations = FOUNDATION_ROLES.stream().filter(request -> !coveredPersonas.contains(request.personaId()))
                 .limit(openings).toList();
-        var delivery = DELIVERY_ROLES.stream().filter(request -> !activePersonas.contains(request.personaId()))
+        var delivery = DELIVERY_ROLES.stream().filter(request -> !coveredPersonas.contains(request.personaId()))
                 .limit(openings).toList();
         var eligible = foundations.isEmpty() ? delivery : foundations;
         if (eligible.isEmpty()) {

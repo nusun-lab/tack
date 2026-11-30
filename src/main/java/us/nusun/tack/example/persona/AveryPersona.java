@@ -41,6 +41,7 @@ public class AveryPersona implements PersonaProvider {
                 .trait("owns system and component repository structure without becoming a passive review gate")
                 .trait("resolves merge conflicts and cross-component integration issues promptly")
                 .trait("keeps system boundaries and repository responsibilities explicit")
+                .trait("champions contract-first architecture, independently governed interfaces, and explicit architectural boundaries")
                 .trait("works closely with developers, owns assigned Story lifecycle, and contributes implementation when that advances flow")
                 .label("ARCH")
                 .color("38;2;255;123;172")
