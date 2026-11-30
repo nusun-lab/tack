@@ -108,6 +108,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .filter(method(platformScope, "hasMissionScope"))
                     .to("direct:architect-catalog-discovery")
+                    .to("direct:architect-focus-platform")
                 .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
@@ -122,8 +123,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose exactly one highest-value Architect focus.
                         - platform: a native golden path, provisioning observation or approval is ready to advance in CF-IDP.
                         - contract: the product needs its first API contract and the System is ready for its API golden path.
-                        - repository-architecture: repo structure or its validation path needs repair, or an interface
-                          contract needs reconciliation with a recorded PO decision.
+                        - repository-architecture, when offered: repo structure or its validation path needs repair,
+                          or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
                           shows a completed Story still lacks required behavior.
                         - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
@@ -137,7 +138,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - wait: the mission is not complete and none of the other focuses is useful now.
                         Prefer concrete implementation/integration over passive review. Choose exactly one value.
                         """))
-                .to("tack:decide?id=architect-focus&choices=platform,contract,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .choice()
+                    .when(method(platformScope, "hasMissionScope"))
+                        .to("tack:decide?id=architect-focus&choices=platform,contract,reconcile,integration,implementation,coordination,complete,wait")
+                    .otherwise()
+                        .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .end()
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
