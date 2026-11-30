@@ -7,9 +7,11 @@ import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.sandbox.OpenShellGrpcClient;
 import us.nusun.tack.framework.sandbox.MissionSandboxAccess;
-import us.nusun.tack.framework.sandbox.grpc.NetworkBinary;
-import us.nusun.tack.framework.sandbox.grpc.NetworkEndpoint;
-import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkAccessPreset;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkBinary;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEndpoint;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEnforcementMode;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,12 +53,12 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         String system = scope.system(mission);
         String contract = artifactPath(system) + "/**";
         List<NetworkPolicyRule> rules = new ArrayList<>();
-        rules.add(rule("tack-contract-registry", registryHost, contract, "read-only"));
-        rules.add(rule("tack-development-service", applicationHost(system), "/**", "full"));
+        rules.add(rule("tack-contract-registry", registryHost, contract, NetworkAccessPreset.NETWORK_ACCESS_PRESET_READ_ONLY));
+        rules.add(rule("tack-development-service", applicationHost(system), "/**", NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL));
         if (!spectralRulesUrl.isBlank()) {
             URI ruleset = URI.create(spectralRulesUrl);
             if ("https".equals(ruleset.getScheme()) && ruleset.getHost() != null) {
-                rules.add(rule("tack-contract-validation", ruleset.getHost(), ruleset.getRawPath(), "read-only"));
+                rules.add(rule("tack-contract-validation", ruleset.getHost(), ruleset.getRawPath(), NetworkAccessPreset.NETWORK_ACCESS_PRESET_READ_ONLY));
             }
         }
         return List.copyOf(rules);
@@ -116,11 +118,11 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         return system + "-app-" + system + "-dev." + routerDomain;
     }
 
-    private static NetworkPolicyRule rule(String name, String host, String path, String access) {
+    private static NetworkPolicyRule rule(String name, String host, String path, NetworkAccessPreset access) {
         return NetworkPolicyRule.newBuilder().setName(name)
                 .addBinaries(NetworkBinary.newBuilder().setPath("/usr/bin/curl"))
                 .addEndpoints(NetworkEndpoint.newBuilder().setHost(host).setPath(path)
-                        .setPort(443).addPorts(443).setProtocol("rest").setEnforcement("enforce").setAccess(access))
+                        .setPort(443).addPorts(443).setProtocol("rest").setEnforcement(NetworkEnforcementMode.NETWORK_ENFORCEMENT_MODE_ENFORCE).setAccess(access))
                 .build();
     }
 }

@@ -3,11 +3,11 @@ package us.nusun.tack.framework.sandbox;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
-import us.nusun.tack.framework.sandbox.grpc.ObjectMeta;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPhase;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStatus;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.data.ObjectMeta;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPhase;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStatus;
 import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunRequest;
 

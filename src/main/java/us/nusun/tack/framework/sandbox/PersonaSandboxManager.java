@@ -9,8 +9,8 @@ import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
 import us.nusun.tack.framework.run.AgentRun;
 
 import java.net.URI;
