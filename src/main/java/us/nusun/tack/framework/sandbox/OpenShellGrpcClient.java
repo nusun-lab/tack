@@ -129,7 +129,7 @@ public class OpenShellGrpcClient {
             """;
 
     private static final String PREPARE_MAVEN = """
-            case "$(javac -version 2>&1)" in
+            case "$(env -u JAVA_TOOL_OPTIONS javac -version 2>&1)" in
                 "javac 21"|"javac 21."*) ;;
                 *) echo "Java 21 javac is required in the sandbox" >&2; exit 1 ;;
             esac

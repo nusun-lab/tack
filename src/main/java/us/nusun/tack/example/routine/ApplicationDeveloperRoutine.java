@@ -2,7 +2,6 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
-import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlWriteToolProfile;
@@ -21,12 +20,6 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ApplicationDeveloperRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/application-developer";
-
-    private final ContractFirstSandboxAccess sandboxAccess;
-
-    public ApplicationDeveloperRoutine(ContractFirstSandboxAccess sandboxAccess) {
-        this.sandboxAccess = sandboxAccess;
-    }
 
     @Override
     public List<RoutineDefinition> routines() { return List.of(routine()); }
@@ -360,8 +353,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
-                                        In the scoped OpenShell checkout run /sandbox/cf-idp-mvn in place of mvn, using normal
-                                        Maven goals and flags. Treat a contradiction
+                                        Run ordinary Maven goals and flags in the scoped checkout. Treat a contradiction
                                         with the work item as a PO/Architect question. Use the generated Camel OpenAPI operation
                                         routes and keep the Apicurio download bound to Maven initialize. If the download fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
@@ -382,9 +374,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         demonstrates and which remain open.
                                         Correct or accurately re-scope a mismatched existing PR; otherwise hold it and record the mismatch.
                                         """))
-                                    .filter(exchangeProperty("cfIdpMavenReady").isNotEqualTo(true))
-                                        .setProperty("cfIdpMavenReady", method(sandboxAccess, "prepareMaven"))
-                                    .end()
                                     .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
                                     .choice()
                                         .when(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true))

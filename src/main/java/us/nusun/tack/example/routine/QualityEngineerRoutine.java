@@ -2,7 +2,6 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
-import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.QualityManagementToolProfile;
 import us.nusun.tack.example.tool.QualitySourceControlWriteToolProfile;
@@ -21,11 +20,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
     private final ContractFirstScope platformScope;
 
-    private final ContractFirstSandboxAccess sandboxAccess;
 
-    public QualityEngineerRoutine(ContractFirstScope platformScope, ContractFirstSandboxAccess sandboxAccess) {
+    public QualityEngineerRoutine(ContractFirstScope platformScope) {
         this.platformScope = platformScope;
-        this.sandboxAccess = sandboxAccess;
     }
 
     @Override
@@ -196,14 +193,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Author or revise one durable behavior-test slice from the selected Epic's Gherkin. For a generated
                         single-component CF-IDP System, use its component repo. Otherwise use the system repo.
                         Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
-                        its test changes and the exact last result. In a scoped CF-IDP OpenShell checkout use
-                        /sandbox/cf-idp-mvn with normal Maven goals and flags. Open the required test-code PR with evidence of checks
+                        its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout. Open the required test-code PR with evidence of checks
                         actually run. If implementation is absent, report what compiled or otherwise ran and what
                         behavioral execution must wait.
                         """))
-                .filter(exchangeProperty("cfIdpMavenReady").isNotEqualTo(true))
-                    .setProperty("cfIdpMavenReady", method(sandboxAccess, "prepareMaven"))
-                .end()
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
         from("direct:qa-test-execute")

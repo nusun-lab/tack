@@ -8,25 +8,26 @@ retain that scope. The lab uses one active Agent Domain mission at a time.
 
 The Director checks the active roster to start the Project Manager. The
 Kaneo project and private Mattermost channel gate the Product Owner and
-Architect. The reviewed Component source receipt and the Product Owner's
+Architect. The native Component repository and its catalog descriptor and the Product Owner's
 ready Epic gate the Developer and Quality Engineer. The existing admission
 route applies mission capacity to every start.
 
 The Architect's main routine discovers catalog entities and invokes the
 System, OpenAPI Specification and Component golden paths through native
-Developer Hub MCP. The action profile checks the template, Domain, System,
-exact input keys and approved component profile. It accepts one self-contained
-OpenAPI JSON upload and one Quarkus Camel JVM component pinned to a published
-contract commit. It reserves one submission per template. Inspect the task,
-catalog and Git outputs before retrying an uncertain submission.
+Developer Hub MCP. The action profile checks the template, Domain, System, permitted input keys and approved profile.
+The lab policy allows one self-contained OpenAPI JSON upload and one Quarkus
+Camel JVM component pinned to a published contract commit. Inspect any available
+task evidence, catalog state, repositories and PRs before retrying an uncertain
+submission. The shared portal identity limits native task visibility.
 
 Configure the Architect's Developer Hub external identity with
 `DEVELOPER_HUB_MCP_URL` and `DEVELOPER_HUB_MCP_TOKEN`. The lab enables
-`TACK_CF_IDP_EXECUTE_GOLDEN_PATHS` after configuring the portal identity and
-Gitea handoff account. The handoff account validates generated PRs and records
-the protected application branch commit in the System's delivery configuration.
-The existing platform controllers publish contracts, build images and reconcile
-development workloads from Git. Both credentials stay outside OpenShell.
+`TACK_CF_IDP_EXECUTE_GOLDEN_PATHS` after configuring portal access. The Architect reads the published platform
+TechDocs, reviews generated configuration and uses the normal protected PR
+merge flow. Gitea signs build events and Tekton verifies them. CF-IDP publishes
+contracts, isolates compilation from image publication, and activates the
+development image by immutable digest. Webhook signing and publisher
+credentials stay outside OpenShell.
 
 The observation profile uses `OPENSHIFT_MCP_URL` and `OPENSHIFT_MCP_TOKEN`
 to read the managed dev namespace through the internal OpenShift MCP gateway.
@@ -67,10 +68,9 @@ published API version during `initialize`. Implement its generated Camel
 operation routes using the published paths and operation IDs. The contract
 belongs to the API repository and stays outside the application source tree.
 
-Apicurio's Maven plugin uses a Vert.x client that ignores the OpenShell JVM
-proxy settings. The Developer and QA routines install an explicit
-`/sandbox/cf-idp-mvn` command for their local Maven builds. Its short-lived
-loopback adapter accepts only the pinned version-content request and uses
-OpenShell's inspected curl policy to retrieve it. The same generated Maven
-lifecycle runs in the sandbox and in Tekton. Tekton and developer environments
-with direct registry connectivity use the generated Apicurio URL.
+OpenShell 0.1.9 supplies inspected Java HTTPS and HTTP access under process
+policy. The lab sets the internal Apicurio endpoint through `MAVEN_ARGS` and
+sets `-Dvertx.disableDnsResolver=true -Djava.net.preferIPv4Stack=true` through
+`JAVA_TOOL_OPTIONS`. Use ordinary Maven commands. The policy permits Java to
+read the mission artifact's version-content path over the designated Service
+port. The generated Maven invocation and dependency remain intact in Tekton.
