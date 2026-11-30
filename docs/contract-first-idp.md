@@ -6,11 +6,11 @@ with a fresh lowercase anchor of 3–9 letters. Tack combines the anchor with
 the admitted mission ID to derive the Agent Domain System name. Child runs
 retain that scope. The lab uses one active Agent Domain mission at a time.
 
-After the project and channel are established, the Director checks the
-managed System's reviewed Component source receipt and the Product Owner's
-ready Epic. The existing admission route starts any missing Developer and
-Quality Engineer runs within mission capacity. A stale conversation about a
-scaffolding delay cannot keep those roles out once both gates are satisfied.
+The Director checks the active roster to start the Project Manager. The
+Kaneo project and private Mattermost channel gate the Product Owner and
+Architect. The reviewed Component source receipt and the Product Owner's
+ready Epic gate the Developer and Quality Engineer. The existing admission
+route applies mission capacity to every start.
 
 The Architect's main routine discovers catalog entities and invokes the
 System, OpenAPI Specification and Component golden paths through native
@@ -32,10 +32,8 @@ The observation profile uses `OPENSHIFT_MCP_URL` and `OPENSHIFT_MCP_TOKEN`
 to read the managed dev namespace through the internal OpenShift MCP gateway.
 The System chart grants its observer permissions after activation. The profile
 covers deployments, pods, events, services, routes and Tekton runs. OpenShell
-grants curl and the sandbox Java 21 runtime read-only access to the exact
-contract artifact. This lets Maven retrieve the pinned contract for local tests.
-Curl can exercise the deterministic dev Route. The QA routine uses it for
-behavioral evidence.
+grants curl read-only access to the exact contract artifact and the mission's
+development Route. QA uses the Route for behavioral evidence.
 
 The lab authenticates `POST /missions` and `POST /workspace/reset` with the
 separately managed `TACK_WORKSPACE_WRITE_TOKEN`. Workspace reads retain their
@@ -70,9 +68,9 @@ operation routes using the published paths and operation IDs. The contract
 belongs to the API repository and stays outside the application source tree.
 
 Apicurio's Maven plugin uses a Vert.x client that ignores the OpenShell JVM
-proxy settings. For a scoped sandbox Maven invocation, Tack's authored
-application uses a short-lived loopback adapter for reads of that mission's
-published artifact. It uses OpenShell's existing inspected curl policy and
-accepts only a pinned version-content request. Developer builds still run the
-generated Maven lifecycle. Tekton and developer environments with direct
-registry connectivity use the generated Apicurio URL.
+proxy settings. The Developer and QA routines install an explicit
+`/sandbox/cf-idp-mvn` command for their local Maven builds. Its short-lived
+loopback adapter accepts only the pinned version-content request and uses
+OpenShell's inspected curl policy to retrieve it. The same generated Maven
+lifecycle runs in the sandbox and in Tekton. Tekton and developer environments
+with direct registry connectivity use the generated Apicurio URL.

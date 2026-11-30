@@ -33,7 +33,7 @@ class PersonaSandboxManagerTest {
         manager.ensureReady(mission, coordinator, run);
 
         assertNull(run.sandboxName());
-        assertNull(manager.tool("existing", coordinator, mission));
+        assertNull(manager.tool("existing", coordinator));
         assertEquals(0, openshell.createCalls);
     }
 
