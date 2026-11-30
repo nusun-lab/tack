@@ -35,22 +35,18 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(server)
                 .allowTools(SERVER, QUERY, TECHDOCS)
-                .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
                 .guardMissionToolArguments(SERVER, TECHDOCS, scope::techDocs)
                 .build(),
                 ToolProfile.builder(CONTRACT_AUTHORING)
                         .mcpServer(server)
                         .allowTools(SERVER, QUERY, TEMPLATE_METADATA)
                         .allowTool("sandbox", "sandbox_exec")
-                        .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
-                        .guardMissionToolArguments(SERVER, TEMPLATE_METADATA, scope::templateMetadata)
                         .build(),
                 ToolProfile.builder(GOLDEN_PATHS)
                         .mcpServer(server)
-                        .allowTools(SERVER, QUERY, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
+                        .allowTools(SERVER, QUERY, TEMPLATE_METADATA, TECHDOCS, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
-                        .guardMissionToolArguments(SERVER, QUERY, scope::catalogQuery)
-                        .guardMissionToolArguments(SERVER, TEMPLATE_METADATA, scope::templateMetadata)
+                        .guardMissionToolArguments(SERVER, TECHDOCS, scope::techDocs)
                         .guardMissionToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::permits)
                         .build());
     }
