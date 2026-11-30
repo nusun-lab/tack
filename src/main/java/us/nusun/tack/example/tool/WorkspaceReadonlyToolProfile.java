@@ -10,24 +10,32 @@ import java.util.List;
 @ApplicationScoped
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
+    public static final String QA_ORIENTATION_ID = "qa-workspace-readonly";
 
     private final KaneoMcpServer kaneo;
     private final GiteaMcpServer gitea;
     private final MattermostMcpServer mattermost;
+    private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public WorkspaceReadonlyToolProfile(
             KaneoMcpServer kaneo,
             GiteaMcpServer gitea,
-            MattermostMcpServer mattermost) {
+            MattermostMcpServer mattermost,
+            OpenShiftObservationToolProfile observations) {
         this.kaneo = kaneo;
         this.gitea = gitea;
         this.mattermost = mattermost;
+        this.observations = observations;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(readonly(ID).build(), observations.addTo(readonly(QA_ORIENTATION_ID)).build());
+    }
+
+    private ToolProfile.Builder readonly(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .mcpServer(mattermost.definition())
@@ -67,7 +75,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
-                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY)
-                .build());
+                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY);
     }
 }

@@ -2,6 +2,7 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
+import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.QualityManagementToolProfile;
 import us.nusun.tack.example.tool.QualitySourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
@@ -16,6 +17,12 @@ import java.util.List;
 @ApplicationScoped
 public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/quality-engineer";
+
+    private final ContractFirstScope platformScope;
+
+    public QualityEngineerRoutine(ContractFirstScope platformScope) {
+        this.platformScope = platformScope;
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -82,7 +89,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-orientation")
                 .routeId("qa-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setProperty("cfIdpSystem", method(platformScope, "system"))
+                .setHeader(TackHeaders.PROMPT, simple("""
                         Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
@@ -91,8 +99,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Resolve endpoint paths and methods from the exact published contract the Component references.
                         If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
                         repair does not prevent testing unaffected behavior on an already deployed product revision.
+                        If a dependency-ready Test is waiting for deployment and the scoped System
+                        "${exchangeProperty.cfIdpSystem}" is present, use OpenShift MCP before choosing to wait.
+                        Read the exact System's dev Deployment and compare its ready image with the reviewed source
+                        revision. Confirm the admitted Route when needed. Record the observation so the ready Test can
+                        be promoted and run independently of the remaining product work.
                         """))
-                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
 
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
