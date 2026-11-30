@@ -160,6 +160,12 @@ public class OpenShellGrpcClient {
     private final String sandboxImage;
     private final Map<String, PendingPolicy> pendingAdmissionPolicies = new ConcurrentHashMap<>();
 
+    @ConfigProperty(name = "agent.sandbox.openshell.maven-arguments")
+    Optional<String> mavenArguments = Optional.empty();
+
+    @ConfigProperty(name = "agent.sandbox.openshell.java-options")
+    Optional<String> javaOptions = Optional.empty();
+
     public OpenShellGrpcClient(
             @ConfigProperty(name = "agent.sandbox.openshell.enabled", defaultValue = "false") boolean enabled,
             @ConfigProperty(name = "agent.sandbox.openshell.control-timeout-seconds", defaultValue = "180") long controlTimeoutSeconds,
@@ -236,7 +242,7 @@ public class OpenShellGrpcClient {
                 .setLandlock(LandlockPolicy.newBuilder().setCompatibility("best_effort").build())
                 .build();
         SandboxSpec spec = SandboxSpec.newBuilder()
-                .putAllEnvironment(SANDBOX_ENVIRONMENT)
+                .putAllEnvironment(sandboxEnvironment())
                 .setTemplate(SandboxTemplate.newBuilder().setImage(sandboxImage).build())
                 .setPolicy(policy)
                 .addAllProviders(providers == null ? List.of() : providers)
@@ -285,7 +291,7 @@ public class OpenShellGrpcClient {
                 .setSandbox(sandbox.getMetadata().getName())
                 .setWorkspaceScope(WORKSPACE_SCOPE)
                 .addAllCommand(List.of("/bin/sh", "-lc", EXEC_ENVIRONMENT + command))
-                .putAllEnvironment(SANDBOX_ENVIRONMENT)
+                .putAllEnvironment(sandboxEnvironment())
                 .setWorkdir(workdir == null || workdir.isBlank() ? "/sandbox" : workdir)
                 .setExecutionTimeout(com.google.protobuf.Duration.newBuilder().setSeconds(execTimeoutSeconds))
                 .setTty(false)
@@ -380,6 +386,13 @@ public class OpenShellGrpcClient {
             }
             throw failure("import provider profile " + profileId, e);
         }
+    }
+
+    private Map<String, String> sandboxEnvironment() {
+        var environment = new java.util.HashMap<>(SANDBOX_ENVIRONMENT);
+        mavenArguments.ifPresent(arguments -> environment.put("MAVEN_ARGS", arguments));
+        javaOptions.ifPresent(options -> environment.put("JAVA_TOOL_OPTIONS", options));
+        return environment;
     }
 
     public String ensureProvider(String name, String profileId, String token) {

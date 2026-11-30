@@ -31,18 +31,27 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
     private final String routerDomain;
     private final String registryGroup;
     private final String spectralRulesUrl;
+    private final String internalRegistry;
+    private final String registryAddress;
+    private final String javaExecutable;
 
     public ContractFirstSandboxAccess(ContractFirstScope scope, OpenShellGrpcClient openShell,
                                       @ConfigProperty(name = "agent.cf-idp.registry-host") String registryHost,
                                       @ConfigProperty(name = "agent.cf-idp.router-domain") String routerDomain,
                                       @ConfigProperty(name = "agent.cf-idp.registry-group") String registryGroup,
-                                      @ConfigProperty(name = "agent.cf-idp.spectral-rules-url") String spectralRulesUrl) {
+                                      @ConfigProperty(name = "agent.cf-idp.spectral-rules-url") String spectralRulesUrl,
+                                      @ConfigProperty(name = "agent.cf-idp.internal-registry") String internalRegistry,
+                                      @ConfigProperty(name = "agent.cf-idp.registry-address") String registryAddress,
+                                      @ConfigProperty(name = "agent.cf-idp.java-executable") String javaExecutable) {
         this.scope = scope;
         this.openShell = openShell;
         this.registryHost = registryHost;
         this.routerDomain = routerDomain;
         this.registryGroup = registryGroup;
         this.spectralRulesUrl = spectralRulesUrl;
+        this.internalRegistry = internalRegistry;
+        this.registryAddress = registryAddress;
+        this.javaExecutable = javaExecutable;
     }
 
     @Override
@@ -54,6 +63,21 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         String contract = artifactPath(system) + "/**";
         List<NetworkPolicyRule> rules = new ArrayList<>();
         rules.add(rule("tack-contract-registry", registryHost, contract, NetworkAccessPreset.NETWORK_ACCESS_PRESET_READ_ONLY));
+        if (!internalRegistry.isBlank()) {
+            URI service = URI.create(internalRegistry);
+            if (!"http".equals(service.getScheme()) || service.getHost() == null || service.getPort() < 1
+                    || registryAddress.isBlank() || javaExecutable.isBlank()) {
+                throw new IllegalStateException("Configure the approved Apicurio Service and Java executable");
+            }
+            rules.add(NetworkPolicyRule.newBuilder().setName("tack-native-contract-registry")
+                    .addBinaries(NetworkBinary.newBuilder().setPath(javaExecutable))
+                    .addEndpoints(NetworkEndpoint.newBuilder().setHost(service.getHost()).addPorts(service.getPort())
+                            .addAllowedIps(registryAddress).setProtocol("rest")
+                            .setEnforcement(NetworkEnforcementMode.NETWORK_ENFORCEMENT_MODE_ENFORCE)
+                            .setPath(artifactPath(system) + "/versions/*/content")
+                            .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_READ_ONLY))
+                    .build());
+        }
         rules.add(rule("tack-development-service", applicationHost(system), "/**", NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL));
         if (!spectralRulesUrl.isBlank()) {
             URI ruleset = URI.create(spectralRulesUrl);
