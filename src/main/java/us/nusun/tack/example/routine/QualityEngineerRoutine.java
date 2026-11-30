@@ -193,7 +193,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Author or revise one durable behavior-test slice from the selected Epic's Gherkin. For a generated
                         single-component CF-IDP System, use its component repo. Otherwise use the system repo.
                         Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
-                        its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout. Open the required test-code PR with evidence of checks
+                        its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout.
+                        Open the required test-code PR with evidence of checks
                         actually run. If implementation is absent, report what compiled or otherwise ran and what
                         behavioral execution must wait.
                         """))
