@@ -5,7 +5,7 @@ import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import us.nusun.tack.example.tool.ContractFirstScope;
-import us.nusun.tack.example.tool.ContractFirstStaffing;
+import us.nusun.tack.example.tool.SoftwareTeamStaffing;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -25,11 +25,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
 
     private final ContractFirstScope platformScope;
-    private final ContractFirstStaffing platformStaffing;
+    private final SoftwareTeamStaffing staffing;
 
-    public DirectorRoutine(ContractFirstScope platformScope, ContractFirstStaffing platformStaffing) {
+    public DirectorRoutine(ContractFirstScope platformScope, SoftwareTeamStaffing staffing) {
         this.platformScope = platformScope;
-        this.platformStaffing = platformStaffing;
+        this.staffing = staffing;
     }
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
@@ -61,23 +61,23 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
                 .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read mission_roster with view coverage. Record active roles and remaining capacity.
-                        PM is always required. A verified PM vacancy can be filled before any external foundation exists.
-                        """))
-                .to("tack:act?id=director-startup-roster&toolProfile=" + ToolProfileRegistry.NONE_ID)
-                .to("direct:director-start-missing-runs")
+                .filter(method(platformScope, "hasMissionScope").isEqualTo(false))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Read mission_roster with view coverage. Record active roles and remaining capacity.
+                            PM is always required. A verified PM vacancy can be filled before any external foundation exists.
+                            """))
+                    .to("tack:act?id=director-startup-roster&toolProfile=" + ToolProfileRegistry.NONE_ID)
+                    .to("direct:director-start-missing-runs")
+                .end()
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
                     .filter(method(platformScope, "hasMissionScope"))
-                        .to("direct:director-foundation-staffing")
+                        .to("direct:director-verify-staffing")
                     .end()
                     .to("direct:director-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Director focus.
-                            - staffing: PM or an already-required role is missing, or fresh evidence warrants checking
-                              a missing role's gate. Check project and channel readiness for PO and ARCH. Check the
-                              documented repository architecture and a PO-owned to-do or in-progress Epic for DEV and QA.
+                            - staffing, when offered: verify the evidence for any required role missing from the roster.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -88,15 +88,20 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             backlog decomposition; PO owns epic product outcomes and PM owns delivery flow.
                             Choose exactly one value.
                             """))
-                    .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
+                    .choice()
+                        .when(method(platformScope, "hasMissionScope"))
+                            .to("tack:decide?id=director-focus&choices=guidance,complete,wait")
+                        .otherwise()
+                            .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
+                    .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
                 .end()
                 .end()
                 .to("tack:thought-exit?name=director-root");
 
-        from("direct:director-foundation-staffing")
-                .routeId("director-foundation-staffing")
-                .setBody(method(platformStaffing, "eligible"))
+        from("direct:director-verify-staffing")
+                .routeId("director-verify-staffing")
+                .setBody(method(staffing, "eligible"))
                 .filter(simple("${body.size} > 0"))
                     .to("direct:director-admit-staff")
                 .end();
@@ -177,7 +182,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
-                .setBody(method(platformStaffing, "missing"))
                 .to("direct:director-admit-staff");
 
         from("direct:director-focus-guidance")

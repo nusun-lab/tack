@@ -5,17 +5,19 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.camel.Body;
 import org.apache.camel.ExchangeProperty;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import us.nusun.tack.example.persona.AveryPersona;
 import us.nusun.tack.example.persona.EthanPersona;
+import us.nusun.tack.example.persona.OwenPersona;
 import us.nusun.tack.example.persona.MilesPersona;
 import us.nusun.tack.example.persona.QuinnPersona;
 import us.nusun.tack.example.routine.ApplicationDeveloperRoutine;
 import us.nusun.tack.example.routine.ArchitectRoutine;
 import us.nusun.tack.example.routine.ProductOwnerRoutine;
+import us.nusun.tack.example.routine.ProjectManagerRoutine;
 import us.nusun.tack.example.routine.QualityEngineerRoutine;
 import us.nusun.tack.framework.persona.Persona;
 import us.nusun.tack.framework.persona.PersonaCatalog;
@@ -33,11 +35,13 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 @ApplicationScoped
-public class ContractFirstStaffing {
-    private static final Logger LOG = LoggerFactory.getLogger(ContractFirstStaffing.class);
+public class SoftwareTeamStaffing {
+    private static final Logger LOG = LoggerFactory.getLogger(SoftwareTeamStaffing.class);
+    private static final AgentRunRequest PROJECT_MANAGER =
+            new AgentRunRequest(OwenPersona.ID, ProjectManagerRoutine.ID, Map.of());
     private static final List<AgentRunRequest> FOUNDATION_ROLES = List.of(
             new AgentRunRequest(EthanPersona.ID, ProductOwnerRoutine.ID, Map.of()),
-            new AgentRunRequest("software-team/avery", ArchitectRoutine.ID, Map.of()));
+            new AgentRunRequest(AveryPersona.ID, ArchitectRoutine.ID, Map.of()));
     private static final List<AgentRunRequest> DELIVERY_ROLES = List.of(
             new AgentRunRequest(MilesPersona.ID, ApplicationDeveloperRoutine.ID, Map.of()),
             new AgentRunRequest(QuinnPersona.ID, QualityEngineerRoutine.ID, Map.of()));
@@ -53,7 +57,7 @@ public class ContractFirstStaffing {
     private final ToolProfile channels;
     private final ToolProfile source;
 
-    public ContractFirstStaffing(ContractFirstScope scope, AgentRunStore runs, PersonaCatalog personas,
+    public SoftwareTeamStaffing(ContractFirstScope scope, AgentRunStore runs, PersonaCatalog personas,
                                   McpClientFactory clients, ObjectMapper mapper,
                                   KaneoMcpServer kaneo, MattermostMcpServer mattermost, GiteaMcpServer gitea,
                                   @ConfigProperty(name = "agent.cf-idp.kaneo-workspace") String workspace,
@@ -84,7 +88,13 @@ public class ContractFirstStaffing {
         var active = runs.runsByMission(mission.id()).stream()
                 .filter(run -> AgentRunStore.isActiveStatus(run.status())).toList();
         var activePersonas = active.stream().map(AgentRun::personaId).collect(Collectors.toSet());
-        long openings = Math.max(0, capacity - active.size());
+        long openings = capacity - active.size();
+        if (openings <= 0) {
+            return List.of();
+        }
+        if (!activePersonas.contains(PROJECT_MANAGER.personaId())) {
+            return List.of(PROJECT_MANAGER);
+        }
         var foundations = FOUNDATION_ROLES.stream().filter(request -> !activePersonas.contains(request.personaId()))
                 .limit(openings).toList();
         var delivery = DELIVERY_ROLES.stream().filter(request -> !activePersonas.contains(request.personaId()))
@@ -152,18 +162,6 @@ public class ContractFirstStaffing {
             }
         }
         return false;
-    }
-
-    public List<AgentRunRequest> missing(@Body List<AgentRunRequest> requests,
-                                         @ExchangeProperty("mission") Mission mission) {
-        if (scope.anchor(mission).isEmpty()) {
-            return requests;
-        }
-        var covered = runs.runsByMission(mission.id()).stream()
-                .filter(run -> AgentRunStore.isActiveStatus(run.status()))
-                .map(AgentRun::personaId)
-                .collect(Collectors.toSet());
-        return requests.stream().filter(request -> covered.add(request.personaId())).toList();
     }
 
     private JsonNode read(Persona persona, ToolProfile profile, Mission mission, String server,
