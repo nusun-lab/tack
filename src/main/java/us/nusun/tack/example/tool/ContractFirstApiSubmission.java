@@ -16,18 +16,16 @@ import java.util.Map;
 @ApplicationScoped
 public class ContractFirstApiSubmission {
     private final ContractFirstScope scope;
-    private final GoldenPathArguments goldenPaths;
     private final OpenShellGrpcClient openShell;
     private final McpClientFactory clients;
     private final PersonaCatalog personas;
     private final ToolProfileRegistry profiles;
     private final ObjectMapper mapper;
 
-    public ContractFirstApiSubmission(ContractFirstScope scope, GoldenPathArguments goldenPaths,
+    public ContractFirstApiSubmission(ContractFirstScope scope,
                                       OpenShellGrpcClient openShell, McpClientFactory clients, PersonaCatalog personas,
                                       ToolProfileRegistry profiles, ObjectMapper mapper) {
         this.scope = scope;
-        this.goldenPaths = goldenPaths;
         this.openShell = openShell;
         this.clients = clients;
         this.personas = personas;
@@ -37,7 +35,7 @@ public class ContractFirstApiSubmission {
 
     public String submit(@ExchangeProperty("mission") Mission mission,
                          @ExchangeProperty("agentRun") AgentRun run) throws Exception {
-        if (!GoldenPathArguments.API.equals(goldenPaths.nextTemplate(mission)) || run == null
+        if (!scope.hasMissionScope(mission) || run == null
                 || run.sandboxName() == null || run.sandboxName().isBlank()) {
             return "";
         }

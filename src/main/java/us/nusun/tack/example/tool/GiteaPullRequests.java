@@ -13,6 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -47,11 +48,14 @@ class GiteaPullRequests {
             if (!scope.hasMissionScope(mission) || !"merge".equals(values.path("method").asText())) {
                 return null;
             }
-            String repository = ContractFirstScope.applicationRepository(scope.system(mission));
+            String system = scope.system(mission);
+            String repository = values.path("repo").asText();
+            Set<String> authorized = Set.of("agent-domain", system + "-system",
+                    system + "-" + system + "-api-api", ContractFirstScope.applicationRepository(system));
             int number = values.path("pull_number").asInt();
             if (!"agent".equals(values.path("owner").asText())
-                    || !repository.equals(values.path("repo").asText()) || number < 1) {
-                return "This mission can merge only its managed application pull requests.";
+                    || !authorized.contains(repository) || number < 1) {
+                return "This mission may integrate changes only in its Agent Domain and System repositories.";
             }
             if (gitUrl.isBlank()) {
                 return "The managed Gitea API is unavailable. Verify configuration before requesting a merge.";

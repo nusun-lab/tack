@@ -5,14 +5,11 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.camel.ExchangeProperty;
 import us.nusun.tack.framework.run.Mission;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -26,20 +23,10 @@ public class GoldenPathArguments {
 
     private final ContractFirstScope scope;
     private final ObjectMapper mapper;
-    private final Set<String> submitted = ConcurrentHashMap.newKeySet();
 
     public GoldenPathArguments(ContractFirstScope scope, ObjectMapper mapper) {
         this.scope = scope;
         this.mapper = mapper;
-    }
-
-    public String nextTemplate(@ExchangeProperty("mission") Mission mission) {
-        if (!scope.hasMissionScope(mission)) {
-            return "";
-        }
-        return List.of(SYSTEM, API, COMPONENT).stream()
-                .filter(template -> !submitted.contains(mission.id() + "/" + template))
-                .findFirst().orElse("");
     }
 
     public boolean permits(Mission mission, String arguments) {
@@ -53,23 +40,19 @@ public class GoldenPathArguments {
             }
             JsonNode values = request.path("values");
             JsonNode description = values.path("description");
-            if (!description.isTextual() || !DESCRIPTION.matcher(description.textValue()).matches()) {
+            if (!values.isObject() || !description.isTextual() || !DESCRIPTION.matcher(description.textValue()).matches()) {
                 return false;
             }
             String system = scope.system(mission);
             String systemRef = "system:default/" + system;
             String template = request.path("templateRef").asText();
             boolean authorized = switch (template) {
-                case SYSTEM -> exactFields(values, "systemName", "domainRef", "description")
-                        && system.equals(values.path("systemName").asText())
+                case SYSTEM -> system.equals(values.path("systemName").asText())
                         && "domain:default/agent".equals(values.path("domainRef").asText());
-                case API -> exactFields(values, "systemRef", "apiId", "description", "specificationFile")
-                        && systemRef.equals(values.path("systemRef").asText())
+                case API -> systemRef.equals(values.path("systemRef").asText())
                         && (system + "-api").equals(values.path("apiId").asText())
                         && selfContainedContract(values.path("specificationFile").asText());
-                case COMPONENT -> exactFields(values, "systemRef", "componentName", "description", "implementationProfile",
-                        "quarkusBuildTarget", "implementsApi", "apiRef", "providedApiVersion", "consumedApis")
-                        && "jvm".equals(values.path("quarkusBuildTarget").asText())
+                case COMPONENT -> "jvm".equals(values.path("quarkusBuildTarget").asText())
                         && systemRef.equals(values.path("systemRef").asText())
                         && (system + "-app").equals(values.path("componentName").asText())
                         && "quarkus-camel-openapi".equals(values.path("implementationProfile").asText())
@@ -79,7 +62,7 @@ public class GoldenPathArguments {
                         && values.path("consumedApis").isArray() && values.path("consumedApis").isEmpty();
                 default -> false;
             };
-            return authorized && submitted.add(mission.id() + "/" + template);
+            return authorized;
         } catch (JsonProcessingException | IllegalArgumentException invalid) {
             return false;
         }

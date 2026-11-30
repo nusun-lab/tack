@@ -135,12 +135,11 @@ public class SoftwareTeamStaffing {
     private boolean deliveryReady(Persona director, Mission mission, String invocationId, String projectId)
             throws JsonProcessingException {
         String system = scope.system(mission);
-        // Only the managed handoff can record a reviewed Component source revision in this file.
-        var revision = read(director, source, mission, GiteaMcpServer.ID, invocationId, "get_file_contents",
-                Map.of("owner", "agent", "repo", system + "-system", "ref", "main",
-                        "path", "components/" + system + "-app/source-dev.yaml"));
-        if (projectId.isBlank() || !"file".equals(revision.path("type").asText())
-                || !revision.path("sha").asText().matches("[a-f0-9]{40}")) {
+        var repository = read(director, source, mission, GiteaMcpServer.ID, invocationId, "get_file_contents",
+                Map.of("owner", "agent", "repo", ContractFirstScope.applicationRepository(system), "ref", "main",
+                        "path", "catalog-info.yaml"));
+        if (projectId.isBlank() || !"file".equals(repository.path("type").asText())
+                || !repository.path("sha").asText().matches("[a-f0-9]{40}")) {
             return false;
         }
 
