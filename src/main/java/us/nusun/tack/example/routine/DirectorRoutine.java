@@ -57,7 +57,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .to("direct:director-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Director focus.
-                            - staffing: decide whether new teammates would help the mission now.
+                            - staffing: an active or imminent delivery responsibility lacks an owner on the roster.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -97,9 +97,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read mission_roster using scope history and view coverage. Decide which roles can advance
                         this mission now. Staff the owner of a blocking dependency and include useful parallel work.
-                        Architect owns interface contracts, their publication recovery, and repository provisioning.
-                        Developer owns implementation in the provisioned repositories. Product Owner can establish
-                        acceptance criteria while engineering is blocked. Account for completed roles and capacity.
+                        Architect owns interface contracts, publication recovery, repository provisioning, and PR
+                        integration. PM turns product Epics into assigned engineering work.
+                        Developer implements assigned work. Product Owner and QA prepare acceptance and test coverage
+                        while engineering is blocked. Account for completed roles and capacity.
                         """))
                 .to("tack:act?id=director-staffing-read&toolProfile=" + ToolProfileRegistry.NONE_ID)
                 .to("direct:director-start-missing-runs");
