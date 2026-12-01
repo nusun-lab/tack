@@ -248,6 +248,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
                         against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
+                        Implement only in an existing golden-path repository. A provider needs its published contract and
+                        completed Component golden path before implementation starts. If either is missing, report the
+                        platform prerequisite and stop this implementation pass. Never create a substitute repository or
+                        write System deployment files to bootstrap a Component. If contract validation fails, repair the
+                        existing API contract first and verify publication.
                         Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
                         compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
                         head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
@@ -291,7 +296,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Drain the current open integration queue across the known current-mission repositories in this act.
                         Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
-                        repository and environment a generated change affects before merging. Process oldest safe PRs
+                        repository and environment a generated change affects before merging. A PR that first adds a
+                        deployable Component must come from its Component golden path and use its published contract.
+                        Hold handwritten provisioning substitutes and record the missing platform prerequisite.
+                        Process oldest safe PRs
                         first, but never let an unsafe,
                         conflicted, stale, or ambiguous PR block independent safe PRs behind it.
 

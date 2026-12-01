@@ -22,11 +22,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
     private final McpServerDefinition server;
     private final GiteaMcpServer gitea;
+    private final OpenShiftObservationToolProfile observations;
     private final ObjectMapper mapper;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
-                                   GiteaMcpServer gitea, ObjectMapper mapper) {
+                                   GiteaMcpServer gitea, OpenShiftObservationToolProfile observations,
+                                   ObjectMapper mapper) {
         this.gitea = gitea;
+        this.observations = observations;
         this.mapper = mapper;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
@@ -34,7 +37,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
-                gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS).maxToolCalls(24)))
+                gitea.allowPullRequestWrites(observations.addTo(
+                                addReads(ToolProfile.builder(GOLDEN_PATHS).maxToolCalls(24))))
                         .mcpServer(gitea.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)

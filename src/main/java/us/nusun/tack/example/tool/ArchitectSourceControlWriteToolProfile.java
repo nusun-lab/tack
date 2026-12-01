@@ -46,7 +46,8 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Use the exact repository reference from the catalog or golden-path output. Make source
                         repairs through the existing repository's PR workflow. A missing scaffold or delivery
-                        definition is platform provisioning work for the golden-path activity.
+                        definition is platform provisioning work for the golden-path activity. Do not use shell
+                        or SCM writes to create repositories or handwrite their initial delivery configuration.
                         """)
                 .build());
     }
