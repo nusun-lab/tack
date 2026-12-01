@@ -91,9 +91,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Kaneo lookup before checking team chat. Once the project is confirmed, inspect its Epic coverage
                         first using a small scoped task query. An empty verified project is actionable. Product definition
                         can proceed while delivery prerequisites and the collaboration channel are pending.
-                        Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. When a known
-                        product question or acceptance conflict needs a decision, read its thread and affected Epic.
-                        Check any linked changes before treating them as a resolution. Return any missing evidence.
+                        Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. For a deployed
+                        Epic, read the linked Test results and QA evidence, including recorded execution output and the
+                        deployed revision. Check for unresolved defects and required review work. When a product decision
+                        is needed, read its thread and affected Epic. Return any missing evidence.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 

@@ -171,10 +171,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("tack:decide?id=qa-test-next-step&choices=author,execute")
                         .toD("direct:qa-test-${exchangeProperty.decision.qa-test-next-step.result}")
                         .setHeader(TackHeaders.PROMPT, constant("""
-                                Record exact owner/repo/PR and actual evidence on the selected Test. An open required
-                                test-code PR awaiting integration moves it to in-review. After integration resume
-                                in-progress if execution remains. Done requires integrated automation where applicable
-                                and actual required behavioral evidence. Leave Epic lifecycle with PO.
+                                Record the exact deployed revision, expected and actual results on each Test exercised by the
+                                latest run. Include owner/repo/PR for required automation. Move a Test awaiting its required
+                                PR to in-review. Done requires the expected evidence and any required integrated automation.
+                                Leave Epic lifecycle with PO.
                                 """))
                         .to("tack:act?id=qa-test-evidence-update&toolProfile=" + QualityManagementToolProfile.ID)
                 .end();
@@ -187,9 +187,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         in the System repository with its maintainers when required.
                         Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
                         its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout.
-                        Open the required test-code PR with evidence of checks
-                        actually run. If implementation is absent, report what compiled or otherwise ran and what
-                        behavioral execution must wait.
+                        Keep live-environment checks explicit and opt-in so normal builds run without a deployed service.
+                        Use curl with certificate verification to run checks on an admitted HTTPS Route. Publish tested
+                        automation and record actual deployed outcomes on the affected Tests. Keep local checks and
+                        deployed results distinct. Report the required behavior still awaiting execution.
                         """))
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
