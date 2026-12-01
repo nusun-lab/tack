@@ -129,30 +129,25 @@ public class ThoughtStack {
         var entries = surviving(leaf, result.invalidateIdentifiers());
         int excluded = leaf.identifiers().size() - entries.size();
         int rejected = 0;
-        for (var reference : evidence.nativeReferences()) {
-            if (safeIdentifier(reference.field(), reference.value())) {
-                retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, reference.field(),
-                        reference.value(), reference.source()));
-            }
-        }
         for (var candidate : orEmpty(result.identifiers())) {
             if (candidate == null || !safeIdentifier(candidate.label(), candidate.value())) {
                 rejected++;
                 continue;
             }
-            var source = evidence.locatorSource(candidate.value());
-            if (source.isEmpty() && deferred.getOrDefault(leaf.id(), List.of()).stream()
-                    .noneMatch(observation -> observation.verifies().test(candidate.value()))) {
+            var numbered = evidence.numberedLink(candidate.value());
+            String value = numbered.map(ActionEvidence.NumberedLink::value).orElse(candidate.value());
+            var source = numbered.map(ActionEvidence.NumberedLink::source).or(() -> evidence.locatorSource(value));
+            if (!safeIdentifier(candidate.label(), value) || (source.isEmpty()
+                    && deferred.getOrDefault(leaf.id(), List.of()).stream()
+                    .noneMatch(observation -> observation.verifies().test(value)))) {
                 rejected++;
                 continue;
             }
-            // Preserve the tool provenance on canonical links captured above.
-            if (entries.stream().noneMatch(entry -> entry.value().equals(candidate.value())
-                    && Objects.equals(entry.source(), source.orElse(null)))) {
-                if (!retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, candidate.label().strip(),
-                        candidate.value(), source.orElse(null)))) {
-                    rejected++;
-                }
+            if (entries.stream().noneMatch(entry -> entry.value().equals(value)
+                    && Objects.equals(entry.source(), source.orElse(null)))
+                    && !retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, candidate.label().strip(),
+                            value, source.orElse(null)))) {
+                rejected++;
             }
         }
         logIdentifiers(leaf, entries.size(), rejected, excluded);

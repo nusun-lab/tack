@@ -1,25 +1,27 @@
 # CF-IDP native authority follow-up
 
 [Lab rollout PR #17](https://github.com/nusun-lab/platform-components/pull/17)
-contains the previously validated image and platform pins. The follow-up source
-changes are on separate `feature/cf-idp-native-authority` branches. The cluster
-API rejected the existing OpenShift login as Unauthorized throughout this pass.
-The baseline GitOps ref and deployed authority configuration therefore remain
-the recovery point.
+tracks the staged lab rollout. The follow-up source is on separate
+`feature/cf-idp-native-authority` branches. The deployed GitOps baseline remains
+the recovery point until the staged rollout is reconciled.
 
 ## Completed source changes
 
-Tack now preserves structured URLs from successful tool results before model
-identifier suggestions. Each retained URL carries the tool that supplied it.
-The same provenance survives thought graduation. A chat message remains a
-report. A tool source gives the location of the observation and does not attest
-to arbitrary statements in its content.
+Tack expands a selected shorthand such as `#26` when the current Act contains
+one matching structured link. It preserves the URL and its source tool through
+thought graduation. Ambiguous numbers require a complete reference and
+incidental links consume none of the identifier budget. The source identifies
+where Tack obtained a reference. Current resource state requires separate
+evidence from the authoritative system.
 
-The Spline-shaped regression fixture supplies a Domain PR URL for an open
-change, a different System PR URL for a merge, and a chat assertion conflating
-them. The model submits only a bare PR number. Both complete SCM URLs and
-their distinct tool sources survive graduation. The chat message contributes
-no authoritative PR state.
+A replay used the original logged Spline PM orientation results and its actual
+synthesis selection. Ten of twelve logged tool responses were complete,
+including the Gitea result containing the Domain activation PR. Two tool
+responses were truncated before capture. With a common 800-character
+identifier budget, the old eager capture retained 787 characters and lost the
+activation URL. The selection-driven version retained 440 characters and kept
+the activation URL and its Gitea tool source. A separate framework test covers
+two distinct PR locators through graduation and a chat report conflating them.
 
 A Director can deliberately reactivate an eligible completed role using that
 role's latest completed run ID. Ordinary admission still protects completed
@@ -58,8 +60,10 @@ matches upstream release commit `b3377516`. The resulting artifact is
 `73b6a8dea6af9e0256072569ad59abd53b5d8ca7bd12cdb3c2567f5840f9a57c`.
 A test invoked the packaged action with a user credential and checked the
 delegation call, event cursor, exact structured PR/entity URL output and
-upstream 403 behavior. This used a local HTTP fixture. Publication to the
-lab package registry and loading it in Developer Hub are pending.
+upstream 403 behavior. This used a local HTTP fixture. The release is published
+to the lab package registry. The running Developer Hub pod fetched it by the
+proposed GitOps URL with a matching SHA-256. Native task inspection still
+requires the identity and permissions described below.
 
 For owner-scoped recovery use the native `scaffolder.task.read` condition
 `IS_TASK_OWNER` with `createdBy: ["$currentUser"]` under the RHDH permission

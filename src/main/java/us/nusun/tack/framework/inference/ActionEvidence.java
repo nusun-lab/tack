@@ -7,9 +7,9 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -20,8 +20,8 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     static final String RAW_MEMORY_PROPERTY = "llmRawActionMemory";
     public static final ActionEvidence EMPTY = new ActionEvidence(List.of());
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final int MAX_NATIVE_REFERENCES = 8;
     private static final Pattern HTTP_REFERENCE = Pattern.compile("https?://[^\\s@?#]+");
+    private static final Pattern NUMBERED_REFERENCE = Pattern.compile("#[1-9][0-9]{0,17}");
     private static final Pattern CHANGE = Pattern.compile("(?m)^Changed: ([\\w.-]+) — (\\S[^\\r\\n]*)$");
     private static final String LOCATOR_CHARS = "\\p{L}\\p{N}_.:/@+%#~=-";
 
@@ -41,7 +41,8 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     }
 
     public Optional<String> locatorSource(String value) {
-        if (value == null || !value.matches("[" + LOCATOR_CHARS + "]{1,256}")) {
+        if (value == null || NUMBERED_REFERENCE.matcher(value).matches()
+                || !value.matches("[" + LOCATOR_CHARS + "]{1,256}")) {
             return Optional.empty();
         }
         Pattern exact = Pattern.compile("(?<![" + LOCATOR_CHARS + "])" + Pattern.quote(value)
@@ -51,53 +52,61 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
                 .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).findFirst();
     }
 
-    public record NativeReference(String field, String value, String source) {}
+    public record NumberedLink(String value, String source) {}
 
-    public List<NativeReference> nativeReferences() {
-        var references = new ArrayList<NativeReference>();
+    /**
+     * Expand a selected shorthand only when one structured resource identifies it.
+     * An ambiguous number, or one that appears only in prose, stays unverified.
+     */
+    public Optional<NumberedLink> numberedLink(String selection) {
+        if (selection == null || !NUMBERED_REFERENCE.matcher(selection).matches()) {
+            return Optional.empty();
+        }
+        var matches = new LinkedHashMap<String, String>();
         for (var result : results) {
+            if (result.toolName() == null) {
+                continue;
+            }
             for (var content : result.contents()) {
                 if (content instanceof TextContent text) {
-                    String body = text.text().strip();
-                    if (body.startsWith("```json\n") && body.endsWith("\n```")) {
-                        body = body.substring(8, body.length() - 4).strip();
-                    }
-                    if (body.startsWith("{") || body.startsWith("[")) {
-                        try {
-                            collectReferences(JSON.readTree(body), result.toolName(), references);
-                        } catch (JsonProcessingException invalid) {
-                            // Human-readable tool output remains available to ordinary synthesis.
-                        }
+                    collectNumberedLinks(structuredBody(text.text()), selection.substring(1), result.toolName(), matches);
+                    if (matches.size() > 1) {
+                        return Optional.empty();
                     }
                 }
             }
         }
-        return List.copyOf(references);
+        return matches.entrySet().stream().findFirst()
+                .map(entry -> new NumberedLink(entry.getKey(), entry.getValue()));
     }
 
-    private static void collectReferences(JsonNode node, String source, List<NativeReference> references) {
-        if (node == null || references.size() >= MAX_NATIVE_REFERENCES) {
+    private static JsonNode structuredBody(String response) {
+        String body = response.strip();
+        if (body.startsWith("```json\n") && body.endsWith("\n```")) {
+            body = body.substring(8, body.length() - 4).strip();
+        }
+        if (!body.startsWith("{") && !body.startsWith("[")) {
+            return null;
+        }
+        try {
+            return JSON.readTree(body);
+        } catch (JsonProcessingException invalid) {
+            return null;
+        }
+    }
+
+    private static void collectNumberedLinks(JsonNode node, String number, String source, Map<String, String> matches) {
+        if (node == null || !node.isContainerNode() || matches.size() > 1) {
             return;
         }
-        if (node.isArray()) {
-            node.forEach(child -> collectReferences(child, source, references));
-        } else if (node.isObject()) {
-            for (var entry : node.properties()) {
-                if (references.size() >= MAX_NATIVE_REFERENCES) {
-                    break;
-                }
-                var child = entry.getValue();
-                String field = entry.getKey();
-                if (child.isTextual() && field.toLowerCase(Locale.ROOT).endsWith("url")
-                        && HTTP_REFERENCE.matcher(child.textValue()).matches()) {
-                    var reference = new NativeReference(field, child.textValue(), source);
-                    if (!references.contains(reference)) {
-                        references.add(reference);
-                    }
-                } else {
-                    collectReferences(child, source, references);
-                }
+        if (node.isObject() && node.path("number").isIntegralNumber() && node.path("number").asText().equals(number)) {
+            String value = node.path("html_url").asText(node.path("url").asText());
+            if (value.length() <= 256 && HTTP_REFERENCE.matcher(value).matches()) {
+                matches.putIfAbsent(value, source);
             }
+        }
+        for (JsonNode child : node) {
+            collectNumberedLinks(child, number, source, matches);
         }
     }
 

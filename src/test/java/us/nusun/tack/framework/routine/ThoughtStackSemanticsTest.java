@@ -154,13 +154,31 @@ class ThoughtStackSemanticsTest {
                 ToolExecutionResultMessage.builder().id("post").toolName("chat__read_messages").isError(false)
                         .text("{\"message\":\"The activation at " + wiring + " is complete\"}").build(),
                 ToolExecutionResultMessage.builder().id("wiring").toolName("scm__read_change").isError(false)
-                        .text("{\"html_url\":\"" + wiring + "\",\"merged\":true}").build()));
-        stack.synthesize(stack.leaf(), answer(List.of(candidate("activation", "#26"))), reports, Instant.now());
+                        .text("{\"html_url\":\"" + wiring + "\",\"number\":1,\"merged\":true}").build()));
+        stack.synthesize(stack.leaf(), answer(List.of(candidate("activation", "#26"), candidate("wiring", "#1"))), reports, Instant.now());
         stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "review", null, null, Instant.now());
 
         assertEquals(List.of(domain, wiring), stack.leaf().identifiers().stream().map(ThoughtFrame.Identifier::value).toList());
         assertEquals(List.of("scm__list_changes", "scm__read_change"), stack.leaf().identifiers().stream()
                 .map(ThoughtFrame.Identifier::source).toList());
+    }
+
+    @Test
+    void incidentalLinksConsumeNoBudgetAndAmbiguousNumbersAreNotExpanded() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 150));
+        var evidence = new ActionEvidence(List.of(
+                ToolExecutionResultMessage.builder().id("list").toolName("scm__search").isError(false)
+                        .text("[{\"url\":\"https://scm.example.org/README\"},"
+                                + "{\"url\":\"https://scm.example.org/repo-a/changes/42\",\"number\":42},"
+                                + "{\"url\":\"https://scm.example.org/repo-b/changes/42\",\"number\":42}]").build(),
+                ToolExecutionResultMessage.builder().id("chat").toolName("chat__read_messages").isError(false)
+                        .text("#42 was merged").build(),
+                ToolExecutionResultMessage.builder().id("ticket").toolName("work__get_ticket").isError(false)
+                        .text("{\"id\":\"ABC-14\"}").build()));
+        stack.synthesize(stack.leaf(), answer(List.of(candidate("change", "#42"), candidate("ticket", "ABC-14"))),
+                evidence, Instant.now());
+        assertEquals(List.of("ABC-14"), stack.leaf().identifiers().stream().map(ThoughtFrame.Identifier::value).toList());
     }
 
     private static ThoughtFrame frame(String name, int budget) {
