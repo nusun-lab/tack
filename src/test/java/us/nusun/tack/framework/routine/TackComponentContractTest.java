@@ -207,6 +207,7 @@ class TackComponentContractTest {
             }
             case SYNTHESIS -> {
                 assertTrue(job.prompt().contains("publish: Created " + locator));
+                assertTrue(job.prompt().contains("publish: Accepted another request Ref-28"));
                 assertFalse(job.prompt().contains("erroneous receipt"));
                 assertFalse(job.prompt().contains("large result"));
                 yield """
@@ -222,6 +223,8 @@ class TackComponentContractTest {
                 ToolExecutionResultMessage.builder().id("created").toolName("publish")
                         .text("Created " + locator).isError(false).build(),
                 ToolExecutionResultMessage.builder().id("later").toolName("publish")
+                        .text("Accepted another request Ref-28").isError(false).build(),
+                ToolExecutionResultMessage.builder().id("failed").toolName("publish")
                         .text("erroneous receipt").isError(true).build(),
                 ToolExecutionResultMessage.builder().id("read").toolName("list")
                         .text("large result ".repeat(300)).isError(false).build()));
