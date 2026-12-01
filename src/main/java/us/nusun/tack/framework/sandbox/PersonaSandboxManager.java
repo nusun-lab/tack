@@ -33,7 +33,7 @@ public class PersonaSandboxManager {
     private final String configuredGiteaUrl;
     private final Object giteaProfileLock = new Object();
     private volatile String installedGiteaProfileEndpoint;
-    @Inject Instance<MissionSandboxAccess> missionAccess;
+    @Inject Instance<SandboxNetworkAccess> networkAccess;
 
     public PersonaSandboxManager(
             OpenShellGrpcClient openshell,
@@ -121,9 +121,9 @@ public class PersonaSandboxManager {
             stageStarted = System.nanoTime();
             timeout = openshell.controlTimeout();
             var rules = new ArrayList<NetworkPolicyRule>();
-            if (missionAccess != null) {
-                for (MissionSandboxAccess policy : missionAccess) {
-                    rules.addAll(policy.rules(mission));
+            if (networkAccess != null) {
+                for (SandboxNetworkAccess policy : networkAccess) {
+                    rules.addAll(policy.rules());
                 }
             }
             openshell.authorizeSandboxEgress(sandbox, rules, endpoint);

@@ -4,9 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
-import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
-import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
@@ -26,14 +24,14 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
 
-    private final ContractFirstScope platformScope;
-    private final boolean goldenPathExecutionEnabled;
+    private final String domain;
+    private final String platformDocumentation;
 
-    public ArchitectRoutine(ContractFirstScope platformScope,
-                            @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
-                            boolean goldenPathExecutionEnabled) {
-        this.platformScope = platformScope;
-        this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
+    public ArchitectRoutine(
+            @ConfigProperty(name = "agent.software-team.platform-domain") String domain,
+            @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation) {
+        this.domain = domain;
+        this.platformDocumentation = platformDocumentation;
     }
 
     @Override
@@ -64,31 +62,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public void configure() {
         from("direct:architect-platform-discovery")
                 .routeId("architect-platform-discovery")
-                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Exact Developer Hub entity references and originating Gitea revisions,
-                        OpenShift dev namespace, observed workloads and builds, and missing prerequisites.
-                        """))
-                .to("tack:thought-enter?name=contract-first-platform&maxTokens=850")
-                .to("direct:architect-catalog-discovery")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Observe the System's dev namespace ${exchangeProperty.cfIdpSystem}-dev through OpenShift MCP. Use resources_list with
-                        apiVersion apps/v1 and kind Deployment, then tekton.dev/v1 and kind PipelineRun. Use the exact
-                        namespace on each request. Record real names and statuses, including empty result sets.
-                        Preserve the catalog references and clearly identify any missing deployment or build evidence.
-                        """))
-                .to("tack:act?id=architect-runtime-observation&toolProfile=" + OpenShiftObservationToolProfile.ID)
-                .to("tack:thought-exit?name=contract-first-platform");
-
-        from("direct:architect-catalog-discovery")
-                .routeId("architect-catalog-discovery")
-                .setProperty("cfIdpSystem", method(platformScope, "system"))
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Study the organization's developer platform, architectural principles, available golden paths, and
-                        operational practices. Start with component:cf-idp-lab/contract-first-idp, Domain agent, and
-                        platform target Resource lab. Discover the relationships and the native interfaces relevant to
-                        ${exchangeProperty.cfIdpSystem}. Keep authoritative links, exact entity references and actionable
-                        prerequisites in thought so later passes can work from them.
-                        """))
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Study the assigned Domain, %s, and its developer platform documentation at %s.
+                        Understand the architecture and the native interfaces relevant to this assignment.
+                        Keep authoritative references and useful findings for subsequent work.
+                        """.formatted(domain, platformDocumentation)))
                 .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
 
         from("direct:example-software-team-architect")
@@ -99,9 +77,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
-                .filter(method(platformScope, "hasMissionScope"))
-                    .to("direct:architect-catalog-discovery")
-                .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:architect-operate")
@@ -113,7 +88,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:architect-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
-                        - platform: a native golden path, provisioning observation or approval is ready to advance in CF-IDP.
+                        - platform: learn the platform, make an architecture decision, or advance a provisioning or integration operation.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -129,12 +104,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - wait: the mission is not complete and none of the other focuses is useful now.
                         Prefer concrete implementation/integration over passive review. Choose exactly one value.
                         """))
-                .choice()
-                    .when(method(platformScope, "hasMissionScope"))
-                        .to("tack:decide?id=architect-focus&choices=platform,reconcile,integration,implementation,coordination,complete,wait")
-                    .otherwise()
-                        .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
-                .end()
+                .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
@@ -142,11 +112,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
-                .setProperty("cfIdpActions", constant(goldenPathExecutionEnabled))
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Native CF-IDP actions enabled: ${exchangeProperty.cfIdpActions}
                         Use current native catalog, Git and runtime evidence to identify platform prerequisites.
-                        Reconcile any uncertain scaffolder request with existing task, repository and PR state.
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
                         repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
@@ -185,22 +152,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
-                .filter(and(constant(goldenPathExecutionEnabled).isEqualTo(true),
-                        method(platformScope, "hasMissionScope")))
-                    .to("direct:architect-provision")
-                .end()
-                .delay(5000);
-
-        from("direct:architect-provision")
-                .routeId("architect-provision")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Advance the mission's delivery using what you learned from platform documentation.
-                        Work in the admitted System ${exchangeProperty.cfIdpSystem} in domain:default/agent.
-                        Use native task results and SCM evidence to review generated changes. Retain exact references.
-                        Reconcile uncertain submissions before retrying. Follow the published platform guidance for
-                        contract authorship, review and activation.
-                        """))
-                .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Work in the assigned Domain %s. The platform documentation is %s.
+                        Take an appropriate architecture or platform action for the assignment. Study the platform
+                        when that is the useful action. Use existing Systems or create one where justified.
+                        Choose meaningful names and omit suffixes that the platform supplies. Preserve canonical
+                        entity, repository and pull request references so the team can continue confidently.
+                        """.formatted(domain, platformDocumentation)))
+                .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")

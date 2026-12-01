@@ -2,7 +2,6 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
-import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.DeliveryManagementToolProfile;
 import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
@@ -24,10 +23,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
     public static final String ID = "software-team/project-manager";
 
     private final String engineeringIdentities;
-    private final ContractFirstScope platformScope;
 
-    public ProjectManagerRoutine(PersonaAccounts accounts, ContractFirstScope platformScope) {
-        this.platformScope = platformScope;
+    public ProjectManagerRoutine(PersonaAccounts accounts) {
         engineeringIdentities = """
 
                 Reuse verified engineer IDs. Resolve missing IDs by exact Kaneo email: DEV %s, ARCH %s.
@@ -68,10 +65,6 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
                         """))
                 .to("tack:thought-enter?name=pm-root&maxTokens=450")
-                .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
-                .filter(method(platformScope, "hasMissionScope"))
-                    .to("direct:pm-bootstrap")
-                .end()
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:pm-orientation")
@@ -103,11 +96,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        When the trusted anchor "${exchangeProperty.cfIdpAnchor}" is present, look up that exact
-                        Kaneo project slug and Mattermost channel name before evaluating foundations or membership.
-                        Reuse verified foundations. For a scoped Contract-First IDP mission, the Architect provisions the
-                        System and component through golden paths. Use its repository map. Pending scaffolding is a delivery
-                        dependency, so wait for its outputs instead of filing a task to create a repository named for the anchor.
+                        Reuse verified collaboration resources and the Architect’s repository map.
                         Compare the active mission_roster with actual channel members whenever
                         staffing changes. Report a mapping or membership gap with the exact user and channel when available.
                         Route channel membership work only for active runs. Share a concrete staffing need with the Director when it affects delivery.
@@ -122,16 +111,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-bootstrap")
                 .routeId("pm-bootstrap")
-                .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs, roster parity and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Look for the current mission's private Kaneo project in Tack Software Team and private Mattermost
-                        channel in Nusun Labs. Use "${exchangeProperty.cfIdpAnchor}" as their exact slug and channel
-                        name when supplied, or the mission goal's anchor otherwise. Use Kaneo search with the anchor
-                        and verify the exact slug. Look up the channel by that exact name. Create each missing
-                        foundation for this anchor. Check defaults with list_project_columns: to-do,
+                        channel in Nusun Labs. Use a meaningful coordination name agreed for the assignment.
+                        Search by name and verify the exact identifiers before creating missing resources. Check defaults with list_project_columns: to-do,
                         in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
                         Verify Kaneo membership by exact persona email and report any missing workspace access as a platform
                         provisioning blocker. Reconcile the channel with the current active roster and verify access.

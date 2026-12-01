@@ -16,12 +16,10 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
             "resources_get", "resources_list", "pods_get", "pods_list_in_namespace");
 
     private final McpServerDefinition server;
-    private final ContractFirstScope scope;
 
     public OpenShiftObservationToolProfile(
-            @ConfigProperty(name = "agent.tool.mcp.openshift.url") String url, ContractFirstScope scope) {
+            @ConfigProperty(name = "agent.tool.mcp.openshift.url") String url) {
         this.server = McpServerDefinition.builder(SERVER).url(url).build();
-        this.scope = scope;
     }
 
     @Override
@@ -30,10 +28,6 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     }
 
     public ToolProfile.Builder addTo(ToolProfile.Builder profile) {
-        profile.mcpServer(server);
-        for (String tool : TOOLS) {
-            profile.allowTool(SERVER, tool).guardMissionToolArguments(SERVER, tool, scope::runtimeQuery);
-        }
-        return profile;
+        return profile.mcpServer(server).allowTools(SERVER, TOOLS.toArray(String[]::new));
     }
 }

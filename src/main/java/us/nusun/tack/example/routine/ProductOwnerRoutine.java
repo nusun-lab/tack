@@ -2,7 +2,6 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
-import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.ProductOwnershipToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
@@ -18,11 +17,6 @@ import java.util.List;
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/product-owner";
 
-    private final ContractFirstScope platformScope;
-
-    public ProductOwnerRoutine(ContractFirstScope platformScope) {
-        this.platformScope = platformScope;
-    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -55,7 +49,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         product questions with their source, affected Epic and conflicting requirements until decided there.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=450")
-                .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setProperty("decision.product-owner-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.product-owner-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:po-orientation")
@@ -94,8 +87,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        When supplied, verify project slug "${exchangeProperty.cfIdpAnchor}" in Kaneo before
-                        evaluating Epic coverage. Use the same exact channel name in Mattermost.
                         Check a small page of recent mission-channel messages for questions about intended behavior or
                         conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
                         relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it

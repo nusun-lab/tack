@@ -1,5 +1,7 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.framework.tool.McpServerDefinition;
@@ -18,16 +20,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
     private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
-    private static final String TASKS = "scaffolder-mcp-extras.list-scaffolder-tasks";
-    private static final String TASK_EVENTS = "scaffolder-mcp-extras.get-scaffolder-task-logs";
     private final McpServerDefinition server;
     private final GiteaMcpServer gitea;
-    private final GoldenPathArguments goldenPaths;
+    private final ObjectMapper mapper;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
-                                   GiteaMcpServer gitea, GoldenPathArguments goldenPaths) {
+                                   GiteaMcpServer gitea, ObjectMapper mapper) {
         this.gitea = gitea;
-        this.goldenPaths = goldenPaths;
+        this.mapper = mapper;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
 
@@ -37,10 +37,24 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS)))
                         .mcpServer(gitea.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
-                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASKS, TASK_EVENTS)
+                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
-                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::rejection)
+                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, (mission, arguments) -> credentialsRejection(arguments))
                         .build());
+    }
+
+    private String credentialsRejection(String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request == null || !request.isObject()) {
+                return "Supply a native scaffolder request object.";
+            }
+            return request.has("secrets")
+                    ? "Use the platform's configured credentials. Caller-supplied scaffolder secrets are disabled."
+                    : null;
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return "Supply a native scaffolder request object.";
+        }
     }
 
     ToolProfile.Builder addReads(ToolProfile.Builder profile) {

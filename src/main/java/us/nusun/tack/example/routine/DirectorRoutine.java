@@ -4,7 +4,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
-import us.nusun.tack.example.tool.ContractFirstScope;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -23,11 +22,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
 
-    private final ContractFirstScope platformScope;
-
-    public DirectorRoutine(ContractFirstScope platformScope) {
-        this.platformScope = platformScope;
-    }
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
 
@@ -55,7 +49,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         references for evidence that affects a decision. Distinguish verified state from reports.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
-                .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
                 .setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, constant(true))
                 .to("direct:director-focus-staffing")
@@ -93,8 +86,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        When supplied, "${exchangeProperty.cfIdpAnchor}" is the exact Kaneo project slug and
-                        Mattermost channel name for this mission.
                         Check for changes that affect staffing, product completion, or Director-level escalations.
                         Reuse prior observations and inspect fresh state only when it can change your decision.
                         Use the mission roster for run status. Leave delivery sequencing with the team.
