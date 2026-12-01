@@ -181,7 +181,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-author")
                 .routeId("qa-test-author")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin. Choose the repository that owns the behavior being tested.
+                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin. Put a
+                        Component's behavior tests in its own repository. Coordinate genuinely cross-component tests
+                        in the System repository with its maintainers when required.
                         Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
                         its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout.
                         Open the required test-code PR with evidence of checks
@@ -196,7 +198,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Execute the selected Test against current integrated source using the documented test path.
                         For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
                         Route.
-                        Execute product behavior checks against the verified HTTPS Route with curl in OpenShell.
+                        Execute product behavior checks against the verified HTTPS Route with curl in OpenShell and
+                        keep certificate verification enabled.
                         Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.
                         For a local System, use its documented runtime instructions and run the
                         selected behavioral checks. Record revision, command, expected and observed behavior, and stop
