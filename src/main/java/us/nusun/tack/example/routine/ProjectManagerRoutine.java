@@ -110,7 +110,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         dependency, so wait for its outputs instead of filing a task to create a repository named for the anchor.
                         Compare the active mission_roster with actual channel members whenever
                         staffing changes. Report a mapping or membership gap with the exact user and channel when available.
-                        Route channel membership work only for active runs. Report missing runs as staffing dependencies.
+                        Route channel membership work only for active runs. Share a concrete staffing need with the Director when it affects delivery.
                         Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
                         for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.
                         """ + engineeringIdentities))

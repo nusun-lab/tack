@@ -7,14 +7,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import us.nusun.tack.framework.run.Mission;
 
-import java.util.regex.Pattern;
-
 @ApplicationScoped
 public class GoldenPathArguments {
     private static final String SYSTEM = "template:cf-idp-lab/system-golden-path";
     private static final String API = "template:cf-idp-lab/openapi-specification-golden-path";
     private static final String COMPONENT = "template:cf-idp-lab/component-golden-path";
-    private static final Pattern DESCRIPTION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 .,-]{0,139}");
 
     private final ContractFirstScope scope;
     private final ObjectMapper mapper;
@@ -54,9 +51,6 @@ public class GoldenPathArguments {
                 return "Use an approved System, OpenAPI Specification, or Component golden path.";
             }
 
-            if (!DESCRIPTION.matcher(values.path("description").asText()).matches()) {
-                return "Use a one-line description of up to 140 characters with letters, numbers, spaces, periods, commas or hyphens.";
-            }
             if (API.equals(template)) {
                 if (!scope.ownsName(system, values.path("apiId").asText())) {
                     return "Use an API identifier under the admitted System name, followed by a hyphen and an API name.";
@@ -78,10 +72,7 @@ public class GoldenPathArguments {
         if (!scope.ownsName(system, values.path("componentName").asText())) {
             return "Use a Component identifier under the admitted System name, followed by a hyphen and a Component name.";
         }
-        if (!values.path("implementsApi").isBoolean()) {
-            return "Specify whether the Component provides an API.";
-        }
-        if (values.path("implementsApi").asBoolean() && !missionApi(system, values.path("apiRef").asText())) {
+        if (values.hasNonNull("apiRef") && !missionApi(system, values.path("apiRef").asText())) {
             return "A provided API must belong to the admitted mission scope.";
         }
         for (JsonNode api : values.path("consumedApis")) {

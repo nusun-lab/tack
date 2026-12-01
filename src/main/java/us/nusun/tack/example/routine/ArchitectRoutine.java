@@ -5,7 +5,6 @@ import org.apache.camel.builder.RouteBuilder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.ContractFirstScope;
-import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
@@ -29,13 +28,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     private final ContractFirstScope platformScope;
     private final boolean goldenPathExecutionEnabled;
-    private final ContractFirstSandboxAccess sandboxAccess;
 
-    public ArchitectRoutine(ContractFirstScope platformScope, ContractFirstSandboxAccess sandboxAccess,
+    public ArchitectRoutine(ContractFirstScope platformScope,
                             @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
                             boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
-        this.sandboxAccess = sandboxAccess;
         this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
@@ -104,7 +101,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .filter(method(platformScope, "hasMissionScope"))
                     .to("direct:architect-catalog-discovery")
-                    .to("direct:architect-focus-platform")
                 .end()
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
@@ -197,18 +193,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-provision")
                 .routeId("architect-provision")
-                .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance the mission's delivery using what you learned from platform documentation.
-                        Use current catalog and source-control evidence and inspect native template metadata before
-                        submitting a golden path. Scope changes to domain:default/agent and System
-                        ${exchangeProperty.cfIdpSystem}. Record task and repository references from the result.
-                        Reconcile uncertain submissions before retrying. Review generated configuration PRs in
-                        their original repositories and integrate them when the diff and destination match the task.
-                        For an API draft, leave the golden path's optional upload empty. Author and validate
-                        specification.yaml in its generated repository using ${exchangeProperty.cfIdpSpectralRules}.
-                        Integrate the valid contract on its protected branch before integrating the System wiring PR
-                        that starts publication. Use the catalog API annotations to find published versions.
+                        Work in the admitted System ${exchangeProperty.cfIdpSystem} in domain:default/agent.
+                        Use native task results and SCM evidence to review generated changes. Retain exact references.
+                        Reconcile uncertain submissions before retrying. Follow the published platform guidance for
+                        contract authorship, review and activation.
                         """))
                 .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 

@@ -77,10 +77,6 @@ public class ContractFirstSandboxAccess implements MissionSandboxAccess {
         return List.copyOf(rules);
     }
 
-    public String spectralRulesUrl() {
-        return spectralRulesUrl;
-    }
-
     private static NetworkPolicyRule rule(String name, String host, String path, NetworkAccessPreset access) {
         return NetworkPolicyRule.newBuilder().setName(name)
                 .addBinaries(NetworkBinary.newBuilder().setPath("/usr/bin/curl"))
