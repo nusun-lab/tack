@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -128,21 +129,28 @@ public class ThoughtStack {
         var entries = surviving(leaf, result.invalidateIdentifiers());
         int excluded = leaf.identifiers().size() - entries.size();
         int rejected = 0;
+        for (var reference : evidence.nativeReferences()) {
+            if (safeIdentifier(reference.field(), reference.value())) {
+                retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, reference.field(),
+                        reference.value(), reference.source()));
+            }
+        }
         for (var candidate : orEmpty(result.identifiers())) {
-            if (candidate == null || candidate.label() == null || candidate.value() == null
-                    || !candidate.label().matches("[^\\p{Cntrl}]{1,80}") || candidate.label().isBlank()
-                    || SECRET_LABEL.matcher(candidate.label()).find() || SECRET_VALUE.matcher(candidate.value()).find()
-                    || !(evidence.containsLocator(candidate.value()) || deferred.getOrDefault(leaf.id(), List.of())
-                            .stream().anyMatch(observation -> observation.verifies().test(candidate.value())))) {
+            if (candidate == null || !safeIdentifier(candidate.label(), candidate.value())) {
                 rejected++;
                 continue;
             }
-            var entry = new ThoughtFrame.Identifier(nextReference, candidate.label().strip(), candidate.value());
-            if (!contains(entries, entry)) {
-                if (fitsIdentifiers(leaf, entries, entry)) {
-                    entries.add(entry);
-                    nextReference++;
-                } else {
+            var source = evidence.locatorSource(candidate.value());
+            if (source.isEmpty() && deferred.getOrDefault(leaf.id(), List.of()).stream()
+                    .noneMatch(observation -> observation.verifies().test(candidate.value()))) {
+                rejected++;
+                continue;
+            }
+            // Preserve the tool provenance on canonical links captured above.
+            if (entries.stream().noneMatch(entry -> entry.value().equals(candidate.value())
+                    && Objects.equals(entry.source(), source.orElse(null)))) {
+                if (!retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, candidate.label().strip(),
+                        candidate.value(), source.orElse(null)))) {
                     rejected++;
                 }
             }
@@ -152,6 +160,24 @@ public class ThoughtStack {
         frames.set(frames.size() - 1, updated);
         deferred.remove(leaf.id());
         return updated;
+    }
+
+    private static boolean safeIdentifier(String label, String value) {
+        return label != null && value != null && !label.isBlank()
+                && label.matches("[^\\p{Cntrl}]{1,80}") && value.length() <= 256
+                && !SECRET_LABEL.matcher(label).find() && !SECRET_VALUE.matcher(value).find();
+    }
+
+    private boolean retain(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier entry) {
+        if (contains(entries, entry)) {
+            return true;
+        }
+        if (!fitsIdentifiers(frame, entries, entry)) {
+            return false;
+        }
+        entries.add(entry);
+        nextReference++;
+        return true;
     }
 
     ThoughtFrame consolidate(ThoughtFrame parent, ThoughtFrame child, String content,
@@ -190,7 +216,8 @@ public class ThoughtStack {
 
     private static boolean contains(List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
         return entries.stream().anyMatch(entry -> entry.label().equals(candidate.label())
-                && entry.value().equals(candidate.value()));
+                && entry.value().equals(candidate.value())
+                && Objects.equals(entry.source(), candidate.source()));
     }
 
     private static boolean fitsIdentifiers(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {

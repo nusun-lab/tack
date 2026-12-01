@@ -162,7 +162,7 @@ final class PrimitivePrompts {
                 %s
                 Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
                 Copy the complete canonical locator from the source tool result when it has one. Prefer a resource URL or scoped reference over a bare number or name. Keep the repository, project, or namespace association with that locator.
-                Attribute reported state to the source that establishes it. A message or comment is evidence of what its author said. Verify the underlying state with the authoritative tool when it affects a decision.
+                Attribute reported state to the source that establishes it. A message or comment is evidence of what its author said. A locator’s tool provenance identifies where the framework found it. It does not certify claims about the resource. Verify the underlying state with the authoritative tool when it affects a decision.
                 Use labels in `content` and keep the locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
                 Return an empty array only when there is no new reusable locator. Omit credentials.
                 Use `invalidateIdentifiers` only for existing references superseded or disproved by evidence.
