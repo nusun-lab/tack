@@ -38,7 +38,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile.Builder readonly(String id) {
-        return developerHub.addReads(ToolProfile.builder(id))
+        return developerHub.addReads(ToolProfile.builder(id).maxToolCalls(10))
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .mcpServer(mattermost.definition())
