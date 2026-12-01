@@ -10,6 +10,7 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -47,7 +48,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
                 + "(?![" + LOCATOR_CHARS + "])");
         return results.stream().filter(result -> result.contents().stream()
                 .anyMatch(content -> content instanceof TextContent text && exact.matcher(text.text()).find()))
-                .map(ToolExecutionResultMessage::toolName).findFirst();
+                .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).findFirst();
     }
 
     public record NativeReference(String field, String value, String source) {}
