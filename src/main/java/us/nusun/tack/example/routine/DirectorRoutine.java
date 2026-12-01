@@ -5,7 +5,6 @@ import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import us.nusun.tack.example.tool.ContractFirstScope;
-import us.nusun.tack.example.tool.SoftwareTeamStaffing;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -25,11 +24,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
 
     private final ContractFirstScope platformScope;
-    private final SoftwareTeamStaffing staffing;
 
-    public DirectorRoutine(ContractFirstScope platformScope, SoftwareTeamStaffing staffing) {
+    public DirectorRoutine(ContractFirstScope platformScope) {
         this.platformScope = platformScope;
-        this.staffing = staffing;
     }
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
@@ -54,30 +51,20 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-director")
                 .routeId("example-software-team-director")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Mission anchor, active roster and capacity, staffing gates and escalations. Preserve exact Kaneo
-                        workspace/project IDs and project slug, Mattermost team/channel IDs, Gitea system and component
-                        owner/repo pairs, qualifying Epic and PO IDs, and verified readiness across thought updates.
+                        Mission outcomes, roster and capacity, staffing decisions and escalations. Preserve complete
+                        references for evidence that affects a decision. Distinguish verified state from reports.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
                 .setProperty("cfIdpAnchor", method(platformScope, "anchor"))
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
-                .filter(method(platformScope, "hasMissionScope").isEqualTo(false))
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Read mission_roster with view coverage. Record active roles and remaining capacity.
-                            PM is always required. A verified PM vacancy can be filled before any external foundation exists.
-                            """))
-                    .to("tack:act?id=director-startup-roster&toolProfile=" + ToolProfileRegistry.NONE_ID)
-                    .to("direct:director-start-missing-runs")
-                .end()
+                .setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, constant(true))
+                .to("direct:director-focus-staffing")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
-                    .filter(method(platformScope, "hasMissionScope"))
-                        .to("direct:director-verify-staffing")
-                    .end()
                     .to("direct:director-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Director focus.
-                            - staffing, when offered: verify the evidence for any required role missing from the roster.
+                            - staffing: decide whether new teammates would help the mission now.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -88,23 +75,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             backlog decomposition; PO owns epic product outcomes and PM owns delivery flow.
                             Choose exactly one value.
                             """))
-                    .choice()
-                        .when(method(platformScope, "hasMissionScope"))
-                            .to("tack:decide?id=director-focus&choices=guidance,complete,wait")
-                        .otherwise()
-                            .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
-                    .end()
+                    .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
                 .end()
-                .end()
                 .to("tack:thought-exit?name=director-root");
-
-        from("direct:director-verify-staffing")
-                .routeId("director-verify-staffing")
-                .setBody(method(staffing, "eligible"))
-                .filter(simple("${body.size} > 0"))
-                    .to("direct:director-admit-staff")
-                .end();
 
         from("direct:director-admit-staff")
                 .routeId("director-admit-staff")
@@ -121,41 +95,21 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         When supplied, "${exchangeProperty.cfIdpAnchor}" is the exact Kaneo project slug and
                         Mattermost channel name for this mission.
-                        Read only the smallest fresh slice needed to rank Director focus: authoritative active AgentRun
-                        coverage/capacity, verified staffing gates and new signs that missing-role gates can be resolved,
-                        product completion and fresh Director-level escalations. Carry forward
-                        verified repository readiness and exact locators when this orientation finds no contradictory evidence.
-                        Do not audit normal Story/Test queue depth, assignment, merge readiness, dependency sequencing,
-                        or role-local blockers; PM, ARCH, DEV, QA, and PO own those. Do not invent a mission-level blocker
-                        from ordinary planned/to-do state. External artifacts never prove active AgentRun coverage.
-                        Do not mutate.
+                        Check for changes that affect staffing, product completion, or Director-level escalations.
+                        Reuse prior observations and inspect fresh state only when it can change your decision.
+                        Use the mission roster for run status. Leave delivery sequencing with the team.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
-                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Active role roster and capacity, verified mission project/channel and repository gates, and qualifying
-                        Epic evidence. Preserve exact resource IDs, slugs, owner/repo pairs, assignee and Epic locators.
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Read mission_roster using scope history and view coverage. Decide which roles can advance
+                        this mission now. Include work people can do in parallel. Account for completed roles and
+                        remaining capacity. Use current mission evidence only when it affects your staffing decision.
                         """))
-                .to("tack:thought-enter?name=director-staffing-focus&maxTokens=400")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        When supplied, check the exact project slug and channel name "${exchangeProperty.cfIdpAnchor}".
-                        Resolve each applicable staffing condition using the current mission and verified facts.
-                        - Read mission_roster coverage for active roles and capacity. PM is always required.
-                        - Verify a usable Kaneo mission project and team channel. These foundations make PO and ARCH required.
-                        - Verify the mission system repository and the component repositories in Architect's documented map.
-                          A single deployable component is sufficient when the map calls for one. Repository readiness is a gate
-                          for DEV and QA only.
-                        - Verify one PO-owned Epic in to-do or in-progress. Reuse the PO's exact Kaneo member ID or resolve
-                          it by roster email. Use small assignee/status pages and stop at an attached epic label.
-
-                        When evaluating DEV and QA, resolve both gates. Record each as verified ready, verified missing, or unknown,
-                        with evidence. Preserve existing verified readiness and exact locators.
-                        """))
-                .to("tack:act?id=director-staffing-read&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                .to("direct:director-start-missing-runs")
-                .to("tack:thought-exit?name=director-staffing-focus");
+                .to("tack:act?id=director-staffing-read&toolProfile=" + ToolProfileRegistry.NONE_ID)
+                .to("direct:director-start-missing-runs");
 
         from("direct:director-start-missing-runs")
                 .routeId("director-start-missing-runs")
@@ -163,21 +117,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Decide which missing AgentRuns are required now. Mission: ${exchangeProperty.mission.goal}
                         Assignable personas: ${bean:personaCatalog.agentRunStartAssignablePromptJson}
                         Available routines: ${bean:routineCatalog.startableJson}
-                        Use the latest authoritative roster and capacity and the verified readiness in thought.
-                        Startup roster evidence alone is sufficient for PM. Other roles require their verified gates.
-
-                        Phase policy for an unfinished mission:
-                        - Project Manager is always required.
-                        - Once Kaneo project and team channel are usable, Product Owner and Architect are required.
-                        - Once a PO-owned Epic with the epic label is to-do or in-progress AND Architect has established
-                          the system repository plus the required component repository set, Developer and Quality Engineer
-                          are required. Staffing can proceed while the Epic is still to-do.
-                        - Keep already-required roles active through mission completion.
-                        - Never duplicate an already-active role.
-                        - Start one run for every missing required role that capacity allows. When a missing role has verified gates
-                        and capacity remains, agentRuns must include it. If PM is missing, include it first.
-                        Start each role's whole-mission routine.
-                        Return {"agentRuns":[]} when no missing role is eligible or capacity prevents another start.
+                        Select the personas and whole-mission routines that can contribute now.
+                        Use the latest roster and capacity. Account for running and completed teammates.
+                        Leave room for future work if appropriate. Return {"agentRuns":[]} when no start is useful.
                         """))
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)

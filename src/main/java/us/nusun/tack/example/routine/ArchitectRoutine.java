@@ -5,7 +5,6 @@ import org.apache.camel.builder.RouteBuilder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.ContractFirstScope;
-import us.nusun.tack.example.tool.ContractFirstApiSubmission;
 import us.nusun.tack.example.tool.ContractFirstSandboxAccess;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
@@ -31,15 +30,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     private final ContractFirstScope platformScope;
     private final boolean goldenPathExecutionEnabled;
     private final ContractFirstSandboxAccess sandboxAccess;
-    private final ContractFirstApiSubmission apiSubmission;
 
     public ArchitectRoutine(ContractFirstScope platformScope, ContractFirstSandboxAccess sandboxAccess,
-                            ContractFirstApiSubmission apiSubmission,
                             @ConfigProperty(name = "agent.cf-idp.golden-path-execution-enabled")
                             boolean goldenPathExecutionEnabled) {
         this.platformScope = platformScope;
         this.sandboxAccess = sandboxAccess;
-        this.apiSubmission = apiSubmission;
         this.goldenPathExecutionEnabled = goldenPathExecutionEnabled;
     }
 
@@ -122,7 +118,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
                         - platform: a native golden path, provisioning observation or approval is ready to advance in CF-IDP.
-                        - contract: the product needs its first API contract and the System is ready for its API golden path.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -140,7 +135,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .choice()
                     .when(method(platformScope, "hasMissionScope"))
-                        .to("tack:decide?id=architect-focus&choices=platform,contract,reconcile,integration,implementation,coordination,complete,wait")
+                        .to("tack:decide?id=architect-focus&choices=platform,reconcile,integration,implementation,coordination,complete,wait")
                     .otherwise()
                         .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .end()
@@ -154,7 +149,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("cfIdpActions", constant(goldenPathExecutionEnabled))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Native CF-IDP actions enabled: ${exchangeProperty.cfIdpActions}
-                        Last exact API task result, if any: ${exchangeProperty.cfIdpApiTask}
                         Use current native catalog, Git and runtime evidence to identify platform prerequisites.
                         Reconcile any uncertain scaffolder request with existing task, repository and PR state.
                         Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
@@ -201,38 +195,21 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .end()
                 .delay(5000);
 
-        from("direct:architect-focus-contract")
-                .routeId("architect-focus-contract")
-                .filter(and(constant(goldenPathExecutionEnabled).isEqualTo(true),
-                        method(platformScope, "hasMissionScope")))
-                    .to("direct:architect-author-contract")
-                .end()
-                .delay(5000);
-
-        from("direct:architect-author-contract")
-                .routeId("architect-author-contract")
-                .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Use the mission's product goal and verified acceptance to design the interface.
-                        Follow the OpenAPI golden path's published requirements. Author a self-contained contract as
-                        /sandbox/openapi-draft.json and validate it with the platform's rules at
-                        ${exchangeProperty.cfIdpSpectralRules}. Move it to /sandbox/openapi.json after it passes.
-                        Tack transfers those exact bytes to Developer Hub. Before approving the generated wiring PR,
-                        verify the contract and its destination as the System maintainer.
-                        """))
-                .to("tack:act?id=architect-author-openapi&toolProfile=" + DeveloperHubToolProfile.CONTRACT_AUTHORING)
-                .setProperty("cfIdpApiTask", method(apiSubmission, "submit"));
-
         from("direct:architect-provision")
                 .routeId("architect-provision")
+                .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
                 .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance the mission's delivery using what you learned from platform documentation.
                         Use current catalog and source-control evidence and inspect native template metadata before
                         submitting a golden path. Scope changes to domain:default/agent and System
                         ${exchangeProperty.cfIdpSystem}. Record task and repository references from the result.
-                        Reconcile uncertain requests against current evidence before retrying. Review generated PRs
-                        in the normal integration focus. The published version list for the mission contract is
+                        Reconcile uncertain submissions before retrying. Review generated configuration PRs in
+                        their original repositories and integrate them when the diff and destination match the task.
+                        For an API draft, leave the golden path's optional upload empty. Author and validate
+                        specification.yaml in its generated repository using ${exchangeProperty.cfIdpSpectralRules}.
+                        Integrate the valid contract on its protected branch before integrating the System wiring PR
+                        that starts publication. The published version list for the mission contract is
                         ${exchangeProperty.cfIdpVersions}.
                         """))
                 .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);

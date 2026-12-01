@@ -1,6 +1,7 @@
 package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.persona.PersonaProvider;
 import us.nusun.tack.framework.persona.Persona;
@@ -39,6 +40,7 @@ public class EthanPersona implements PersonaProvider {
                 .identity("mattermost", account.token("mattermost"), "@product-owner-agent")
                 .identity("gitea", account.token("gitea"), "product-owner-agent")
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
+                .identity(DeveloperHubToolProfile.SERVER, account.token(DeveloperHubToolProfile.SERVER), account.email().orElse(""))
                 .build();
     }
 }

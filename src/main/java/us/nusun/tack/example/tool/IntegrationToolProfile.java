@@ -43,9 +43,9 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "pull_request_read",
                         "get_commit")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
-                        - Use the exact PR and linked Kaneo project/ticket. The calling routine owns candidate selection.
-                        - Before each merge, compare the current PR diff, validation and any mismatch notes against the
-                          linked task's actual criteria. Hold a mismatched PR and surface the gap. A correctly scoped partial
+                        - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
+                        - Before each merge, compare the current PR diff and validation against the linked task or
+                          the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the

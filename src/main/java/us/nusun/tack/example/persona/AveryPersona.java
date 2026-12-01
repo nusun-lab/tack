@@ -23,7 +23,8 @@ public class AveryPersona implements PersonaProvider {
                         @ConfigProperty(name = "agent.tool.mcp.developer-hub.token") String developerHubToken,
                         @ConfigProperty(name = "agent.tool.mcp.openshift.token") String openShiftToken) {
         this.account = accounts.accounts().get("avery");
-        this.developerHubToken = developerHubToken;
+        String personaToken = account.token(DeveloperHubToolProfile.SERVER);
+        this.developerHubToken = personaToken.isBlank() ? developerHubToken : personaToken;
         this.openShiftToken = openShiftToken;
     }
 
@@ -48,7 +49,7 @@ public class AveryPersona implements PersonaProvider {
                 .identity("mattermost", account.token("mattermost"), "@architect-agent")
                 .identity("gitea", account.token("gitea"), "architect-agent")
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
-                .identity(DeveloperHubToolProfile.SERVER, developerHubToken, "tack-catalog-reader")
+                .identity(DeveloperHubToolProfile.SERVER, developerHubToken, account.email().orElse(""))
                 .identity(OpenShiftObservationToolProfile.SERVER, openShiftToken, "tack-observer")
                 .build();
     }

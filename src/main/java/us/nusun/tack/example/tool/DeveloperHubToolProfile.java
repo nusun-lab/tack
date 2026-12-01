@@ -13,41 +13,35 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
-    public static final String CONTRACT_AUTHORING = "developer-hub-contract-authoring";
 
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
     static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
     private final McpServerDefinition server;
-    private final ContractFirstScope scope;
+    private final GiteaMcpServer gitea;
     private final GoldenPathArguments goldenPaths;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
-                                   ContractFirstScope scope, GoldenPathArguments goldenPaths) {
-        this.scope = scope;
+                                   GiteaMcpServer gitea, GoldenPathArguments goldenPaths) {
+        this.gitea = gitea;
         this.goldenPaths = goldenPaths;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
-                .mcpServer(server)
-                .allowTools(SERVER, QUERY, TECHDOCS)
-                .guardMissionToolArguments(SERVER, TECHDOCS, scope::techDocs)
-                .build(),
-                ToolProfile.builder(CONTRACT_AUTHORING)
-                        .mcpServer(server)
-                        .allowTools(SERVER, QUERY, TEMPLATE_METADATA)
+        return List.of(addReads(ToolProfile.builder(ID)).build(),
+                gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS)))
+                        .mcpServer(gitea.definition())
+                        .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
+                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
-                        .build(),
-                ToolProfile.builder(GOLDEN_PATHS)
-                        .mcpServer(server)
-                        .allowTools(SERVER, QUERY, TEMPLATE_METADATA, TECHDOCS, EXECUTE_TEMPLATE)
-                        .allowTool("sandbox", "sandbox_exec")
-                        .guardMissionToolArguments(SERVER, TECHDOCS, scope::techDocs)
-                        .guardMissionToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::permits)
+                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::rejection)
                         .build());
+    }
+
+    ToolProfile.Builder addReads(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTools(SERVER, QUERY, TECHDOCS);
     }
 }

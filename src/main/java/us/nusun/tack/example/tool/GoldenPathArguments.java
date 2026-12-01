@@ -7,19 +7,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import us.nusun.tack.framework.run.Mission;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class GoldenPathArguments {
     private static final String SYSTEM = "template:cf-idp-lab/system-golden-path";
-    public static final String API = "template:cf-idp-lab/openapi-specification-golden-path";
+    private static final String API = "template:cf-idp-lab/openapi-specification-golden-path";
     private static final String COMPONENT = "template:cf-idp-lab/component-golden-path";
-    private static final String JSON_UPLOAD = "data:application/json;base64,";
     private static final Pattern DESCRIPTION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 .,-]{0,139}");
-    private static final Pattern COMMIT = Pattern.compile("[a-f0-9]{40}");
 
     private final ContractFirstScope scope;
     private final ObjectMapper mapper;
@@ -29,67 +24,75 @@ public class GoldenPathArguments {
         this.mapper = mapper;
     }
 
-    public boolean permits(Mission mission, String arguments) {
-        if (!scope.hasMissionScope(mission) || arguments == null || arguments.length() > 96_000) {
-            return false;
+    public String rejection(Mission mission, String arguments) {
+        if (!scope.hasMissionScope(mission)) {
+            return "Golden-path execution requires a mission with an admitted CF-IDP System.";
+        }
+        if (arguments == null) {
+            return "Supply a native template reference and values.";
         }
         try {
             JsonNode request = parse(arguments);
-            if (!exactFields(request, "templateRef", "values")) {
-                return false;
+            if (request == null || !request.isObject() || request.size() != 2 || !request.path("templateRef").isTextual()
+                    || !request.path("values").isObject()) {
+                return "Supply only the native templateRef and values fields. Credential overrides are forbidden.";
             }
+
             JsonNode values = request.path("values");
-            JsonNode description = values.path("description");
-            if (!values.isObject() || !description.isTextual() || !DESCRIPTION.matcher(description.textValue()).matches()) {
-                return false;
-            }
-            String system = scope.system(mission);
-            String systemRef = "system:default/" + system;
             String template = request.path("templateRef").asText();
-            boolean authorized = switch (template) {
-                case SYSTEM -> system.equals(values.path("systemName").asText())
-                        && "domain:default/agent".equals(values.path("domainRef").asText());
-                case API -> systemRef.equals(values.path("systemRef").asText())
-                        && (system + "-api").equals(values.path("apiId").asText())
-                        && selfContainedContract(values.path("specificationFile").asText());
-                case COMPONENT -> "jvm".equals(values.path("quarkusBuildTarget").asText())
-                        && systemRef.equals(values.path("systemRef").asText())
-                        && (system + "-app").equals(values.path("componentName").asText())
-                        && "quarkus-camel-openapi".equals(values.path("implementationProfile").asText())
-                        && values.path("implementsApi").isBoolean() && values.path("implementsApi").booleanValue()
-                        && ("api:default/" + system + "-api").equals(values.path("apiRef").asText())
-                        && COMMIT.matcher(values.path("providedApiVersion").asText()).matches()
-                        && values.path("consumedApis").isArray() && values.path("consumedApis").isEmpty();
-                default -> false;
-            };
-            return authorized;
-        } catch (JsonProcessingException | IllegalArgumentException invalid) {
-            return false;
+            String system = scope.system(mission);
+            if (SYSTEM.equals(template)) {
+                if (!system.equals(values.path("systemName").asText())
+                        || !"domain:default/agent".equals(values.path("domainRef").asText())) {
+                    return "The System golden path must target the admitted mission name in domain:default/agent.";
+                }
+            } else if (API.equals(template) || COMPONENT.equals(template)) {
+                if (!("system:default/" + system).equals(values.path("systemRef").asText())) {
+                    return "The template must target the admitted mission System.";
+                }
+            } else {
+                return "Use an approved System, OpenAPI Specification, or Component golden path.";
+            }
+
+            if (!DESCRIPTION.matcher(values.path("description").asText()).matches()) {
+                return "Use a one-line description of up to 140 characters with letters, numbers, spaces, periods, commas or hyphens.";
+            }
+            if (API.equals(template)) {
+                if (!(system + "-api").equals(values.path("apiId").asText())) {
+                    return "The current sandbox policy admits only the mission's reserved API identifier.";
+                }
+                if (!values.path("specificationFile").asText().isBlank()) {
+                    return "Leave specificationFile empty and author the contract in the generated API repository.";
+                }
+            }
+            if (COMPONENT.equals(template)) {
+                return componentRejection(system, values);
+            }
+            return null;
+        } catch (JsonProcessingException invalid) {
+            return "Golden-path arguments must be a single JSON object without duplicate keys.";
         }
     }
 
-    private boolean selfContainedContract(String upload) throws JsonProcessingException {
-        if (!upload.startsWith(JSON_UPLOAD)) {
-            return false;
+    private static String componentRejection(String system, JsonNode values) {
+        if (!(system + "-app").equals(values.path("componentName").asText())) {
+            return "The current sandbox policy admits only the mission's reserved Component identifier.";
         }
-        byte[] document = Base64.getDecoder().decode(upload.substring(JSON_UPLOAD.length()));
-        if (document.length == 0 || document.length > 64_000) {
-            return false;
+        String profile = values.path("implementationProfile").asText();
+        if (!"jvm".equals(values.path("quarkusBuildTarget").asText())
+                || !("quarkus-camel-openapi".equals(profile) || "quarkus-camel-openapi-yaml".equals(profile))) {
+            return "The lab's isolated publication pipeline supports the Quarkus JVM build recipe.";
         }
-        JsonNode contract = parse(new String(document, StandardCharsets.UTF_8));
-        return contract.isObject() && contract.path("openapi").asText().startsWith("3.")
-                && contract.path("paths").isObject() && !contract.path("paths").isEmpty()
-                && contract.findValues("$ref").stream().allMatch(ref -> ref.isTextual() && ref.textValue().startsWith("#/"))
-                && Set.of("$dynamicRef", "$recursiveRef", "$id", "$schema", "operationRef", "externalValue")
-                        .stream().allMatch(field -> contract.findValues(field).isEmpty());
-    }
-
-    private static boolean exactFields(JsonNode node, String... fields) {
-        return exactFields(node, Set.of(fields));
-    }
-
-    private static boolean exactFields(JsonNode node, Set<String> fields) {
-        return node.isObject() && node.size() == fields.size() && fields.stream().allMatch(node::hasNonNull);
+        if (!values.path("implementsApi").isBoolean()) {
+            return "Specify whether the Component provides an API.";
+        }
+        if (values.path("implementsApi").asBoolean() && !("api:default/" + system + "-api").equals(values.path("apiRef").asText())) {
+            return "A provided API must belong to the admitted mission scope.";
+        }
+        if (values.path("consumedApis").isArray() && !values.path("consumedApis").isEmpty()) {
+            return "The current sandbox policy does not include consumed contracts.";
+        }
+        return null;
     }
 
     private JsonNode parse(String input) throws JsonProcessingException {

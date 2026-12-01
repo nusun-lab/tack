@@ -2,6 +2,7 @@ package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.persona.PersonaProvider;
@@ -42,6 +43,7 @@ public class QuinnPersona implements PersonaProvider {
                 .identity("mattermost", account.token("mattermost"), "@qa-agent")
                 .identity("gitea", account.token("gitea"), "qa-agent")
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
+                .identity(DeveloperHubToolProfile.SERVER, account.token(DeveloperHubToolProfile.SERVER), account.email().orElse(""))
                 .identity(OpenShiftObservationToolProfile.SERVER, openShiftToken, "tack-observer")
                 .build();
     }

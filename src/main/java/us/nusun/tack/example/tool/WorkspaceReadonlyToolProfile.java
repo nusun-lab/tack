@@ -16,17 +16,20 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     private final GiteaMcpServer gitea;
     private final MattermostMcpServer mattermost;
     private final OpenShiftObservationToolProfile observations;
+    private final DeveloperHubToolProfile developerHub;
 
     @Inject
     public WorkspaceReadonlyToolProfile(
             KaneoMcpServer kaneo,
             GiteaMcpServer gitea,
             MattermostMcpServer mattermost,
-            OpenShiftObservationToolProfile observations) {
+            OpenShiftObservationToolProfile observations,
+            DeveloperHubToolProfile developerHub) {
         this.kaneo = kaneo;
         this.gitea = gitea;
         this.mattermost = mattermost;
         this.observations = observations;
+        this.developerHub = developerHub;
     }
 
     @Override
@@ -35,7 +38,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile.Builder readonly(String id) {
-        return ToolProfile.builder(id)
+        return developerHub.addReads(ToolProfile.builder(id))
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .mcpServer(mattermost.definition())
