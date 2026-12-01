@@ -156,8 +156,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one valid actionable test now selected in-progress with enough Epic/test context to
-                        engineer or execute evidence? Answer yes or no.
+                        Is one actionable Test selected in-progress with enough Epic and Test context to proceed?
+                        The following work step supplies the sandbox, SCM and runtime tools. Treat access as a
+                        blocker only when an execution attempt actually failed. Answer yes or no.
                         """))
                 .to("tack:decide?id=qa-has-test-work")
                 .choice()
@@ -165,7 +166,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Does this Test currently need an automation change? Choose author when coverage is missing or
                                 current test code needs revision, even before implementation. Choose execute when existing
-                                integrated automation can exercise the expected behavior.
+                                integrated automation or a documented deployed check can exercise the expected behavior.
                                 """))
                         .to("tack:decide?id=qa-test-next-step&choices=author,execute")
                         .toD("direct:qa-test-${exchangeProperty.decision.qa-test-next-step.result}")
