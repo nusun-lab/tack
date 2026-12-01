@@ -155,11 +155,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work in the assigned Domain %s. The platform documentation is %s.
-                        Reuse appropriate catalog entities. Provision new Systems, APIs, and Components through the
-                        platform's golden paths. Read the selected template's metadata and check its required inputs.
-                        Review and integrate generated activation and wiring PRs in their actual repositories.
-                        Author and validate a new contract through the OpenAPI golden path and its API repository.
-                        Verify the exact published version before scaffolding a Component that provides that interface.
+                        Reuse appropriate catalog entities. Provision new Systems, APIs, and Components using the
+                        golden paths referenced by the assigned platform guide. Check the selected template's inputs.
+                        Start with the next open generated activation or wiring PR in its actual repository.
+                        Author and validate contracts through the OpenAPI golden path and its API repository.
+                        Integrating the API wiring PR enables publication. Observe its pipeline and verify the exact
+                        Registry version before scaffolding a Component that provides it. A source SHA alone does
+                        not establish publication. After a submission or merge, record its receipt and return when
+                        a dependent step is waiting for reconciliation.
                         Use the sandbox for source work in scaffolded repositories. If provisioning or publication
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
