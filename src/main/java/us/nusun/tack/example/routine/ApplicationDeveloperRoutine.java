@@ -299,6 +299,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("devImplementationStepProgress", constant(false))
                     .setProperty("decision.developer-has-valid-task-context.result", constant("no"))
                     .setProperty("decision.developer-is-topology-investigation.result", constant("no"))
+                    .setProperty("act.dev-delivery-step.interrupted", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
                             classification, branch/PR, source findings or topology result, feedback and blockers.
@@ -376,22 +377,26 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         """))
                                     .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
                                     .choice()
+                                        .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
+                                            .setProperty("devImplementationStepProgress", constant(true))
                                         .when(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true))
                                             .setProperty("devImplementationMadeProgress", constant(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
                                     .end()
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                        Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
-                                        Move it to in-review when the open PR matches its stated task scope and has relevant validation.
-                                        Record a mismatch with the PR, required behavior and actual diff; keep the Story in-progress
-                                        and surface it to Architect and PM. After integration, close a Story only with evidence for every
-                                        acceptance criterion. QA owns Defect retest and closure.
-                                        """))
-                                    .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
+                                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
+                                        .setHeader(TackHeaders.PROMPT, constant("""
+                                                Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
+                                                Move it to in-review when the open PR matches its task scope and has relevant validation.
+                                                Record a mismatch with the PR, required behavior and actual diff. Keep the Story in-progress
+                                                and surface it to Architect and PM. After integration, close a Story only with evidence for
+                                                every acceptance criterion. Cite access failures only from the source pass's actual rejection.
+                                                QA owns Defect retest and closure.
+                                                """))
+                                        .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
+                                        .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
                                             .setProperty("devImplementationMadeProgress", constant(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
+                                        .end()
                                     .end()
                             .end().endChoice()
                         .otherwise()
@@ -408,18 +413,19 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setProperty("devImplementationStepProgress", constant(true))
                             .end()
                     .end()
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Is this implementation step complete for now because normal source delivery has an open
-                            reviewable PR with current validation and an in-review handoff, verified integrated source already
-                            meets the Story with required validation, topology investigation has recorded the
-                            requested evidence, or a concrete observed blocker has been durably recorded? Answer no only
-                            when an obvious next production-code/test/recovery/investigation step
-                            is still required before that natural stop.
-                            """))
-                    .to("tack:decide?id=developer-implementation-complete")
-                    .choice()
-                        .when(exchangeProperty("decision.developer-implementation-complete.result").isEqualTo("yes"))
+                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
+                        .setHeader(TackHeaders.PROMPT, constant("""
+                                Is this implementation step complete for now because normal source delivery has an open
+                                reviewable PR with current validation and an in-review handoff, verified integrated source already
+                                meets the Story with required validation, topology investigation has recorded the
+                                requested evidence, or a concrete observed blocker has been durably recorded? Answer no only
+                                when an obvious next production-code/test/recovery/investigation step
+                                is still required before that natural stop.
+                                """))
+                        .to("tack:decide?id=developer-implementation-complete")
+                        .filter(exchangeProperty("decision.developer-implementation-complete.result").isEqualTo("yes"))
                             .setProperty("devImplementationStepProgress", constant(false))
+                        .end()
                     .end()
                     .to("tack:thought-exit?name=dev-implementation")
                 .end();
