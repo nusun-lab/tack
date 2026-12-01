@@ -44,8 +44,9 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                         "list_pull_requests",
                         "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Use the exact mission repository references returned by the catalog or golden paths. Reuse existing repositories and
-                        repair incomplete baselines. Initialize a missing main baseline in the sandbox.
+                        Use the exact repository reference from the catalog or golden-path output. Make source
+                        repairs through the existing repository's PR workflow. A missing scaffold or delivery
+                        definition is platform provisioning work for the golden-path activity.
                         """)
                 .build());
     }

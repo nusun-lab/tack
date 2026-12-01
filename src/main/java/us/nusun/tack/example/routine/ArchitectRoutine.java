@@ -88,7 +88,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:architect-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
-                        - platform: learn the platform, make an architecture decision, or advance a provisioning or integration operation.
+                        - platform: learn the platform or advance golden-path provisioning, contract publication, or generated PR integration.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -119,7 +119,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
                         reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
                         Check targeted conversation for disputed completion or a PO decision affecting an interface
-                        contract. Integration candidates outrank new implementation. Report exact locators without mutation.
+                        contract. Integration candidates outrank new implementation. Keep each activation or wiring PR paired with its
+                        actual repository. Report exact locators without mutation.
                         """))
                 .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -154,10 +155,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work in the assigned Domain %s. The platform documentation is %s.
-                        Take an appropriate architecture or platform action for the assignment. Study the platform
-                        when that is the useful action. Use existing Systems or create one where justified.
-                        Choose meaningful names and omit suffixes that the platform supplies. Preserve canonical
-                        entity, repository and pull request references so the team can continue confidently.
+                        Reuse appropriate catalog entities. Provision new Systems, APIs, and Components through the
+                        platform's golden paths. Read the selected template's metadata and check its required inputs.
+                        Review and integrate generated activation and wiring PRs in their actual repositories.
+                        Author and validate a new contract through the OpenAPI golden path and its API repository.
+                        Verify the exact published version before scaffolding a Component that provides that interface.
+                        Use the sandbox for source work in scaffolded repositories. If provisioning or publication
+                        fails, diagnose the failing stage and record its evidence. Do not create replacement
+                        repositories, handwire delivery, or substitute a locally written contract for a published one.
+                        Choose meaningful names and preserve the canonical entity, repository, PR and version references.
                         """.formatted(domain, platformDocumentation)))
                 .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
