@@ -159,14 +159,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work in the assigned Domain %s. The platform documentation is %s.
+                        If rendered TechDocs is unavailable, follow the maintained source guide linked in the catalog.
                         Reuse appropriate catalog entities. Provision new Systems, APIs, and Components using the
                         golden paths referenced by the assigned platform guide. Check the selected template's inputs.
                         Start with the next open generated activation or wiring PR in its actual repository.
                         Author and validate contracts through the OpenAPI golden path and its API repository.
-                        Integrating the API wiring PR enables publication. Observe its pipeline and verify the exact
-                        Registry version before scaffolding a Component that provides it. A source SHA alone does
-                        not establish publication. After a submission or merge, record its receipt and return when
-                        a dependent step is waiting for reconciliation.
+                        Integrating the API wiring PR enables publication. Before scaffolding a provider or merging
+                        its generated wiring, verify the authored contract's exact Registry version and operations.
+                        An empty draft or the source SHA alone does not satisfy this prerequisite. If the authored
+                        revision fails, use the failing TaskRun's diagnostics and the platform guide to repair
+                        the contract in its repository. After a submission or merge, record its receipt and return
+                        when a dependent step is waiting for reconciliation.
                         Use the sandbox for source work in scaffolded repositories. If provisioning or publication
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
@@ -248,7 +251,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
                         against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
-                        Implement only in an existing golden-path repository. A provider needs its published contract and
+                        Implement only in an existing golden-path repository. A provider needs its authored contract published and
                         completed Component golden path before implementation starts. If either is missing, report the
                         platform prerequisite and stop this implementation pass. Never create a substitute repository or
                         write System deployment files to bootstrap a Component. If contract validation fails, repair the
@@ -297,7 +300,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Drain the current open integration queue across the known current-mission repositories in this act.
                         Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
                         repository and environment a generated change affects before merging. A PR that first adds a
-                        deployable Component must come from its Component golden path and use its published contract.
+                        deployable Component must come from its Component golden path and use its published, authored contract.
                         Hold handwritten provisioning substitutes and record the missing platform prerequisite.
                         Process oldest safe PRs
                         first, but never let an unsafe,
