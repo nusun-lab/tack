@@ -372,7 +372,16 @@ class AgentRunIsolationRouteTest {
             agentRuns.getRun(firstRuns.getFirst().agentRunId()).status(AgentRun.STATUS_COMPLETE);
             assertEquals(List.of(), requestStaff(context, template, first, List.of(request)));
             assertEquals(AgentRun.STATUS_ACCEPTED, agentRuns.getRun(secondRuns.getFirst().agentRunId()).status());
-            assertEquals(List.of(SCHEDULED_TOPIC, SCHEDULED_TOPIC), kafka.sentTopics());
+            var completed = firstRuns.getFirst().agentRunId();
+            var reactivate = new AgentRunRequest(FrameworkFixtures.PERSONA_A, "test/child", null, Map.of(), completed);
+            assertEquals(List.of(), requestStaff(context, template, second, List.of(reactivate)));
+
+            var replacement = requestStaff(context, template, first, List.of(reactivate, reactivate));
+            assertEquals(1, replacement.size());
+            assertEquals(List.of(), requestStaff(context, template, first, List.of(reactivate)));
+            agentRuns.getRun(replacement.getFirst().agentRunId()).status(AgentRun.STATUS_COMPLETE);
+            assertEquals(List.of(), requestStaff(context, template, first, List.of(reactivate)));
+            assertEquals(List.of(SCHEDULED_TOPIC, SCHEDULED_TOPIC, SCHEDULED_TOPIC), kafka.sentTopics());
         }
     }
 

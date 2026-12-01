@@ -11,6 +11,8 @@ import us.nusun.tack.framework.routine.RoutineCatalog;
 import us.nusun.tack.framework.sandbox.PersonaSandboxManager;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +76,7 @@ public class AgentRunAdmissionService {
         List<AgentRun> runs = requests.stream().map(request -> prepareRun(mission, parent, request)).toList();
 
         synchronized (agentRuns) {
-            var admitted = oneRunPerPersona ? availablePersonas(mission, runs) : runs;
+            var admitted = oneRunPerPersona ? availablePersonas(mission, requests, runs) : runs;
             validateCapacity(mission, admitted.size(), maximum);
             for (AgentRun run : admitted) {
                 sandboxes.ensureReady(mission, personas.getRequired(run.personaId()), run);
@@ -89,14 +91,29 @@ public class AgentRunAdmissionService {
         }
     }
 
-    private List<AgentRun> availablePersonas(Mission mission, List<AgentRun> requests) {
+    private List<AgentRun> availablePersonas(Mission mission, List<AgentRunRequest> requests, List<AgentRun> runs) {
+        var history = agentRuns.runsByMission(mission.id());
         var covered = new HashSet<String>();
-        for (AgentRun run : agentRuns.runsByMission(mission.id())) {
-            if (AgentRunStore.isActiveStatus(run.status()) || AgentRun.STATUS_COMPLETE.equals(run.status())) {
-                covered.add(run.personaId());
+        history.stream().filter(run -> AgentRunStore.isActiveStatus(run.status()))
+                .map(AgentRun::personaId).forEach(covered::add);
+
+        var admitted = new ArrayList<AgentRun>();
+        for (int index = 0; index < runs.size(); index++) {
+            AgentRun run = runs.get(index);
+            if (covered.contains(run.personaId())) {
+                continue;
             }
+            var last = history.stream().filter(previous -> previous.personaId().equals(run.personaId()))
+                    .max(Comparator.comparing(AgentRun::startedAt).thenComparing(AgentRun::id));
+            String reactivation = requests.get(index).reactivateAfter();
+            boolean completed = last.filter(previous -> AgentRun.STATUS_COMPLETE.equals(previous.status())).isPresent();
+            if (reactivation == null ? completed : !completed || !reactivation.equals(last.orElseThrow().id())) {
+                continue;
+            }
+            covered.add(run.personaId());
+            admitted.add(run);
         }
-        return requests.stream().filter(run -> covered.add(run.personaId())).toList();
+        return admitted;
     }
 
     private static boolean oneRunPerPersona(Exchange exchange) {

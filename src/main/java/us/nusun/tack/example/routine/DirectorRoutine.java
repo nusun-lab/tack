@@ -119,6 +119,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Available routines: ${bean:routineCatalog.startableJson}
                         Select the personas and whole-mission routines that can contribute now.
                         Use the latest roster and capacity. Account for running and completed teammates.
+                        To intentionally reactivate a completed role for new work, include its latest completed AgentRun
+                        ID in reactivateAfter. Leave it unset for ordinary staffing.
                         Leave room for future work if appropriate. Return {"agentRuns":[]} when no start is useful.
                         """))
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
