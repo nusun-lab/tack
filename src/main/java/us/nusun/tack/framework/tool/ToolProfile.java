@@ -12,11 +12,26 @@ import us.nusun.tack.framework.run.Mission;
 public record ToolProfile(
         String id,
         Map<String, ServerPolicy> policies,
-        String promptGuidance
+        String promptGuidance,
+        int maxToolCalls
 ) {
     public ToolProfile {
+        if (maxToolCalls < 0) {
+            throw new IllegalArgumentException("Tool call limit must be nonnegative");
+        }
         policies = Map.copyOf(policies);
         promptGuidance = promptGuidance == null ? "" : promptGuidance.strip();
+    }
+
+    public ToolProfile(String id, Map<String, ServerPolicy> policies, String promptGuidance) {
+        this(id, policies, promptGuidance, 0);
+    }
+
+    public int toolCallLimit(int laneLimit) {
+        if (maxToolCalls == 0) {
+            return laneLimit;
+        }
+        return laneLimit > 0 ? Math.min(laneLimit, maxToolCalls) : maxToolCalls;
     }
 
     public static Builder builder(String id) {
@@ -61,6 +76,7 @@ public record ToolProfile(
         private final String id;
         private final Map<String, ServerBuilder> policies = new LinkedHashMap<>();
         private String promptGuidance = "";
+        private int maxToolCalls;
 
         private Builder(String id) {
             this.id = id;
@@ -139,10 +155,16 @@ public record ToolProfile(
             return this;
         }
 
+        /** Caps calls in a single Act. Zero inherits the inference lane limit. */
+        public Builder maxToolCalls(int maxToolCalls) {
+            this.maxToolCalls = maxToolCalls;
+            return this;
+        }
+
         public ToolProfile build() {
             Map<String, ServerPolicy> built = new LinkedHashMap<>();
             policies.forEach((name, policy) -> built.put(name, policy.build()));
-            return new ToolProfile(id, built, promptGuidance);
+            return new ToolProfile(id, built, promptGuidance, maxToolCalls);
         }
 
         private static final class ServerBuilder {

@@ -211,15 +211,16 @@ public class LlmAgentFactory {
                 configuration.withHallucinatedToolNameStrategy(ToolErrorFeedback::unavailableTool)
                         .withToolArgumentsErrorHandler(ToolErrorFeedback::arguments)
                         .withToolExecutionErrorHandler(ToolErrorFeedback::execution);
-                if (settings.maxToolCalls() > 0) {
-                    configuration.withMaxToolCallingRoundTrips(settings.maxToolCalls() + 1);
+                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
+                int toolCallLimit = profile.toolCallLimit(settings.maxToolCalls());
+                if (toolCallLimit > 0) {
+                    configuration.withMaxToolCallingRoundTrips(toolCallLimit + 1);
                 }
                 configuration.withChatMemoryProvider(id -> {
-                    var memory = ToolLoopGuardChatMemory.forPass(id, settings.maxToolCalls());
+                    var memory = ToolLoopGuardChatMemory.forPass(id, toolCallLimit);
                     exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
                     return memory;
                 });
-                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
                 String personaId = invocation.personaId();
                 if (blank(personaId)) {
                     throw new IllegalStateException("No personaId on exchange for tool-capable LLM pass");

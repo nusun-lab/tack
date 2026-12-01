@@ -51,6 +51,20 @@ class ToolProfileSemanticsTest {
     }
 
     @Test
+    void profileCanNarrowButCannotIncreaseTheLaneToolCallLimit() {
+        ToolProfile inherited = ToolProfile.builder("default").build();
+        assertEquals(50, inherited.toolCallLimit(50));
+        assertEquals(0, inherited.toolCallLimit(0));
+
+        ToolProfile bounded = ToolProfile.builder("bounded").maxToolCalls(10).build();
+        assertEquals(10, bounded.toolCallLimit(50));
+        assertEquals(10, bounded.toolCallLimit(0));
+        assertEquals(5, bounded.toolCallLimit(5));
+        assertThrows(IllegalArgumentException.class,
+                () -> ToolProfile.builder("invalid").maxToolCalls(-1).build());
+    }
+
+    @Test
     void singleToolProfileMayContainMultipleMcpServerDefinitions() {
         ToolProfile profile = ToolProfile.builder("multi-server")
                 .mcpServer(McpServerDefinition.builder(FrameworkFixtures.SERVER_ALPHA).url("http://alpha.example/mcp").build())
