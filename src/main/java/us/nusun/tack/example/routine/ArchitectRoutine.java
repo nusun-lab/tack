@@ -171,7 +171,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
                         recorded diagnostics and the same local quality rules in the owning API repository.
                         Verify the authored contract version and operations before scaffolding or wiring its provider.
-                        Record a submission or merge receipt and return when waiting for reconciliation.
+                        Record a submission or merge receipt and return when waiting for reconciliation. Once the
+                        scaffold and exact contract unblock engineering, share those verified references in the
+                        current team channel. Distinguish a usable source baseline from a ready deployment.
                         Use the sandbox for source work in scaffolded repositories. If provisioning or publication
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.

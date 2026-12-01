@@ -23,13 +23,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private final McpServerDefinition server;
     private final GiteaMcpServer gitea;
     private final OpenShiftObservationToolProfile observations;
+    private final MattermostMcpServer mattermost;
     private final ObjectMapper mapper;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
                                    GiteaMcpServer gitea, OpenShiftObservationToolProfile observations,
-                                   ObjectMapper mapper) {
+                                   MattermostMcpServer mattermost, ObjectMapper mapper) {
         this.gitea = gitea;
         this.observations = observations;
+        this.mattermost = mattermost;
         this.mapper = mapper;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
@@ -40,7 +42,9 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 gitea.allowPullRequestWrites(observations.addTo(
                                 addReads(ToolProfile.builder(GOLDEN_PATHS).maxToolCalls(24))))
                         .mcpServer(gitea.definition())
+                        .mcpServer(mattermost.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
+                        .allowTools(MattermostMcpServer.ID, "list_teams", "get_channel_by_name", "post_message")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
                         .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, (mission, arguments) -> credentialsRejection(arguments))
