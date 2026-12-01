@@ -343,6 +343,51 @@ class AgentRunIsolationRouteTest {
         }
     }
 
+    @Test
+    void optInStaffingKeepsCompletedRolesAndSeparatesConcurrentMissions() throws Exception {
+        ProjectionStore store = FrameworkFixtures.projectionStore();
+        AgentRunProjectionManager manager = FrameworkFixtures.projectionManager(store);
+        AgentRunStore agentRuns = new AgentRunStore();
+        StubKafkaComponent kafka = new StubKafkaComponent();
+        RoutineCatalog routines = new RoutineCatalog(List.of(routine("test/child", "direct:test-child")));
+        FrameworkFixtures.set(manager, "routines", routines);
+        AgentRunRequest request = new AgentRunRequest(FrameworkFixtures.PERSONA_A, "test/child", Map.of());
+        Mission first = new Mission("mission-1", "Build first", List.of(), "active", Instant.now());
+        Mission second = new Mission("mission-2", "Build second", List.of(), "active", Instant.now());
+
+        try (DefaultCamelContext context = context(manager, routines, agentRuns, kafka, "agent-run-isolation-test")) {
+            context.start();
+            ProducerTemplate template = context.createProducerTemplate();
+
+            List<AgentRunHandle> firstRuns = requestStaff(context, template, first, List.of(request, request));
+            assertEquals(1, firstRuns.size());
+            assertEquals(List.of(), requestStaff(context, template, first, List.of(request)));
+
+            List<AgentRunHandle> secondRuns = requestStaff(context, template, second, List.of(request));
+            assertEquals(1, secondRuns.size());
+            assertNotEquals(firstRuns.getFirst().agentRunId(), secondRuns.getFirst().agentRunId());
+            assertEquals(first.id(), firstRuns.getFirst().missionId());
+            assertEquals(second.id(), secondRuns.getFirst().missionId());
+
+            agentRuns.getRun(firstRuns.getFirst().agentRunId()).status(AgentRun.STATUS_COMPLETE);
+            assertEquals(List.of(), requestStaff(context, template, first, List.of(request)));
+            assertEquals(AgentRun.STATUS_ACCEPTED, agentRuns.getRun(secondRuns.getFirst().agentRunId()).status());
+            assertEquals(List.of(SCHEDULED_TOPIC, SCHEDULED_TOPIC), kafka.sentTopics());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<AgentRunHandle> requestStaff(DefaultCamelContext context, ProducerTemplate template,
+                                                    Mission mission, List<AgentRunRequest> requests) {
+        Exchange exchange = new DefaultExchange(context);
+        exchange.setProperty("mission", mission);
+        exchange.setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, true);
+        exchange.getMessage().setBody(requests);
+        var result = template.send("direct:start-agent-runs", exchange);
+        assertNull(result.getException());
+        return result.getMessage().getBody(List.class);
+    }
+
     private static Exchange preparedExchange(DefaultCamelContext context, AgentRun parent, Object request) {
         Exchange exchange = new DefaultExchange(context);
         Mission mission = new Mission("mission-1", "Build", List.of(), "active", Instant.now());

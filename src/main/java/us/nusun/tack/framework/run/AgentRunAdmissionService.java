@@ -11,6 +11,7 @@ import us.nusun.tack.framework.routine.RoutineCatalog;
 import us.nusun.tack.framework.sandbox.PersonaSandboxManager;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class AgentRunAdmissionService {
     public static final String CAPACITY_MAXIMUM_PROPERTY = "agentRunCapacityMaximum";
+    public static final String ONE_RUN_PER_PERSONA_PROPERTY = "agentRunOnePerPersona";
 
     @Inject PersonaCatalog personas;
     @Inject RoutineCatalog routines;
@@ -33,7 +35,7 @@ public class AgentRunAdmissionService {
         if (mission == null) {
             throw new IllegalArgumentException("AgentRun admission requires mission exchange property");
         }
-        return admit(mission, parent, requests, capacityMaximum(exchange));
+        return admit(mission, parent, requests, capacityMaximum(exchange), oneRunPerPersona(exchange));
     }
 
     public List<AgentRunHandle> admitMission(@Body MissionRequest request, @Header("requestId") String requestedId,
@@ -59,31 +61,46 @@ public class AgentRunAdmissionService {
             if (agentRuns.getMission(mission.id()) != null) {
                 throw new IllegalArgumentException("Mission ID is already in use");
             }
-            handles = admit(mission, null, request.agentRuns(), capacityMaximum(exchange));
+            handles = admit(mission, null, request.agentRuns(), capacityMaximum(exchange), oneRunPerPersona(exchange));
         }
         exchange.setProperty("mission", mission);
         return handles;
     }
 
-    private List<AgentRunHandle> admit(Mission mission, AgentRun parent, List<AgentRunRequest> requests, Integer maximum) {
+    private List<AgentRunHandle> admit(Mission mission, AgentRun parent, List<AgentRunRequest> requests, Integer maximum, boolean oneRunPerPersona) {
         if (requests == null) {
             throw new IllegalArgumentException("AgentRun admission requires AgentRunRequest list");
         }
         List<AgentRun> runs = requests.stream().map(request -> prepareRun(mission, parent, request)).toList();
 
         synchronized (agentRuns) {
-            validateCapacity(mission, runs.size(), maximum);
-            for (AgentRun run : runs) {
+            var admitted = oneRunPerPersona ? availablePersonas(mission, runs) : runs;
+            validateCapacity(mission, admitted.size(), maximum);
+            for (AgentRun run : admitted) {
                 sandboxes.ensureReady(mission, personas.getRequired(run.personaId()), run);
             }
             agentRuns.putMission(mission);
-            for (AgentRun run : runs) {
+            for (AgentRun run : admitted) {
                 run.status(AgentRun.STATUS_ACCEPTED);
                 agentRuns.putRun(run);
                 projections.recordAccepted(mission, run);
             }
-            return runs.stream().map(AgentRunAdmissionService::acceptedHandle).toList();
+            return admitted.stream().map(AgentRunAdmissionService::acceptedHandle).toList();
         }
+    }
+
+    private List<AgentRun> availablePersonas(Mission mission, List<AgentRun> requests) {
+        var covered = new HashSet<String>();
+        for (AgentRun run : agentRuns.runsByMission(mission.id())) {
+            if (AgentRunStore.isActiveStatus(run.status()) || AgentRun.STATUS_COMPLETE.equals(run.status())) {
+                covered.add(run.personaId());
+            }
+        }
+        return requests.stream().filter(run -> covered.add(run.personaId())).toList();
+    }
+
+    private static boolean oneRunPerPersona(Exchange exchange) {
+        return exchange != null && Boolean.TRUE.equals(exchange.getProperty(ONE_RUN_PER_PERSONA_PROPERTY));
     }
 
     private AgentRun prepareRun(Mission mission, AgentRun parent, AgentRunRequest request) {
@@ -91,7 +108,10 @@ public class AgentRunAdmissionService {
             throw new IllegalArgumentException("AgentRun request is required");
         }
 
-        personas.getRequired(request.personaId());
+        var persona = personas.getRequired(request.personaId());
+        if (parent != null && !persona.agentRunStartAssignable()) {
+            throw new IllegalArgumentException("Persona is not available for delegated AgentRuns: " + persona.id());
+        }
         var routine = routines.getRequired(request.routineId());
         if (request.subroutineId() != null) {
             routine.requireSubroutine(request.subroutineId());
