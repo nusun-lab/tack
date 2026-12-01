@@ -95,17 +95,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           shows a completed Story still lacks required behavior.
                         - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
                           needs a small integration adjustment. Architect owns and drains the whole integration queue,
-                          including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
-                        - implementation: an assigned, classification-verified ARCH story or defect is actionable
-                          and no safe integration candidate is waiting.
+                          including Architect-authored PRs. When delivery prerequisites are ready, safe integration work
+                          outranks new architecture implementation.
+                        - implementation: an assigned, classification-verified architecture Story or Defect is actionable.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
                         - wait: the mission is not complete and none of the other focuses is useful now.
-                        Choose platform for a missing scaffold, an open generated wiring PR, or an unpublished
-                        contract prerequisite. Resolve that prerequisite before assigning or implementing provider
-                        work. Select implementation only for concrete assigned engineering work in an existing
-                        repository. Choose exactly one value.
+                        A missing scaffold or unpublished authored API blocks its provider, even if a draft version exists.
+                        Repair that dependency before unrelated implementation and integration. Choose platform for
+                        provisioning or publication diagnosis, or implementation for an assigned repair in the owning
+                        architecture repository. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
@@ -160,6 +160,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work in the assigned Domain %s. The platform documentation is %s.
                         If rendered TechDocs is unavailable, follow the maintained source guide linked in the catalog.
+                        Use numbered lines when reading the guide from Gitea to get its text.
                         Reuse appropriate catalog entities. Provision new Systems, APIs, and Components using the
                         golden paths referenced by the assigned platform guide. Check the selected template's inputs.
                         Start with the next open generated activation or wiring PR in its actual repository.
@@ -251,11 +252,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
                         against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
-                        Implement only in an existing golden-path repository. A provider needs its authored contract published and
-                        completed Component golden path before implementation starts. If either is missing, report the
-                        platform prerequisite and stop this implementation pass. Never create a substitute repository or
-                        write System deployment files to bootstrap a Component. If contract validation fails, repair the
-                        existing API contract first and verify publication.
+                        An API contract Story belongs in its scaffolded API repository. Work there and verify the
+                        authored revision in the Registry before reporting delivery. Repair a failed quality gate there.
+                        Provider business behavior belongs to DEV. Do not edit it to close an architecture Story.
+                        Use the Component golden path for a new provider and keep its generated delivery configuration.
                         Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
                         compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
                         head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
