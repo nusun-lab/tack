@@ -7,6 +7,7 @@ import us.nusun.tack.framework.tool.ToolProfile;
 import us.nusun.tack.framework.tool.ToolProfileProvider;
 
 import java.util.List;
+import java.util.Optional;
 
 @ApplicationScoped
 public class OpenShiftObservationToolProfile implements ToolProfileProvider {
@@ -18,8 +19,10 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     private final McpServerDefinition server;
 
     public OpenShiftObservationToolProfile(
-            @ConfigProperty(name = "agent.tool.mcp.openshift.url") String url) {
-        this.server = McpServerDefinition.builder(SERVER).url(url).build();
+            @ConfigProperty(name = "agent.tool.mcp.openshift.url") String url,
+            @ConfigProperty(name = "agent.tool.mcp.openshift.protocol-version") Optional<String> protocolVersion) {
+        this.server = McpServerDefinition.builder(SERVER).url(url)
+                .protocolVersion(protocolVersion.orElse(null)).build();
     }
 
     @Override
