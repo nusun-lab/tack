@@ -69,6 +69,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Choose exactly one value.
                             """))
                     .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
+                    .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
+                        .setHeader(TackHeaders.DECISION, body())
+                    .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
                 .end()
                 .to("tack:thought-exit?name=director-root");
