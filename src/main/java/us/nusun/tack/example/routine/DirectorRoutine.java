@@ -96,8 +96,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-focus-staffing")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read mission_roster using scope history and view coverage. Decide which roles can advance
-                        this mission now. Include work people can do in parallel. Account for completed roles and
-                        remaining capacity. Use current mission evidence only when it affects your staffing decision.
+                        this mission now. Staff the owner of a blocking dependency and include useful parallel work.
+                        Architect owns interface contracts, their publication recovery, and repository provisioning.
+                        Developer owns implementation in the provisioned repositories. Product Owner can establish
+                        acceptance criteria while engineering is blocked. Account for completed roles and capacity.
                         """))
                 .to("tack:act?id=director-staffing-read&toolProfile=" + ToolProfileRegistry.NONE_ID)
                 .to("direct:director-start-missing-runs");
