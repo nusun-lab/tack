@@ -22,6 +22,11 @@ public record LlmJobResult(
         ProviderDiagnostics provider,
         FailureKind failureKind
 ) {
+    /** An action guard stopped the pass before a final provider response was available. */
+    public boolean actionInterrupted() {
+        return status == LlmJobStatus.SUCCEEDED && passType == LlmPassType.ACTION && rawResponse == null;
+    }
+
     public enum FailureKind { EMPTY_RESPONSE, TRANSIENT_PROVIDER }
 
     public record ProviderDiagnostics(String finishReason, Integer inputTokens, Integer outputTokens,

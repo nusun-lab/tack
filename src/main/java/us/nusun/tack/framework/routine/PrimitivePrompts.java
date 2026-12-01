@@ -6,7 +6,6 @@ import static us.nusun.tack.framework.routine.PrimitiveExecutor.currentRun;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.Exchange;
 import us.nusun.tack.framework.persona.PersonaCatalog;
-import us.nusun.tack.framework.inference.LlmJobResult;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
@@ -125,7 +124,7 @@ final class PrimitivePrompts {
                 safeText(request.prompt()));
     }
 
-    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, LlmJobResult toolResult,
+    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, String observations,
                                     Instant observedAt, boolean reportedChange) {
         return """
                 %s
@@ -176,7 +175,7 @@ final class PrimitivePrompts {
                 renderAncestorThoughts(ThoughtStack.on(exchange).frames()),
                 safeText(request.prompt()),
                 observedAt,
-                safeText(toolResult.content()),
+                safeText(observations),
                 reportedChange,
                 MEMORY_GUIDANCE);
     }

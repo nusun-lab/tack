@@ -203,6 +203,15 @@ public class LlmRouteSupport {
                 providerDiagnostics(exchange));
     }
 
+    public LlmJobResult interruptedActionResult(
+            @Body String termination,
+            @ExchangeProperty("llmJob") LlmJobEnvelope job,
+            @ExchangeProperty("llmStartedAt") Instant startedAt,
+            Exchange exchange) {
+        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), termination, null, startedAt,
+                providerDiagnostics(exchange));
+    }
+
     public void verifySelectedRoutesAvailable(Exchange exchange) {
         String routeSuffix = routeSuffix(LlmExecutionContext.require(exchange).laneId());
         verifyRouteStarted(exchange, "llm-worker-" + routeSuffix);

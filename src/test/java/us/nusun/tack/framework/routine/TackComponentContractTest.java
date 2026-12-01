@@ -197,6 +197,56 @@ class TackComponentContractTest {
     }
 
     @Test
+    void interruptedActionRetainsAnEarlierReceiptWithoutRepeatingTheAction() throws Exception {
+        String locator = "https://scm.example/supply/inventory/pulls/27";
+        var performed = new AtomicInteger();
+        var llm = new ScriptedLlm(job -> switch (job.passType()) {
+            case ACTION -> {
+                performed.incrementAndGet();
+                yield "The tool call budget stopped the action before a final report.";
+            }
+            case SYNTHESIS -> {
+                assertTrue(job.prompt().contains("publish: Created " + locator));
+                assertFalse(job.prompt().contains("erroneous receipt"));
+                assertFalse(job.prompt().contains("large result"));
+                yield """
+                        {"content":"The operation created a pull request","summary":"Investigate the generated pull request",
+                         "outcome":"PARTIAL","durableProgress":false,"confidence":0.9,
+                         "identifiers":[{"label":"generated pull request","value":"%s"}],"invalidateIdentifiers":[]}
+                        """.formatted(locator);
+            }
+            default -> throw new AssertionError("Unexpected pass " + job.passType());
+        });
+        llm.interruptedAction = true;
+        llm.evidence = new ActionEvidence(List.of(
+                ToolExecutionResultMessage.builder().id("created").toolName("publish")
+                        .text("Created " + locator).isError(false).build(),
+                ToolExecutionResultMessage.builder().id("later").toolName("publish")
+                        .text("erroneous receipt").isError(true).build(),
+                ToolExecutionResultMessage.builder().id("read").toolName("list")
+                        .text("large result ".repeat(300)).isError(false).build()));
+        try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
+            context.addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from("direct:interrupted-action")
+                            .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Keep the generated resource."))
+                            .to("tack:thought-enter?name=publication&maxTokens=250")
+                            .setHeader(TackHeaders.PROMPT, constant("Publish once."))
+                            .to("tack:act?id=publish");
+                }
+            });
+            context.start();
+            Exchange result = send(context, "direct:interrupted-action");
+            assertNull(result.getException());
+            assertEquals(1, performed.get());
+            assertEquals("PARTIAL", result.getProperty("act.publish.outcome"));
+            assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
+            assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
+        }
+    }
+
+    @Test
     void progressRequiresAnActualSuccessfulToolAndAReportedChange() throws Exception {
         for (String scenario : List.of("read", "unchanged", "failed", "changed")) {
             String report = switch (scenario) {
@@ -605,7 +655,9 @@ class TackComponentContractTest {
                     if (job.passType() == LlmPassType.ACTION && llm.evidence != null) {
                         exchange.setProperty(ActionEvidence.PROPERTY, llm.evidence);
                     }
-                    exchange.getMessage().setBody(LlmJobResult.succeeded(job, "test-model", content, content, Instant.now(), llm.provider.apply(job)));
+                    String rawResponse = llm.interruptedAction && job.passType() == LlmPassType.ACTION ? null : content;
+                    exchange.getMessage().setBody(LlmJobResult.succeeded(job, "test-model", content, rawResponse,
+                            Instant.now(), llm.provider.apply(job)));
                 });
             }
         });
@@ -621,6 +673,7 @@ class TackComponentContractTest {
         private final Function<LlmJobEnvelope, String> response;
         private Function<LlmJobEnvelope, LlmJobResult.ProviderDiagnostics> provider = job -> null;
         private boolean failConsolidation;
+        private boolean interruptedAction;
         private ActionEvidence evidence;
 
         private ScriptedLlm(Function<LlmJobEnvelope, String> response) {

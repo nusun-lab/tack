@@ -105,7 +105,7 @@ public class LlmRoute extends RouteBuilder {
                 .doCatch(ToolLoopGuardChatMemory.ToolPassTerminatedException.class)
                     .log(LoggingLevel.WARN, "${exception.message}")
                     .setBody(simple("${exception.message}"))
-                    .setBody(method(routeSupport, "succeededResult"))
+                    .setBody(method(routeSupport, "interruptedActionResult"))
                 .doCatch(Exception.class)
                     .setProperty("llmFailureMessage", simple("${exception.message}"))
                     .setBody(method(deadLetterFactory, "failedLlmResult"))

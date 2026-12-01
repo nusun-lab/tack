@@ -104,7 +104,11 @@ public class PrimitiveExecutor {
         projections.recordToolPassCompleted(exchange, request.id(), toolResult.content());
 
         boolean reportedChange = evidence.supportsReportedChange(toolResult.content());
-        String prompt = prompts.renderActSynthesisPrompt(exchange, request, leaf, toolResult, observedAt, reportedChange);
+        String observations = toolResult.content();
+        if (toolResult.actionInterrupted()) {
+            observations += "\n\nCompleted tool observations (bounded excerpts):\n" + evidence.interruptedActionObservations();
+        }
+        String prompt = prompts.renderActSynthesisPrompt(exchange, request, leaf, observations, observedAt, reportedChange);
         StepResult result;
         String completionEvent = "ACT_COMPLETED";
         try {
@@ -120,7 +124,7 @@ public class PrimitiveExecutor {
                             && ("SUCCEEDED".equals(synthesis.outcome()) || "PARTIAL".equals(synthesis.outcome())),
                     synthesis.confidence());
         } catch (MemoryUpdateDeferred failure) {
-            stack.deferAct(leaf, request.id(), toolResult.content(), evidence);
+            stack.deferAct(leaf, request.id(), observations, evidence);
             recordMemoryDeferred(exchange, failure);
             completionEvent = "ACT_OBSERVATIONS_RETAINED";
             result = new StepResult(request.id(), leaf.content(),

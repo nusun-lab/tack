@@ -110,6 +110,29 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         }
     }
 
+    /** Supplies concise native receipts when the model did not produce an action report. */
+    public String interruptedActionObservations() {
+        var byTool = new LinkedHashMap<String, String>();
+        for (var result : results) {
+            if (result.toolName() == null) {
+                continue;
+            }
+            for (var content : result.contents()) {
+                if (content instanceof TextContent text && !text.text().isBlank() && text.text().length() <= 1_024) {
+                    byTool.put(result.toolName(), text.text());
+                }
+            }
+        }
+        var observations = new StringBuilder();
+        for (var entry : byTool.entrySet()) {
+            String line = entry.getKey() + ": " + entry.getValue() + "\n";
+            if (observations.length() + line.length() <= 4_096) {
+                observations.append(line);
+            }
+        }
+        return observations.toString();
+    }
+
     public boolean supportsReportedChange(String report) {
         var change = CHANGE.matcher(report);
         if (!change.find()) {
