@@ -118,8 +118,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Look for the current mission's private Kaneo project in Tack Software Team and private Mattermost
-                        channel in Nusun Labs. Reuse the team’s coordination name when known, otherwise choose a
-                        short, meaningful name from the assignment and share it through the kickoff.
+                        channel in Nusun Labs. Reuse a project and channel only when their recorded purpose matches
+                        this assignment. If they belong to earlier work, choose a short name for this assignment
+                        and share it through the kickoff.
                         Search by name and verify the exact identifiers before creating missing resources. Check defaults with list_project_columns: to-do,
                         in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
                         Verify Kaneo membership by exact persona email and report any missing workspace access as a platform

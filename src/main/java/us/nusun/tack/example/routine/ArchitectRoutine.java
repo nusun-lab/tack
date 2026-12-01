@@ -102,7 +102,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
                         - wait: the mission is not complete and none of the other focuses is useful now.
-                        Prefer concrete implementation/integration over passive review. Choose exactly one value.
+                        Choose platform for a missing scaffold, an open generated wiring PR, or an unpublished
+                        contract prerequisite. Resolve that prerequisite before assigning or implementing provider
+                        work. Select implementation only for concrete assigned engineering work in an existing
+                        repository. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
@@ -114,8 +117,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Use current native catalog, Git and runtime evidence to identify platform prerequisites.
-                        Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
-                        repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
+                        Start with the verified System and its open generated PRs when provisioning is in flight.
+                        Read only enough fresh state to rank the next focus. Reuse the repository map in thought.
+                        Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
                         reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
                         Check targeted conversation for disputed completion or a PO decision affecting an interface

@@ -34,7 +34,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
-                gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS)))
+                gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS).maxToolCalls(24)))
                         .mcpServer(gitea.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
