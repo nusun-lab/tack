@@ -84,7 +84,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-orientation")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
+                        Use known ready or active Epics and small assigned Test queues to choose a QA action. If the team has
+                        yet to establish the project or product criteria, report that gap and finish this observation. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
                         Cross-component behavior tests belong in the system repo where its policy permits.

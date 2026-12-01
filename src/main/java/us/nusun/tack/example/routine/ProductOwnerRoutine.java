@@ -87,6 +87,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        If no current project or channel has been confirmed, look for the PM’s kickoff or make a focused
+                        lookup, then record what is missing. Return with that finding if neither can be verified.
                         Check a small page of recent mission-channel messages for questions about intended behavior or
                         conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
                         relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it

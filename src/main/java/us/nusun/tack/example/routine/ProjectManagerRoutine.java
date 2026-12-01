@@ -65,6 +65,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
                         """))
                 .to("tack:thought-enter?name=pm-root&maxTokens=450")
+                .to("direct:pm-bootstrap")
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:pm-orientation")
@@ -96,7 +97,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Reuse verified collaboration resources and the Architect’s repository map.
+                        Reuse verified collaboration resources and the Architect’s repository map. If the project or
+                        channel is still missing, record the missing resource and return to select the bootstrap focus.
                         Compare the active mission_roster with actual channel members whenever
                         staffing changes. Report a mapping or membership gap with the exact user and channel when available.
                         Route channel membership work only for active runs. Share a concrete staffing need with the Director when it affects delivery.
@@ -116,7 +118,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Look for the current mission's private Kaneo project in Tack Software Team and private Mattermost
-                        channel in Nusun Labs. Use a meaningful coordination name agreed for the assignment.
+                        channel in Nusun Labs. Reuse the team’s coordination name when known, otherwise choose a
+                        short, meaningful name from the assignment and share it through the kickoff.
                         Search by name and verify the exact identifiers before creating missing resources. Check defaults with list_project_columns: to-do,
                         in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
                         Verify Kaneo membership by exact persona email and report any missing workspace access as a platform
