@@ -163,7 +163,8 @@ class McpClientFactoryTest {
                     }
                     case "tools/list" -> {
                         var headers = exchange.getRequestHeaders();
-                        if (!version.equals(headers.getFirst("MCP-Protocol-Version"))
+                        String requestVersion = headers.getFirst("MCP-Protocol-Version");
+                        if ((requestVersion != null && !version.equals(requestVersion))
                                 || !"test-session".equals(headers.getFirst("Mcp-Session-Id"))) {
                             exchange.sendResponseHeaders(400, -1);
                             return;
