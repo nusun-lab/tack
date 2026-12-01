@@ -244,6 +244,7 @@ class TackComponentContractTest {
             assertNull(result.getException());
             assertEquals(1, performed.get());
             assertEquals("PARTIAL", result.getProperty("act.publish.outcome"));
+            assertEquals(true, result.getProperty("act.publish.interrupted", Boolean.class));
             assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
             assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
         }
