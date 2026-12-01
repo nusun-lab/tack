@@ -17,7 +17,9 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
-    static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
+    private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
+    private static final String TASKS = "scaffolder-mcp-extras.list-scaffolder-tasks";
+    private static final String TASK_EVENTS = "scaffolder-mcp-extras.get-scaffolder-task-logs";
     private final McpServerDefinition server;
     private final GiteaMcpServer gitea;
     private final GoldenPathArguments goldenPaths;
@@ -35,7 +37,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 gitea.allowPullRequestWrites(addReads(ToolProfile.builder(GOLDEN_PATHS)))
                         .mcpServer(gitea.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
-                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
+                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASKS, TASK_EVENTS)
                         .allowTool("sandbox", "sandbox_exec")
                         .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, goldenPaths::rejection)
                         .build());

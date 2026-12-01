@@ -58,8 +58,8 @@ public class GoldenPathArguments {
                 return "Use a one-line description of up to 140 characters with letters, numbers, spaces, periods, commas or hyphens.";
             }
             if (API.equals(template)) {
-                if (!(system + "-api").equals(values.path("apiId").asText())) {
-                    return "The current sandbox policy admits only the mission's reserved API identifier.";
+                if (!scope.ownsName(system, values.path("apiId").asText())) {
+                    return "Use an API identifier under the admitted System name, followed by a hyphen and an API name.";
                 }
                 if (!values.path("specificationFile").asText().isBlank()) {
                     return "Leave specificationFile empty and author the contract in the generated API repository.";
@@ -74,25 +74,27 @@ public class GoldenPathArguments {
         }
     }
 
-    private static String componentRejection(String system, JsonNode values) {
-        if (!(system + "-app").equals(values.path("componentName").asText())) {
-            return "The current sandbox policy admits only the mission's reserved Component identifier.";
-        }
-        String profile = values.path("implementationProfile").asText();
-        if (!"jvm".equals(values.path("quarkusBuildTarget").asText())
-                || !("quarkus-camel-openapi".equals(profile) || "quarkus-camel-openapi-yaml".equals(profile))) {
-            return "The lab's isolated publication pipeline supports the Quarkus JVM build recipe.";
+    private String componentRejection(String system, JsonNode values) {
+        if (!scope.ownsName(system, values.path("componentName").asText())) {
+            return "Use a Component identifier under the admitted System name, followed by a hyphen and a Component name.";
         }
         if (!values.path("implementsApi").isBoolean()) {
             return "Specify whether the Component provides an API.";
         }
-        if (values.path("implementsApi").asBoolean() && !("api:default/" + system + "-api").equals(values.path("apiRef").asText())) {
+        if (values.path("implementsApi").asBoolean() && !missionApi(system, values.path("apiRef").asText())) {
             return "A provided API must belong to the admitted mission scope.";
         }
-        if (values.path("consumedApis").isArray() && !values.path("consumedApis").isEmpty()) {
-            return "The current sandbox policy does not include consumed contracts.";
+        for (JsonNode api : values.path("consumedApis")) {
+            if (!missionApi(system, api.path("apiRef").asText())) {
+                return "Each consumed API must belong to the admitted mission scope.";
+            }
         }
         return null;
+    }
+
+    private boolean missionApi(String system, String ref) {
+        String prefix = "api:default/";
+        return ref.startsWith(prefix) && scope.ownsName(system, ref.substring(prefix.length()));
     }
 
     private JsonNode parse(String input) throws JsonProcessingException {

@@ -198,7 +198,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-provision")
                 .routeId("architect-provision")
                 .setProperty("cfIdpSpectralRules", method(sandboxAccess, "spectralRulesUrl"))
-                .setProperty("cfIdpVersions", method(sandboxAccess, "registryVersions(${exchangeProperty.cfIdpSystem})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Advance the mission's delivery using what you learned from platform documentation.
                         Use current catalog and source-control evidence and inspect native template metadata before
@@ -209,8 +208,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         For an API draft, leave the golden path's optional upload empty. Author and validate
                         specification.yaml in its generated repository using ${exchangeProperty.cfIdpSpectralRules}.
                         Integrate the valid contract on its protected branch before integrating the System wiring PR
-                        that starts publication. The published version list for the mission contract is
-                        ${exchangeProperty.cfIdpVersions}.
+                        that starts publication. Use the catalog API annotations to find published versions.
                         """))
                 .to("tack:act?id=architect-golden-path&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 

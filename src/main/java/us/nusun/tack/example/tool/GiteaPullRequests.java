@@ -7,8 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import us.nusun.tack.framework.run.Mission;
 
-import java.util.Set;
-
 @ApplicationScoped
 class GiteaPullRequests {
     private final ObjectMapper mapper;
@@ -38,11 +36,9 @@ class GiteaPullRequests {
             }
             String system = scope.system(mission);
             String repository = values.path("repo").asText();
-            Set<String> authorized = Set.of("agent-domain", system + "-system",
-                    system + "-" + system + "-api-api", ContractFirstScope.applicationRepository(system));
             int number = values.path("pull_number").asInt();
-            if (!"agent".equals(values.path("owner").asText())
-                    || !authorized.contains(repository) || number < 1) {
+            if (!"agent".equals(values.path("owner").asText()) || number < 1
+                    || !("agent-domain".equals(repository) || scope.ownsName(system, repository))) {
                 return "This mission may integrate changes only in its Agent Domain and System repositories.";
             }
             return null;

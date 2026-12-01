@@ -29,6 +29,7 @@ import us.nusun.tack.framework.sandbox.grpc.data.WorkspaceSelector;
 import us.nusun.tack.framework.sandbox.grpc.policy.NetworkAccessPreset;
 import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEnforcementMode;
 import us.nusun.tack.framework.sandbox.grpc.api.OpenShellGrpc;
+import us.nusun.tack.framework.sandbox.grpc.api.RemoveNetworkRule;
 import us.nusun.tack.framework.sandbox.grpc.api.PolicyMergeOperation;
 import us.nusun.tack.framework.sandbox.grpc.api.PolicyStatus;
 import us.nusun.tack.framework.sandbox.grpc.data.Provider;
@@ -509,6 +510,23 @@ public class OpenShellGrpcClient {
             throw failure;
         }
         pendingAdmissionPolicies.remove(id, pending);
+    }
+
+    public void replaceSandboxNetworkRule(String sandbox, NetworkPolicyRule rule) {
+        var request = UpdateConfigRequest.newBuilder().setSandbox(sandbox).setWorkspaceScope(WORKSPACE_SCOPE)
+                .addMergeOperations(PolicyMergeOperation.newBuilder()
+                        .setRemoveRule(RemoveNetworkRule.newBuilder().setRuleName(rule.getName())));
+        if (rule.getEndpointsCount() > 0) {
+            request.addMergeOperations(PolicyMergeOperation.newBuilder()
+                    .setAddRule(AddNetworkRule.newBuilder().setRuleName(rule.getName()).setRule(rule)));
+        }
+        int version;
+        try {
+            version = controlStub().updateConfig(request.build()).getVersion();
+        } catch (StatusRuntimeException e) {
+            throw failure("replace network rule for sandbox " + sandbox, e);
+        }
+        awaitPolicyLoaded(sandbox, version);
     }
 
     private record PendingPolicy(List<NetworkPolicyRule> rules, int version) {}

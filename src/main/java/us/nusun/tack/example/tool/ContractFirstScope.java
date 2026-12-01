@@ -34,8 +34,9 @@ public class ContractFirstScope {
         return "tack-" + anchor + "-" + suffix;
     }
 
-    static String applicationRepository(String system) {
-        return system + "-" + system + "-app-service";
+    boolean ownsName(String system, String name) {
+        return !system.isBlank() && name.startsWith(system + "-") && name.length() > system.length() + 1
+                && name.matches("[a-z][a-z0-9]*(?:-[a-z0-9]+)*");
     }
 
     public boolean hasMissionScope(@ExchangeProperty("mission") Mission mission) {

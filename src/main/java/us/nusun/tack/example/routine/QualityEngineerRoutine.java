@@ -3,6 +3,7 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.ContractFirstScope;
+import us.nusun.tack.example.tool.RuntimeRouteAccess;
 import us.nusun.tack.example.tool.QualityManagementToolProfile;
 import us.nusun.tack.example.tool.QualitySourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
@@ -19,10 +20,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
     public static final String ID = "software-team/quality-engineer";
 
     private final ContractFirstScope platformScope;
+    private final RuntimeRouteAccess routes;
 
-
-    public QualityEngineerRoutine(ContractFirstScope platformScope) {
+    public QualityEngineerRoutine(ContractFirstScope platformScope, RuntimeRouteAccess routes) {
         this.platformScope = platformScope;
+        this.routes = routes;
     }
 
     @Override
@@ -202,10 +204,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-test-execute")
                 .routeId("qa-test-execute")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setProperty("qaRuntimeRoutes", method(routes, "refresh"))
+                .setHeader(TackHeaders.PROMPT, simple("""
                         Execute the selected Test against current integrated source using the documented test path.
                         For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
-                        dev Route. Execute the product behavior checks against that HTTPS Route with curl in OpenShell.
+                        dev Route. Authorized runtime destinations: ${exchangeProperty.qaRuntimeRoutes}
+                        Execute product behavior checks against the verified HTTPS Route with curl in OpenShell.
                         Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.
                         For a local System, use its documented runtime instructions and run the
                         selected behavioral checks. Record revision, command, expected and observed behavior, and stop
@@ -247,9 +251,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         integration of any previously opened required QA PR. Wait for changed evidence if that PR is still open.
                         """))
                 .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setProperty("qaRuntimeRoutes", method(routes, "refresh"))
+                .setHeader(TackHeaders.PROMPT, simple("""
                         Retest the original failure on the verified merged revision using the same system runtime path as
-                        Test execution. Check readiness first. Record a failed or unavailable retest and route a runtime
+                        Test execution. Authorized runtime destinations: ${exchangeProperty.qaRuntimeRoutes}
+                        Check readiness first. Record a failed or unavailable retest and route a runtime
                         blocker to Architect. A passing component check counts only if it directly reproduces and exercises
                         the original failure and required acceptance. Add missing regression coverage and await integration
                         of any required QA PR before closing. Preserve exact execution evidence.
