@@ -74,8 +74,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
                             - onboarding: a verified gap in current active-roster channel membership.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - active-flow: repair a verified ownership or dependency issue, seed the first executable Story under a
-                              to-do Epic where delivery has yet to start, or replenish an engineer's queue. Count DEV and ARCH separately.
+                            - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
+                              to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
                             - planning: the repository map is established and an Epic needs Story coverage, reconciliation
                               after a recorded PO decision, or a dedicated technical investigation.
                             - documentation: system-repo docs/project-basics.md is missing or stale.
@@ -97,13 +97,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Reuse verified collaboration resources and the Architect’s repository map. If the project or
-                        channel is still missing, record the missing resource and return to select the bootstrap focus.
-                        Compare the active mission_roster with actual channel members whenever
-                        staffing changes. Report a mapping or membership gap with the exact user and channel when available.
-                        Route channel membership work only for active runs. Share a concrete staffing need with the Director when it affects delivery.
-                        Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
-                        for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.
+                        Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
+                        Pair each ready Epic with its actual assigned executable Story, or identify the first missing one.
+                        Verify the Story label, assignee and status on the board. Treat chat requests as leads and
+                        take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
+                        Report one concrete target for planning or active flow. If collaboration or staffing changed,
+                        verify only the affected resource or roster member and report the exact gap.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
