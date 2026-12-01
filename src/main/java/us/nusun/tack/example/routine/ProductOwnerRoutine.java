@@ -87,18 +87,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        If no current project or channel has been confirmed, look for the PM’s kickoff or make a focused
-                        lookup, then record what is missing. Return with that finding if neither can be verified.
-                        Check a small page of recent mission-channel messages for questions about intended behavior or
-                        conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
-                        relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it
-                        actually changed.
-                        Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
-                        Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
-                        Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
-                        existing matches. Report each relevant Epic's exact ticket and status. Identify a product-ready Epic
-                        still in planned as an actionable promotion. Incomplete inventory leaves coverage unknown.
-                        Report optional ideas separately.
+                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, make a focused
+                        Kaneo lookup before checking team chat. Once the project is confirmed, inspect its Epic coverage
+                        first using a small scoped task query. An empty verified project is actionable. Product definition
+                        can proceed while delivery prerequisites and the collaboration channel are pending.
+                        Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. When a known
+                        product question or acceptance conflict needs a decision, read its thread and affected Epic.
+                        Check any linked changes before treating them as a resolution. Return any missing evidence.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 

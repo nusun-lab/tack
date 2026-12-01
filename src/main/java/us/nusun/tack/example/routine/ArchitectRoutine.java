@@ -102,10 +102,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
                         - wait: the mission is not complete and none of the other focuses is useful now.
-                        A missing scaffold or unpublished authored API blocks its provider, even if a draft version exists.
-                        Repair that dependency before unrelated implementation and integration. Choose platform for
-                        provisioning or publication diagnosis, or implementation for an assigned repair in the owning
-                        architecture repository. Choose exactly one value.
+                        Choose platform when a scaffold is missing or publication of an authored API is unverified.
+                        If the product interface already exists in source, diagnose publication before authoring anew.
+                        Choose implementation only for a verified assigned Story or Defect with an identified owner
+                        repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
@@ -163,14 +163,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use numbered lines when reading the guide from Gitea to get its text.
                         Reuse appropriate catalog entities. Provision new Systems, APIs, and Components using the
                         golden paths referenced by the assigned platform guide. Check the selected template's inputs.
-                        Start with the next open generated activation or wiring PR in its actual repository.
-                        Author and validate contracts through the OpenAPI golden path and its API repository.
-                        Integrating the API wiring PR enables publication. Before scaffolding a provider or merging
-                        its generated wiring, verify the authored contract's exact Registry version and operations.
-                        An empty draft or the source SHA alone does not satisfy this prerequisite. If the authored
-                        revision fails, use the failing TaskRun's diagnostics and the platform guide to repair
-                        the contract in its repository. After a submission or merge, record its receipt and return
-                        when a dependent step is waiting for reconciliation.
+                        Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
+                        path and its own API repository own the contract. API wiring enables publication. If an authored
+                        contract is already on the protected branch, check its exact Registry version before editing.
+                        If it was not published, inspect the PipelineRun and failing TaskRun in the System's build
+                        environment namespace. Use the admitted Domain's environment definition or the platform guide
+                        to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
+                        recorded diagnostics and the same local quality rules in the owning API repository.
+                        Verify the authored contract version and operations before scaffolding or wiring its provider.
+                        Record a submission or merge receipt and return when waiting for reconciliation.
                         Use the sandbox for source work in scaffolded repositories. If provisioning or publication
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
