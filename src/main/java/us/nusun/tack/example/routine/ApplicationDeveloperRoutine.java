@@ -309,6 +309,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Is selected source-work context valid enough to perform assigned work? Normal delivery requires
                             assignment, exact defect/story classification, parent outcome, concrete task criteria, repository,
                             dependency state, expected validation evidence, and the Architect-established main baseline.
+                            A service behavior Story needs the provider's implementation baseline. An API specification
+                            repository establishes the interface. If the provider scaffold is missing, answer no and name it.
                             A missing feature branch, PM chat confirmation, or speculative push permission is not a blocker.
                             Topology investigation requires
                             assignment, repository, dependency-free state, affected work ids, acceptance refs, exact

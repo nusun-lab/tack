@@ -63,6 +63,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
+                            Before choosing wait, name the next unfinished prerequisite, who owns it, and whether
+                            a current AgentRun covers that responsibility. Choose staffing when that owner is absent.
                             Director does not arbitrate routine merge authority or integrate pull requests. Architect owns
                             the integration queue for all current-mission PRs regardless of author. Director does not own
                             backlog decomposition; PO owns epic product outcomes and PM owns delivery flow.
@@ -115,7 +117,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Assignable personas: ${bean:personaCatalog.agentRunStartAssignablePromptJson}
                         Available routines: ${bean:routineCatalog.startableJson}
                         Select the personas and whole-mission routines that can contribute now.
-                        Use the latest roster and capacity. Account for running and completed teammates.
+                        Use the latest roster and capacity. Prioritize the owner of any verified unmet prerequisite
+                        before treating downstream work as ready. Account for running and completed teammates.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing.
                         Leave room for future work if appropriate. Return {"agentRuns":[]} when no start is useful.
