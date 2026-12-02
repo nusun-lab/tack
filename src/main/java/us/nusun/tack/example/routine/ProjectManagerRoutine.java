@@ -196,7 +196,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Promote planned Stories only when prerequisites are done and persistent ownership is verified.
                         The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
-                        Seed only the first executable Story beneath a to-do Epic. An existing
+                        Seed only the first executable Story beneath a to-do Epic. Use the verified provider repository for
+                        behavior work. If it is still being provisioned, keep the Story planned and leave its repository undecided.
+                        Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
                         to-do, in-progress, in-review or done Story already satisfies that seed. Do not create Stories to
                         repeat completed golden-path provisioning. Verify relation ID, direction and impact before repairing
                         a bad edge. Archive obsolete Stories with a reason when warranted.

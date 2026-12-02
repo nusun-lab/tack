@@ -272,7 +272,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
                         Keep roughly 2–3 independent active coding units where available.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
-                        concrete task acceptance criteria, repository and validation target. Verify incoming prerequisites
+                        concrete task acceptance criteria, owning source repository and validation target. Use the native
+                        repository map or a focused repository search to distinguish a behavior provider from its contract.
+                        Verify incoming prerequisites
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
                         To-do plus assignment is the complete PM handoff. Claim the selected to-do task using update_task_status.
@@ -307,11 +309,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Can the Developer advance this assigned Story or Defect? Use the selected task's criteria and
-                            dependency evidence. An unresolved repository locator is a discovery task. Answer yes when
-                            the source pass can verify the provider and its baseline before changing anything. Answer no
-                            for a verified missing scaffold, blocked prerequisite, or contradictory acceptance intent.
-                            For a topology investigation, use the task's question and affected work.
+                            Can the Developer advance this assigned Story or Defect? For behavior implementation, require
+                            a verified owning source repository. A contract repository can establish the interface but is
+                            not the provider. If the owner is unknown or conflicts with the Story, resolve that before
+                            implementation. For an explicit topology investigation, use the exact question and affected work.
                             """))
                     .to("tack:decide?id=developer-has-valid-task-context")
                     .choice()
@@ -348,10 +349,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Resolve the owning implementation repository from the architecture and read its main baseline
-                                        before choosing a checkout. In CF-IDP, use the Component golden path's provider repository. Its committed baseline
-                                        contains the generated build and contract configuration. Match the checkout's git origin to
-                                        that repository, then use git status and git diff to recover work after a tool-pass limit.
+                                        Open the verified implementation repository and confirm its main baseline and git origin.
+                                        If the checkout contains only the contract or configuration, report that mismatch and return.
+                                        Use git status and git diff to recover work after a tool-pass limit.
                                         Preserve any useful scratch changes elsewhere and port them into the verified provider checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
