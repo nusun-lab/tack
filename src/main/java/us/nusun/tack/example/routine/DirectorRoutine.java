@@ -13,7 +13,6 @@ import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.run.AgentRunAdmissionService;
 import us.nusun.tack.framework.routine.TackHeaders;
 import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
-import us.nusun.tack.framework.tool.ToolProfileRegistry;
 
 import java.util.List;
 
@@ -55,7 +54,12 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:director-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
+                    .setHeader("directorRoster", method("missionRosterService",
+                            "rosterView(${exchangeProperty.mission.id}, 'active', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Current AgentRuns:
+                            ${header.directorRoster}
+
                             Choose exactly one highest-value Director focus.
                             - staffing: an active or imminent delivery responsibility lacks an owner on the roster.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
@@ -63,12 +67,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
-                            Before choosing wait, name the next unfinished prerequisite, who owns it, and whether
-                            a current AgentRun covers that responsibility. Choose staffing when that owner is absent.
-                            Architect owns provisioning a missing provider repository and integrating PRs. Developer owns
-                            implementation in the provider repository. PO owns product outcomes and PM owns delivery flow.
-                            Choose exactly one value.
+                            Use this roster for actual coverage. Choose staffing when the owner of the next
+                            unfinished responsibility is absent and can advance it now.
                             """))
+                    .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setHeader(TackHeaders.DECISION, body())
@@ -92,36 +94,28 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Check for changes that affect staffing, product completion, or Director-level escalations.
                         Reuse prior observations and inspect fresh state only when it can change your decision.
-                        Use the mission roster for run status. Leave delivery sequencing with the team.
+                        Leave delivery sequencing with the team.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read mission_roster using scope history and view coverage. Decide which roles can advance
-                        this mission now. Staff the owner of a blocking dependency and include useful parallel work.
-                        Architect owns interface contracts, publication recovery, repository provisioning, and PR
-                        integration. PM turns product Epics into assigned engineering work.
-                        Developer implements assigned work. Product Owner and QA prepare acceptance and test coverage
-                        while engineering is blocked. Account for completed roles and capacity.
-                        """))
-                .to("tack:act?id=director-staffing-read&toolProfile=" + ToolProfileRegistry.NONE_ID)
-                .to("direct:director-start-missing-runs");
-
-        from("direct:director-start-missing-runs")
-                .routeId("director-start-missing-runs")
+                .setHeader("directorRoster", method("missionRosterService",
+                        "rosterView(${exchangeProperty.mission.id}, 'history', 'runs', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Decide which missing AgentRuns are required now. Mission: ${exchangeProperty.mission.goal}
                         Assignable personas: ${bean:personaCatalog.agentRunStartAssignablePromptJson}
                         Available routines: ${bean:routineCatalog.startableJson}
-                        Select the personas and whole-mission routines that can contribute now.
-                        Use the latest roster and capacity. Prioritize the owner of any verified unmet prerequisite
-                        before treating downstream work as ready. Account for running and completed teammates.
+                        Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
+                        ${header.directorRoster}
+
+                        Staff the owner of a verified unmet responsibility and include useful parallel work.
+                        Account for running and completed teammates. Select whole-mission routines.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing.
-                        Leave room for future work if appropriate. Return {"agentRuns":[]} when no start is useful.
+                        Return {"agentRuns":[]} when no start is useful.
                         """))
+                .removeHeader("directorRoster")
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
