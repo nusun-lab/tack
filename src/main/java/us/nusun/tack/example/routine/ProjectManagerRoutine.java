@@ -72,7 +72,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: a verified gap in current active-roster channel membership.
+                            - onboarding: invite verified missing teammates to the current channel. This activity has
+                              member-write tools even though orientation uses reads.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
