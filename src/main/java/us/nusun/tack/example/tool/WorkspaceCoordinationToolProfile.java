@@ -39,6 +39,7 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
+                        "list_my_channels",
                         "get_channel",
                         "get_channel_by_name",
                         "create_channel",
