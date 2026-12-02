@@ -352,8 +352,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Before cloning or editing, inspect existing OpenShell checkouts for the selected task branch. Use
-                                        git status and git diff to recover unfinished work there, including after a tool-pass limit.
+                                        Verify the owning implementation repository against the current architecture before choosing a
+                                        checkout. In CF-IDP, use the Component golden path's provider repository. Its committed baseline
+                                        contains the generated build and contract configuration. Match the checkout's git origin to
+                                        that repository, then use git status and git diff to recover work after a tool-pass limit.
+                                        Preserve any useful scratch changes elsewhere and port them into the verified provider checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
