@@ -31,7 +31,7 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "whoami",
                         "list_workspaces",
                         "list_workspace_members",
-                        "list_projects",
+                        "search",
                         "get_project",
                         "create_project",
                         "update_project",
@@ -46,17 +46,12 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "get_channel_members",
                         "add_user_to_channel",
                         "get_channel_messages",
-                        "get_thread",
                         "post_message",
-                        "update_message",
-                        "get_user",
                         "get_user_by_username",
                         "search_users")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + TeamChatToolProfile.DISCOVERY + """
-                        Use private mission resources and default columns. Check inherited workspace access and reconcile
-                        channel membership with active AgentRuns. Resolve chat accounts in Mattermost. If a handle
-                        does not resolve, search the team by the teammate's role or another known account detail
-                        before reporting missing access.
+                        Use private mission resources and default columns. Check workspace access if a teammate
+                        reports a problem. Resolve missing channel members by exact handle or a focused user search.
                         """)
                 .build());
     }

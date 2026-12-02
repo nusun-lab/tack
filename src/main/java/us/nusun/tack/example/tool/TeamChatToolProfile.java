@@ -12,9 +12,9 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = """
-            Reuse verified Mattermost team and channel IDs. If the channel is unknown, list your team's
-            channels and match the assignment to the recorded channel purpose. Use exact name lookup
-            when a trusted reference establishes the name.
+            Reuse verified Mattermost team and channel IDs. Verify the exact Mission ID in the channel purpose.
+            Use exact name lookup from the verified project slug when available. If you need to list your
+            team's channels, use the recorded purpose to identify the channel for this mission.
             """;
 
     private final MattermostMcpServer mattermost;

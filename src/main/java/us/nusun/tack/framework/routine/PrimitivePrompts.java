@@ -286,6 +286,7 @@ final class PrimitivePrompts {
         Mission mission = exchange.getProperty("mission", Mission.class);
         return """
                 ## Mission-Level Context
+                Mission ID: %s
                 ### Mission:
                 %s
 
@@ -294,6 +295,7 @@ final class PrimitivePrompts {
 
                 ### Routine context:
                 %s""".formatted(
+                mission == null ? "(none)" : safeText(mission.id()),
                 mission == null ? "(none)" : safeText(mission.goal()),
                 renderAgentRunInput(currentRun(exchange)),
                 renderRoutineSummary(currentRoutine(exchange))) + pendingObservations(exchange);

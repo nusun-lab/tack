@@ -116,16 +116,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs, roster parity and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Look for the current mission's private Kaneo project in Tack Software Team and private Mattermost
-                        channel in Nusun Labs. Reuse a project and channel only when their recorded purpose matches
-                        this assignment. If they belong to earlier work, choose a short name for this assignment
-                        and share it through the kickoff.
-                        Search by name and verify the exact identifiers before creating missing resources. Check defaults with list_project_columns: to-do,
-                        in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
-                        Verify Kaneo membership by exact persona email and report any missing workspace access as a platform
-                        provisioning blocker. Reconcile the channel with the current active roster and verify access.
-                        Post a concise kickoff with the Kaneo project locator when first making the channel usable.
-                        Architect owns repository setup.
+                        Make the private Kaneo project in Tack Software Team usable first. Search for the exact Mission ID
+                        and reuse only a project whose description contains it. When creating a project, choose a short
+                        unused slug and immediately record the Mission ID in its description with update_project.
+                        If a previous create returned this mission's project ID, finish marking it before creating another.
+                        Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
+                        name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
+                        Invite missing active teammates and post one kickoff linking the project. Verify default
+                        project columns after sharing the locator. Architect owns repository setup.
                         """))
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
                 .to("direct:pm-awareness")

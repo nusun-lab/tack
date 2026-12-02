@@ -87,10 +87,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-orientation")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, make a focused
-                        Kaneo lookup before checking team chat. Once the project is confirmed, inspect its Epic coverage
-                        first using a small scoped task query. An empty verified project is actionable. Product definition
-                        can proceed while delivery prerequisites and the collaboration channel are pending.
+                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, search once for
+                        the current Mission ID. When no project matches, work out acceptance criteria from the mission
+                        and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
+                        scoped query. An empty project is actionable, even while the collaboration channel is pending.
                         Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. For a deployed
                         Epic, read the linked Test results and QA evidence, including recorded execution output and the
                         deployed revision. Check for unresolved defects and required review work. When a product decision
