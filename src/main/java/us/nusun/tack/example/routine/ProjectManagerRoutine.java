@@ -126,7 +126,6 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         project columns after sharing the locator. Architect owns repository setup.
                         """))
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
-                .to("direct:pm-awareness")
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
 
         from("direct:pm-focus-onboarding")

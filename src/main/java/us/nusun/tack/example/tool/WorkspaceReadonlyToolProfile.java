@@ -46,7 +46,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "whoami",
                         "list_workspaces",
                         "list_workspace_members",
-                        "list_projects",
                         "get_project",
                         "list_project_columns",
                         "list_tasks",
