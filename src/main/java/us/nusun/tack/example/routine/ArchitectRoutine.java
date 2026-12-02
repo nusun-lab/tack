@@ -169,7 +169,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         In Domain %s, advance the unresolved prerequisite from current evidence. If a generated PR is open,
                         start with that PR and the repository it links. Consult %s when you need platform guidance.
                         If TechDocs is unavailable, read the catalog's source guide with Gitea line numbers.
-                        Use the native golden paths for new resources and inspect metadata for the selected template.
+                        Use native golden paths for new resources. If submission fails, inspect the exact template's
+                        metadata and correct the inputs before retrying.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring enables publication. If an authored
                         contract is already on the protected branch, check its exact Registry version before editing.
