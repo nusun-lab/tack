@@ -53,7 +53,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:director-focus-staffing")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:director-orientation")
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'active', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
@@ -69,6 +68,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
                             Use this roster for actual coverage. Choose staffing when the owner of the next
                             unfinished responsibility is absent and can advance it now.
+                            Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
@@ -76,6 +76,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
+                    .filter(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
+                        .to("direct:director-orientation")
+                    .end()
                 .end()
                 .to("tack:thought-exit?name=director-root");
 
