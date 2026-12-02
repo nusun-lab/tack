@@ -317,9 +317,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository and environment a generated change affects before merging. A PR that first adds a
                         deployable Component must come from its Component golden path and use its published, authored contract.
                         Hold handwritten provisioning substitutes and record the missing platform prerequisite.
-                        Process oldest safe PRs
-                        first, but never let an unsafe,
-                        conflicted, stale, or ambiguous PR block independent safe PRs behind it.
+                        Check that the receiving repository owns the changed behavior. Redirect application code
+                        submitted to a contract or configuration repository to its owning provider. Review the oldest
+                        safe PRs first and keep independent changes moving when another PR needs work.
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
