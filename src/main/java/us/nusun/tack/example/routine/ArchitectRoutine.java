@@ -73,8 +73,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
-                        system/component owner/repo pairs and readiness. Keep a selected ticket and title paired with
-                        its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
+                        system/component owner/repo pairs. Distinguish a published contract, an implementation
+                        repository, and a deployed provider. Preserve ticket scope, PRs, and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
@@ -102,7 +102,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
                         - wait: the mission is not complete and none of the other focuses is useful now.
-                        Choose platform when a scaffold is missing or publication of an authored API is unverified.
+                        Choose platform when an authored API's publication is unverified or a requested provider still
+                        needs its Component scaffold. Treat publication and Microcks import as interface milestones.
                         If the product interface already exists in source, diagnose publication before authoring anew.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
@@ -170,10 +171,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         environment namespace. Use the admitted Domain's environment definition or the platform guide
                         to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
                         recorded diagnostics and the same local quality rules in the owning API repository.
-                        Verify the authored contract version and operations before scaffolding or wiring its provider.
+                        For a service that needs an implementation, verify the published contract version, then use the
+                        native Component golden path if the provider is missing. Review its generated wiring PR and verify
+                        the implementation repository before handing it to engineering. Deployed QA requires the provider's
+                        live application endpoint.
                         Record a submission or merge receipt and return when waiting for reconciliation. Once the
                         scaffold and exact contract unblock engineering, share those verified references in the
-                        current team channel. Distinguish a usable source baseline from a ready deployment.
+                        current team channel.
                         Use the sandbox for source work in scaffolded repositories. If provisioning or publication
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
