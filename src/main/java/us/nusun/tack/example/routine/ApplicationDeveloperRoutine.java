@@ -27,7 +27,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Application Developer")
-                .main("Deliver assigned implementation work through completion.", "direct:example-software-team-application-developer")
+                .main("Implement and validate assigned behavior in an existing provider repository.",
+                        "direct:example-software-team-application-developer")
                 .subroutine("work-selection", "Select the next assigned implementation task.", "direct:example-software-team-application-developer-work-selection")
                 .subroutine("implementation", "Implement and validate one assigned task.", "direct:example-software-team-application-developer-implementation")
                 .defaultLane("high-pass")

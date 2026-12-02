@@ -42,7 +42,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Architect")
-                .main("Make architecture concrete through repositories, implementation, and integration.",
+                .main("Own architecture, platform provisioning of implementation repositories, and PR integration.",
                         "direct:example-software-team-architect")
                 .subroutine("platform-discovery", "Discover CF-IDP catalog relationships and golden paths.",
                         "direct:architect-platform-discovery")
