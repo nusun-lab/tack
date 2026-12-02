@@ -114,13 +114,17 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     /** Supplies concise native receipts when the model did not produce an action report. */
     public String interruptedActionObservations() {
         var byTool = new LinkedHashMap<String, LinkedHashSet<String>>();
-        for (var result : results) {
+        for (var result : results.reversed()) {
             if (result.toolName() == null) {
                 continue;
             }
             for (var content : result.contents()) {
-                if (content instanceof TextContent text && !text.text().isBlank() && text.text().length() <= 1_024) {
-                    byTool.computeIfAbsent(result.toolName(), ignored -> new LinkedHashSet<>()).add(text.text());
+                if (content instanceof TextContent text && !text.text().isBlank()) {
+                    String receipt = text.text();
+                    if (receipt.length() > 1_024) {
+                        receipt = receipt.substring(0, 440) + " … [excerpt]";
+                    }
+                    byTool.computeIfAbsent(result.toolName(), ignored -> new LinkedHashSet<>()).add(receipt);
                 }
             }
         }

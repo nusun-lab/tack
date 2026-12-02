@@ -209,7 +209,9 @@ class TackComponentContractTest {
                 assertTrue(job.prompt().contains("publish: Created " + locator));
                 assertTrue(job.prompt().contains("publish: Accepted another request Ref-28"));
                 assertFalse(job.prompt().contains("erroneous receipt"));
-                assertFalse(job.prompt().contains("large result"));
+                assertTrue(job.prompt().contains("list: {\"status\":\"ready\",\"name\":\"inventory-provider\""));
+                assertTrue(job.prompt().contains("[excerpt]"));
+                assertFalse(job.prompt().contains("long response tail"));
                 yield """
                         {"content":"The operation created a pull request","summary":"Investigate the generated pull request",
                          "outcome":"PARTIAL","durableProgress":false,"confidence":0.9,
@@ -227,7 +229,9 @@ class TackComponentContractTest {
                 ToolExecutionResultMessage.builder().id("failed").toolName("publish")
                         .text("erroneous receipt").isError(true).build(),
                 ToolExecutionResultMessage.builder().id("read").toolName("list")
-                        .text("large result ".repeat(300)).isError(false).build()));
+                        .text("{\"status\":\"ready\",\"name\":\"inventory-provider\",\"details\":\""
+                                + "repeated metadata ".repeat(85) + "long response tail\"}")
+                        .isError(false).build()));
         try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
             context.addRoutes(new RouteBuilder() {
                 @Override
