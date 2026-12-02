@@ -31,7 +31,7 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
-                        "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
+                        "get_me", "search_repos", "fork_repo", "get_repository_tree", "get_dir_contents", "get_file_contents",
                         "list_branches", "list_commits", "get_commit",
                         "list_pull_requests", "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
