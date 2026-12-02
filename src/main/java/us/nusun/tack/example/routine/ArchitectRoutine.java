@@ -154,13 +154,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Review generated System and Domain desired state as their maintainer.
                         The System, OpenAPI Specification and Component golden paths own repository provisioning.
                         Record a provisioning blocker if those operations are unavailable. Use the System repository
-                        for design and cross-component tests where its repository policy permits. Verify the known
-                        baseline and record missing contracts, builds, deployments or QA evidence separately.
+                        for design references. Keep source changes in the platform or assigned implementation activity.
+                        Verify the baseline and record missing contracts, builds, deployments or QA evidence separately.
                         Prefer an executable validation path that identifies each component revision and dependency.
                         Do not create a separate docs or QA repository. Avoid duplicate/near-duplicate repositories.
                         """))
-                .to("tack:act?id=architect-repository-step&toolProfile="
-                        + ArchitectSourceControlWriteToolProfile.ID)
+                .to("tack:act?id=architect-repository-step&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-repository-architecture-focus");
 

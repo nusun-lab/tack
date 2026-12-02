@@ -72,8 +72,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
-                            Normally keep 2–3 Epics active. Wait when product-ready Epics have reached to-do or later and
-                            the only remaining gaps are delivery or QA evidence.
+                            Group acceptance cases for the same deliverable. Wait when product-ready Epics have reached
+                            to-do or later and the only remaining gaps are delivery or QA evidence.
                             """))
                     .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,refine-epic,create-epic,qa-feedback,viability,coordination,complete,wait")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
