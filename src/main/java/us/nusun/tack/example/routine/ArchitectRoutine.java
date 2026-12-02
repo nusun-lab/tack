@@ -86,6 +86,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
+                .to("direct:architect-orientation")
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:architect-operate")
                 .end()
@@ -93,7 +94,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-operate")
                 .routeId("architect-operate")
-                .to("direct:architect-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
                         - platform: learn the platform or advance golden-path provisioning, contract publication, or generated PR integration.
@@ -109,7 +109,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
-                        - wait: the mission is not complete and none of the other focuses is useful now.
+                        - wait: the mission is incomplete and the next useful action needs fresh external evidence.
                         Choose platform when an authored API's publication is unverified or a requested provider still
                         needs its Component scaffold. Treat publication and Microcks import as interface milestones.
                         If the product interface already exists in source, diagnose publication before authoring anew.
@@ -380,6 +380,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:architect-orientation");
     }
 }
