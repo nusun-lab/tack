@@ -307,15 +307,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Is selected source-work context valid enough to perform assigned work? Normal delivery requires
-                            assignment, exact defect/story classification, parent outcome, concrete task criteria, repository,
-                            dependency state, expected validation evidence, and the Architect-established main baseline.
-                            A service behavior Story needs the provider's implementation baseline. An API specification
-                            repository establishes the interface. If the provider scaffold is missing, answer no and name it.
-                            A missing feature branch, PM chat confirmation, or speculative push permission is not a blocker.
-                            Topology investigation requires
-                            assignment, repository, dependency-free state, affected work ids, acceptance refs, exact
-                            technical question. Answer no on genuinely missing/contradictory required context.
+                            Can the Developer advance this assigned Story or Defect? Use the selected task's criteria and
+                            dependency evidence. An unresolved repository locator is a discovery task. Answer yes when
+                            the source pass can verify the provider and its baseline before changing anything. Answer no
+                            for a verified missing scaffold, blocked prerequisite, or contradictory acceptance intent.
+                            For a topology investigation, use the task's question and affected work.
                             """))
                     .to("tack:decide?id=developer-has-valid-task-context")
                     .choice()
@@ -352,8 +348,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Verify the owning implementation repository against the current architecture before choosing a
-                                        checkout. In CF-IDP, use the Component golden path's provider repository. Its committed baseline
+                                        Resolve the owning implementation repository from the architecture and read its main baseline
+                                        before choosing a checkout. In CF-IDP, use the Component golden path's provider repository. Its committed baseline
                                         contains the generated build and contract configuration. Match the checkout's git origin to
                                         that repository, then use git status and git diff to recover work after a tool-pass limit.
                                         Preserve any useful scratch changes elsewhere and port them into the verified provider checkout.
