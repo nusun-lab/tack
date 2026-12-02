@@ -66,8 +66,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
-                            Use this roster for actual coverage. Choose staffing when the owner of the next
-                            unfinished responsibility is absent and can advance it now.
+                            Use this roster for actual coverage. Choose staffing when an uncovered responsibility can
+                            make useful progress, including parallel preparation for a later delivery milestone.
                             Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
@@ -112,7 +112,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
                         ${header.directorRoster}
 
-                        Staff the owner of a verified unmet responsibility and include useful parallel work.
+                        Staff unmet responsibilities from the mission and current evidence. Consider what each missing
+                        teammate can start in parallel while other work is in flight.
                         Account for running and completed teammates. Select whole-mission routines.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing.

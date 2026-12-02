@@ -166,11 +166,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work in the assigned Domain %s. The platform documentation is %s.
-                        If rendered TechDocs is unavailable, follow the maintained source guide linked in the catalog.
-                        Use numbered lines when reading the guide from Gitea to get its text.
-                        Reuse appropriate catalog entities. Provision new Systems, APIs, and Components using the
-                        golden paths referenced by the assigned platform guide. Check the selected template's inputs.
+                        In Domain %s, advance the unresolved prerequisite from current evidence. If a generated PR is open,
+                        start with that PR and the repository it links. Consult %s when you need platform guidance.
+                        If TechDocs is unavailable, read the catalog's source guide with Gitea line numbers.
+                        Use the native golden paths for new resources and inspect metadata for the selected template.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring enables publication. If an authored
                         contract is already on the protected branch, check its exact Registry version before editing.
