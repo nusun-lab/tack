@@ -65,9 +65,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
                             Before choosing wait, name the next unfinished prerequisite, who owns it, and whether
                             a current AgentRun covers that responsibility. Choose staffing when that owner is absent.
-                            Director does not arbitrate routine merge authority or integrate pull requests. Architect owns
-                            the integration queue for all current-mission PRs regardless of author. Director does not own
-                            backlog decomposition; PO owns epic product outcomes and PM owns delivery flow.
+                            Architect owns provisioning a missing provider repository and integrating PRs. Developer owns
+                            implementation in the provider repository. PO owns product outcomes and PM owns delivery flow.
                             Choose exactly one value.
                             """))
                     .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
