@@ -26,12 +26,20 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     private final String domain;
     private final String platformDocumentation;
+    private final String contractPreflight;
 
     public ArchitectRoutine(
             @ConfigProperty(name = "agent.software-team.platform-domain") String domain,
-            @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation) {
+            @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation,
+            @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
         this.domain = domain;
         this.platformDocumentation = platformDocumentation;
+        this.contractPreflight = spectralRulesUrl.isBlank() ? "" : """
+                Before submitting a new or repaired contract, download the configured ruleset in OpenShell with
+                curl -fsS '%s' -o /sandbox/cf-idp-ruleset.yaml
+                Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml on the
+                exact proposed document. Use the rule messages and exit status to verify the change.
+                """.formatted(spectralRulesUrl).stripTrailing();
     }
 
     @Override
@@ -170,6 +178,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         environment namespace. Use the admitted Domain's environment definition or the platform guide
                         to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
                         recorded diagnostics and the same local quality rules in the owning API repository.
+                        %s
                         Verify the authored contract version and operations before scaffolding or wiring its provider.
                         Record a submission or merge receipt and return when waiting for reconciliation. Once the
                         scaffold and exact contract unblock engineering, share those verified references in the
@@ -178,7 +187,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
                         Choose meaningful names and preserve the canonical entity, repository, PR and version references.
-                        """.formatted(domain, platformDocumentation)))
+                        """.formatted(domain, platformDocumentation, contractPreflight)))
                 .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
@@ -257,12 +266,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
                         An API contract Story belongs in its scaffolded API repository. Work there and verify the
                         authored revision in the Registry before reporting delivery. Repair a failed quality gate there.
+                        %s
                         Provider business behavior belongs to DEV. Do not edit it to close an architecture Story.
                         Use the Component golden path for a new provider and keep its generated delivery configuration.
                         Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
                         compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
                         head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
-                        """))
+                        """.formatted(contractPreflight)))
                 .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check the exact branch/head and Gitea PR state. Compare the diff and checks that actually ran with
