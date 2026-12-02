@@ -75,6 +75,33 @@ class McpClientFactoryTest {
     }
 
     @Test
+    void replacesConnectionAfterFailedReinitializationWithoutExecutingAnotherTool() {
+        var factory = new FakeFactory();
+        var actor = persona("staff", "test-token");
+        var profile = profile("read");
+        var provider = factory.toolProvidersFor(actor, profile).getFirst();
+        var request = ToolExecutionRequest.builder().name("allowed_tool").arguments("{}").build();
+
+        assertEquals(1, provider.provideTools(REQUEST).aiServiceTools().size());
+        assertEquals("ok", factory.executeTool(actor, profile, null, "mcp", "run", request).resultText());
+
+        McpClientListener stale = factory.listeners.getFirst();
+        stale.onInitializeError(null, new IllegalStateException("MCP reinitialization failed"));
+        assertEquals(1, factory.attempts.get());
+        assertEquals(1, factory.executions.get());
+
+        assertEquals(1, provider.provideTools(REQUEST).aiServiceTools().size());
+        assertEquals(2, factory.attempts.get());
+        assertEquals(1, factory.closes.get());
+        assertEquals(1, factory.executions.get());
+
+        stale.onInitializeError(null, new IllegalStateException("late failure from the retired client"));
+        assertEquals(1, provider.provideTools(REQUEST).aiServiceTools().size());
+        assertEquals(2, factory.attempts.get());
+        factory.closeCachedClients();
+    }
+
+    @Test
     void configurationErrorsPropagate() {
         FakeFactory factory = new FakeFactory();
         factory.failure = new IllegalConfigurationException("invalid connection");
@@ -217,11 +244,14 @@ class McpClientFactoryTest {
     private static class FakeFactory extends McpClientFactory {
         final AtomicInteger attempts = new AtomicInteger();
         final AtomicInteger closes = new AtomicInteger();
+        final AtomicInteger executions = new AtomicInteger();
+        final List<McpClientListener> listeners = new ArrayList<>();
         final List<String> authorization = new ArrayList<>();
         RuntimeException failure;
 
         @Override
-        McpClient connect(String key, McpServerDefinition server, Map<String, String> headers) {
+        McpClient connect(String key, McpServerDefinition server, Map<String, String> headers,
+                          McpClientListener listener) {
             attempts.incrementAndGet();
             if (failure != null) {
                 var next = failure;
@@ -229,7 +259,14 @@ class McpClientFactoryTest {
                 throw next;
             }
             authorization.add(headers.getOrDefault("X-Token", headers.get("Authorization")));
-            return new FakeMcpClient(closes);
+            listeners.add(listener);
+            return new FakeMcpClient(closes) {
+                @Override
+                public ToolExecutionResult executeTool(ToolExecutionRequest request, InvocationContext context) {
+                    executions.incrementAndGet();
+                    return super.executeTool(request, context);
+                }
+            };
         }
     }
 
