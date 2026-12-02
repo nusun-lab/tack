@@ -96,14 +96,20 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
+                .setHeader("pmRoster", method("missionRosterService",
+                        "rosterView(${exchangeProperty.mission.id}, 'active', 'contacts', null, null, 'mattermost', null)"))
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        Current team contacts:
+                        ${header.pmRoster}
+
                         Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
                         Pair each ready Epic with its actual assigned executable Story, or identify the first missing one.
                         Verify the Story label, assignee and status on the board. Treat chat requests as leads and
                         take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
-                        Report one concrete target for planning or active flow. If collaboration or staffing changed,
-                        verify only the affected resource or roster member and report the exact gap.
+                        Report one concrete delivery or onboarding target. When the active roster has changed,
+                        verify the new teammates in the current channel before assuming they have access.
                         """ + engineeringIdentities))
+                .removeHeader("pmRoster")
                 .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:pm-focus-bootstrap")
@@ -227,6 +233,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
                         Use the Architect's repository map to create or refine only missing implementation Stories.
+                        A behavior Story targets its provider. If that source is still unverified, leave the repository
+                        undecided and record the gap. Repair a stale locator on the existing Story once verified.
                         Create each Story planned with its story label and one subtask relation from the Epic. Record repository
                         and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
