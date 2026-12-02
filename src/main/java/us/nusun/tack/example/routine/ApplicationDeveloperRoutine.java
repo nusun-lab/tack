@@ -367,10 +367,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
                                         commit, push and create/update one PR. If validation fails, preserve the checkout and record the
                                         exact failed check so the next pass can begin there. Avoid duplicate checkouts and PRs.
-                                        Do not initialize or provision repository architecture. Do not
-                                        preflight hypothetical collaborator
-                                        permission. Attempt the ordinary push/PR workflow; only a real auth/authorization rejection is a
-                                        blocker. For evidence-backed source-refresh feedback, recover the same task branch against
+                                        Use the ordinary feature-branch push and PR workflow. If the base repository denies a
+                                        contributor push, use a native fork of that exact repository and submit its branch as a PR.
+                                        Verify the fork's upstream. If its name is taken, choose a distinct fork name and preserve
+                                        the existing repository. Preserve the protected branch and leave provisioning to Architect.
+                                        For evidence-backed source-refresh feedback, recover the same task branch against
                                         current origin/main when present, rerun relevant validation, and reuse the same open PR when
                                         possible. If resolution requires incompatible product behavior, do not guess; leave concise
                                         blocker evidence for Product Owner/PM. Do not create replacement
