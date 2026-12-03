@@ -88,14 +88,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         yet to establish the project or product criteria, report that gap and finish this observation. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
-                        Cross-component behavior tests belong in the system repo where its policy permits.
+                        Keep Component behavior tests in the Component repository. Use the System repository for genuine
+                        cross-component checks where its policy permits.
                         Resolve endpoint paths and methods from the exact published contract the Component references.
                         If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
                         repair does not prevent testing unaffected behavior on an already deployed product revision.
-                        If a dependency-ready Test is waiting for deployment, inspect its environment.
-                        Read the relevant Deployment and compare its ready image with the reviewed source
-                        revision. Confirm the admitted Route when needed. Record the observation so the ready Test can
-                        be promoted and run independently of the remaining product work.
+                        If a dependency-ready Test is waiting for deployment, first check the current Deployment and Route.
+                        Use the Component's runtime coordinates. If missing, resolve the build namespace from the System
+                        name and the Domain's build environment suffix, then look up the Component by its catalog name.
+                        Compare the ready image with the reviewed source revision. Use these current observations to
+                        decide which Tests can run against the admitted Route.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
 

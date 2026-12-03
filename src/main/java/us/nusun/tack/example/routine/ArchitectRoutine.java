@@ -167,10 +167,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In Domain %s, advance the unresolved prerequisite from current evidence. If a generated PR is open,
-                        start with that PR and the repository it links. Consult %s when you need platform guidance.
-                        If TechDocs is unavailable, read the catalog's source guide with Gitea line numbers.
-                        Use native golden paths for new resources. If submission fails, inspect the exact template's
-                        metadata and correct the inputs before retrying.
+                        start with that PR and the repository it links. If the System is missing, fetch the System golden
+                        path's parameters, submit it in the admitted Domain, and retain its receipt. Use the selected
+                        template's metadata for other provisioning work and to correct rejected inputs.
+                        Consult %s for platform guidance. If TechDocs is unavailable, read its source through Gitea.
+                        Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring enables publication. If an authored
                         contract is already on the protected branch, check its exact Registry version before editing.
@@ -186,8 +187,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Record a submission or merge receipt and return when waiting for reconciliation. Once the
                         scaffold and exact contract unblock engineering, share those verified references in the
                         current team channel.
-                        Use the sandbox for source work in scaffolded repositories. If provisioning or publication
-                        fails, diagnose the failing stage and record its evidence. Do not create replacement
+                        Reserve the sandbox for source editing and validation in scaffolded repositories. If provisioning
+                        or publication fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
                         Choose meaningful names and preserve the canonical entity, repository, PR and version references.
                         """.formatted(domain, platformDocumentation, contractPreflight)))
