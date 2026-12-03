@@ -86,7 +86,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
-                .to("direct:architect-orientation")
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:architect-operate")
                 .end()
@@ -112,6 +111,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
                         Choose platform when an authored API's publication is unverified or a requested provider still
                         needs its Component scaffold. Treat publication and Microcks import as interface milestones.
+                        For a new software delivery mission, platform work can start while PM sets up the project.
                         If the product interface already exists in source, diagnose publication before authoring anew.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
@@ -166,15 +166,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        In Domain %s, advance the unresolved prerequisite from current evidence. If a generated PR is open,
+                        In Domain %s, advance one unresolved prerequisite from current evidence. If a generated PR is open,
                         start with that PR and the repository it links. If the System is missing, fetch the System golden
                         path's parameters, submit it in the admitted Domain, and retain its receipt. Use the selected
-                        template's metadata for other provisioning work and to correct rejected inputs.
+                        template's metadata for other provisioning work and to correct rejected inputs. The native
+                        metadata lookup matches the exact catalog template name, such as component-golden-path.
                         Consult %s for platform guidance. If TechDocs is unavailable, read its source through Gitea.
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring enables publication. If an authored
-                        contract is already on the protected branch, check its exact Registry version before editing.
+                        API repository exists, start with the protected branch's current SHA and its exact Registry
+                        version. Use a failed PipelineRun to diagnose that SHA only. An earlier failure can predate a fix.
                         If it was not published, inspect the PipelineRun and failing TaskRun in the System's build
                         environment namespace. Use the admitted Domain's environment definition or the platform guide
                         to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
@@ -184,7 +186,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         native Component golden path if the provider is missing. Review its generated wiring PR and verify
                         the implementation repository before handing it to engineering. Deployed QA requires the provider's
                         live application endpoint.
-                        Record a submission or merge receipt and return when waiting for reconciliation. Once the
+                        Record the submission or merge receipt and yield when the next step depends on a platform result.
+                        Check the current result on the next pass. Once the
                         scaffold and exact contract unblock engineering, share those verified references in the
                         current team channel.
                         Reserve the sandbox for source editing and validation in scaffolded repositories. If provisioning
