@@ -153,7 +153,7 @@ public final class FrameworkFixtures {
                 : routeSupport;
         return new LlmAgentFactory.DynamicAgentFactory(Map.of(lane, new LlmAgentFactory.LaneRuntime(model,
                 new ToolPassSettings(memoryTokens, maxToolCalls, 69632, 4092))),
-                clients, toolProfileRegistry(), personas, estimator, disabledSandboxes(), roster, agentRuns, support, new ObjectMapper());
+                clients, toolProfileRegistry(), personas, estimator, disabledSandboxes(), roster, support, new ObjectMapper());
     }
 
     public static InferenceLaneRegistry inferenceLaneRegistry() {

@@ -27,12 +27,13 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(gitea.allowPullRequestWrites(observations.addTo(ToolProfile.builder(ID)))
+        return List.of(observations.addTo(ToolProfile.builder(ID))
                 .mcpServer(gitea.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool(SANDBOX_SERVER, SANDBOX_EXEC)
                 .allowTools(GiteaMcpServer.ID,
+                        "pull_request_write",
                         "get_me",
                         "search_repos",
                         "get_repository_tree",

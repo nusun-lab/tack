@@ -22,7 +22,6 @@ import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.tool.McpServerDefinition;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.tool.ToolProfile;
 
 import java.time.Duration;
@@ -54,22 +53,18 @@ public class McpClientFactory {
     private boolean closed;
 
     public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile) {
-        return toolProvidersFor(persona, profile, null);
-    }
-
-    public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile, Mission mission) {
         if (profile == null || profile.none()) {
             return List.of();
         }
         return profile.policies().values().stream()
                 .map(ToolProfile.ServerPolicy::connection)
                 .filter(Objects::nonNull)
-                .map(server -> toolProvider(persona, profile, server, mission))
+                .map(server -> toolProvider(persona, profile, server))
                 .flatMap(Stream::ofNullable)
                 .toList();
     }
 
-    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, Mission mission, String serverId,
+    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, String serverId,
                                            String invocationId, ToolExecutionRequest request) {
         profile.checkExecution(serverId, request.name());
         var server = profile.policies().get(serverId).connection();
@@ -78,10 +73,10 @@ public class McpClientFactory {
             return ToolExecutionResult.builder().isError(true).resultText("Configured MCP connection is unavailable.").build();
         }
         var context = InvocationContext.builder().chatMemoryId(invocationId).build();
-        return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, mission, request, context);
+        return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, request, context);
     }
 
-    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server, Mission mission) {
+    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server) {
         CachedMcpConnection connection = cachedConnection(persona, profile, server);
         if (connection == null) {
             return null;
@@ -97,7 +92,7 @@ public class McpClientFactory {
                         server.id(), persona.id(), profile.id(), rootMessage(unavailable));
                 return ToolProviderResult.builder().build();
             }
-            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens, mission).provideTools(request);
+            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens).provideTools(request);
         };
     }
 

@@ -57,7 +57,7 @@ public class AgentRunAdmissionService {
                 request.goal(),
                 List.of(),
                 "active",
-                Instant.now(), request.scope());
+                Instant.now());
         List<AgentRunHandle> handles;
         synchronized (agentRuns) {
             if (agentRuns.getMission(mission.id()) != null) {

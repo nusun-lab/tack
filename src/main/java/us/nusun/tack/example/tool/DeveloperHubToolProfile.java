@@ -39,15 +39,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
-                gitea.allowPullRequestWrites(observations.addTo(
-                                addReads(ToolProfile.builder(GOLDEN_PATHS))))
+                observations.addTo(addReads(ToolProfile.builder(GOLDEN_PATHS)))
                         .mcpServer(gitea.definition())
+                        .allowTool(GiteaMcpServer.ID, "pull_request_write")
                         .mcpServer(mattermost.definition())
                         .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
                         .allowTools(MattermostMcpServer.ID, "list_teams", "get_channel_by_name", "post_message")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
-                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, (mission, arguments) -> credentialsRejection(arguments))
+                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, this::credentialsRejection)
                         .build());
     }
 

@@ -23,10 +23,11 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(gitea.allowPullRequestWrites(observations.addTo(ToolProfile.builder(ID)))
+        return List.of(observations.addTo(ToolProfile.builder(ID))
                 .mcpServer(gitea.definition())
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
+                        "pull_request_write",
                         "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
                         "list_branches", "list_commits", "get_commit",
                         "list_pull_requests", "pull_request_read")

@@ -83,7 +83,7 @@ class McpClientFactoryTest {
         var request = ToolExecutionRequest.builder().name("allowed_tool").arguments("{}").build();
 
         assertEquals(1, provider.provideTools(REQUEST).aiServiceTools().size());
-        assertEquals("ok", factory.executeTool(actor, profile, null, "mcp", "run", request).resultText());
+        assertEquals("ok", factory.executeTool(actor, profile, "mcp", "run", request).resultText());
 
         McpClientListener stale = factory.listeners.getFirst();
         stale.onInitializeError(null, new IllegalStateException("MCP reinitialization failed"));
@@ -142,7 +142,7 @@ class McpClientFactoryTest {
         var profile = ToolProfile.builder("authored")
                 .mcpServer(McpServerDefinition.builder("mcp").url("http://mcp.example").build())
                 .allowTool("mcp", "allowed_tool")
-                .guardToolArguments("mcp", "allowed_tool", "{\"scope\":\"ready\"}"::equals)
+                .rejectToolArguments("mcp", "allowed_tool", arguments -> "{}".equals(arguments) ? "missing input" : null)
                 .build();
         var denied = ToolExecutionRequest.builder().name("allowed_tool").arguments("{}").build();
         var accepted = ToolExecutionRequest.builder().name("allowed_tool")
@@ -150,10 +150,10 @@ class McpClientFactoryTest {
         var unlisted = ToolExecutionRequest.builder().name("unlisted_tool").arguments("{}").build();
 
         assertThrows(IllegalArgumentException.class,
-                () -> factory.executeTool(actor, profile, null, "mcp", "run", unlisted));
+                () -> factory.executeTool(actor, profile, "mcp", "run", unlisted));
         assertEquals(0, factory.attempts.get());
-        assertTrue(factory.executeTool(actor, profile, null, "mcp", "run", denied).isError());
-        assertEquals("ok", factory.executeTool(actor, profile, null, "mcp", "run", accepted).resultText());
+        assertTrue(factory.executeTool(actor, profile, "mcp", "run", denied).isError());
+        assertEquals("ok", factory.executeTool(actor, profile, "mcp", "run", accepted).resultText());
         assertEquals(1, factory.attempts.get());
         factory.closeCachedClients();
     }

@@ -47,7 +47,6 @@ class ApiRouteTest {
                     from("direct:start-mission").process(exchange -> {
                         MissionRequest request = assertInstanceOf(MissionRequest.class, exchange.getMessage().getBody());
                         assertEquals("Build", request.goal());
-                        assertEquals(Map.of("target", "operator-approved"), request.scope());
                         var input = assertInstanceOf(Map.class, request.agentRuns().getFirst().input());
                         assertEquals(List.of(3, "note"), input.get("items"));
                         exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", "accepted"));

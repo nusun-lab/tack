@@ -36,7 +36,6 @@ import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory;
 import us.nusun.tack.framework.inference.lane.InferenceLaneDefinition;
 import us.nusun.tack.framework.tool.ToolProfile;
 import us.nusun.tack.framework.sandbox.PersonaSandboxManager;
-import us.nusun.tack.framework.run.AgentRunStore;
 import us.nusun.tack.framework.run.MissionRosterService;
 import us.nusun.tack.framework.run.MissionRosterTool;
 
@@ -71,7 +70,6 @@ public class LlmAgentFactory {
             PersonaCatalog personas,
             PersonaSandboxManager sandboxes,
             MissionRosterService missionRoster,
-            AgentRunStore agentRuns,
             LlmRouteSupport routeSupport,
             TokenCountEstimator tokenCountEstimator,
             ObjectMapper objectMapper,
@@ -86,7 +84,7 @@ public class LlmAgentFactory {
                     lane.id(), settings.model(), settings.toolPass().maxOutputTokens(), settings.temperature());
         }
         return new DynamicAgentFactory(runtimes, mcpClientFactory, toolProfiles,
-                personas, tokenCountEstimator, sandboxes, missionRoster, agentRuns, routeSupport, objectMapper);
+                personas, tokenCountEstimator, sandboxes, missionRoster, routeSupport, objectMapper);
     }
 
     private static OpenAiChatModel chatModel(EffectiveLaneSettings settings) {
@@ -137,7 +135,6 @@ public class LlmAgentFactory {
         private final PersonaCatalog personas;
         private final PersonaSandboxManager sandboxes;
         private final MissionRosterService missionRoster;
-        private final AgentRunStore agentRuns;
         private final LlmRouteSupport routeSupport;
         private final ObjectMapper objectMapper;
         private final TokenCountEstimator tokenCountEstimator;
@@ -146,7 +143,7 @@ public class LlmAgentFactory {
         public DynamicAgentFactory(Map<String, LaneRuntime> lanes,
                                    McpClientFactory mcpClientFactory, ToolProfileRegistry toolProfiles, PersonaCatalog personas,
                                    TokenCountEstimator tokenCountEstimator, PersonaSandboxManager sandboxes,
-                                   MissionRosterService missionRoster, AgentRunStore agentRuns,
+                                   MissionRosterService missionRoster,
                                    LlmRouteSupport routeSupport, ObjectMapper objectMapper) {
             this.lanes = Map.copyOf(lanes);
             this.mcpClientFactory = mcpClientFactory;
@@ -155,7 +152,6 @@ public class LlmAgentFactory {
             this.tokenCountEstimator = tokenCountEstimator;
             this.sandboxes = sandboxes;
             this.missionRoster = missionRoster;
-            this.agentRuns = agentRuns;
             this.routeSupport = routeSupport;
             this.objectMapper = objectMapper;
         }
@@ -212,7 +208,7 @@ public class LlmAgentFactory {
                         .withToolArgumentsErrorHandler(ToolErrorFeedback::arguments)
                         .withToolExecutionErrorHandler(ToolErrorFeedback::execution);
                 ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
-                int toolCallLimit = profile.toolCallLimit(settings.maxToolCalls());
+                int toolCallLimit = settings.maxToolCalls();
                 if (toolCallLimit > 0) {
                     configuration.withMaxToolCallingRoundTrips(toolCallLimit + 1);
                 }
@@ -226,9 +222,7 @@ public class LlmAgentFactory {
                     throw new IllegalStateException("No personaId on exchange for tool-capable LLM pass");
                 }
                 var persona = personas.getRequired(personaId);
-                var mission = agentRuns.getMission(invocation.missionId());
-                mcpTools = mission == null ? mcpClientFactory.toolProvidersFor(persona, profile)
-                        : mcpClientFactory.toolProvidersFor(persona, profile, mission);
+                mcpTools = mcpClientFactory.toolProvidersFor(persona, profile);
                 List<Object> customTools = new ArrayList<>();
                 String missionId = invocation.missionId();
                 if (!blank(missionId)) {

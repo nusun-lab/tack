@@ -51,20 +51,6 @@ class ToolProfileSemanticsTest {
     }
 
     @Test
-    void profileCanNarrowButCannotIncreaseTheLaneToolCallLimit() {
-        ToolProfile inherited = ToolProfile.builder("default").build();
-        assertEquals(50, inherited.toolCallLimit(50));
-        assertEquals(0, inherited.toolCallLimit(0));
-
-        ToolProfile bounded = ToolProfile.builder("bounded").maxToolCalls(10).build();
-        assertEquals(10, bounded.toolCallLimit(50));
-        assertEquals(10, bounded.toolCallLimit(0));
-        assertEquals(5, bounded.toolCallLimit(5));
-        assertThrows(IllegalArgumentException.class,
-                () -> ToolProfile.builder("invalid").maxToolCalls(-1).build());
-    }
-
-    @Test
     void singleToolProfileMayContainMultipleMcpServerDefinitions() {
         ToolProfile profile = ToolProfile.builder("multi-server")
                 .mcpServer(McpServerDefinition.builder(FrameworkFixtures.SERVER_ALPHA).url("http://alpha.example/mcp").build())
@@ -137,7 +123,7 @@ class ToolProfileSemanticsTest {
         var client = new FakeMcpClient(List.of(ToolSpecification.builder().name("lookup").build()));
         var profile = ToolProfile.builder("restricted")
                 .allowTool("catalog", "lookup")
-                .guardToolArguments("catalog", "lookup", "{\"name\":\"allowed\"}"::equals)
+                .rejectToolArguments("catalog", "lookup", arguments -> arguments.contains("elsewhere") ? "unavailable" : null)
                 .build();
         var executor = policy(client, "catalog", profile).provideTools(DISCOVERY).toolExecutorByName("lookup");
         var context = InvocationContext.builder().chatMemoryId("run-1").build();
@@ -148,30 +134,6 @@ class ToolProfileSemanticsTest {
         assertNull(client.lastRequest);
         assertEquals("ok", executor.executeWithContext(allowed, context).resultText());
         assertEquals(allowed, client.lastRequest);
-    }
-
-    @Test
-    void missionArgumentGuardUsesAdmissionScopeInsteadOfModelArguments() {
-        var client = new FakeMcpClient(List.of(ToolSpecification.builder().name("lookup").build()));
-        var profile = ToolProfile.builder("restricted")
-                .allowTool("catalog", "lookup")
-                .guardMissionToolArguments("catalog", "lookup", (mission, args) ->
-                        mission != null && mission.scope().get("target").equals(args))
-                .build();
-        var identity = Persona.builder("reader").build();
-        var mission = new us.nusun.tack.framework.run.Mission("m", "Inspect", List.of(), "active",
-                java.time.Instant.EPOCH, Map.of("target", "{}"));
-        var provider = McpToolPolicy.provider(client, "catalog", profile, identity, null, mission);
-        var executor = provider.provideTools(DISCOVERY).toolExecutorByName("lookup");
-        var context = InvocationContext.builder().chatMemoryId("m").build();
-        var unauthorized = ToolExecutionRequest.builder().name("lookup")
-                .arguments("{\"target\":\"unrelated\"}").build();
-        var authorized = unauthorized.toBuilder().arguments("{}").build();
-
-        assertTrue(executor.executeWithContext(unauthorized, context).isError());
-        assertNull(client.lastRequest);
-        assertEquals("ok", executor.executeWithContext(authorized, context).resultText());
-        assertEquals(authorized, client.lastRequest);
     }
 
     @Test

@@ -24,7 +24,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(gitea.allowPullRequestWrites(ToolProfile.builder(ID))
+        return List.of(ToolProfile.builder(ID)
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .allowTools(KaneoMcpServer.ID,
@@ -38,6 +38,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_task_relations",
                         "list_task_comments")
                 .allowTools(GiteaMcpServer.ID,
+                        "pull_request_write",
                         "search_repos",
                         "list_pull_requests",
                         "pull_request_read",
