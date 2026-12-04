@@ -2,10 +2,13 @@ package us.nusun.tack.framework.tool.mcp;
 
 import static us.nusun.tack.framework.FrameworkText.isBlank;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.service.IllegalConfigurationException;
+import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import jakarta.annotation.PreDestroy;
@@ -58,6 +61,18 @@ public class McpClientFactory {
                 .map(server -> toolProvider(persona, profile, server))
                 .flatMap(Stream::ofNullable)
                 .toList();
+    }
+
+    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, String serverId,
+                                           String invocationId, ToolExecutionRequest request) {
+        profile.checkExecution(serverId, request.name());
+        var server = profile.policies().get(serverId).connection();
+        var connection = server == null ? null : cachedConnection(persona, profile, server);
+        if (connection == null) {
+            return ToolExecutionResult.builder().isError(true).resultText("Configured MCP connection is unavailable.").build();
+        }
+        var context = InvocationContext.builder().chatMemoryId(invocationId).build();
+        return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, request, context);
     }
 
     private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server) {

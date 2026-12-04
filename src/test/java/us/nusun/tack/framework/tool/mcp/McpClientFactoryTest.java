@@ -103,6 +103,29 @@ class McpClientFactoryTest {
         assertEquals(2, factory.closes.get());
     }
 
+    @Test
+    void authoredCallsUseTheSameToolAndArgumentPolicy() {
+        var factory = new FakeFactory();
+        var actor = persona("staff", "test-token");
+        var profile = ToolProfile.builder("authored")
+                .mcpServer(McpServerDefinition.builder("mcp").url("http://mcp.example").build())
+                .allowTool("mcp", "allowed_tool")
+                .rejectToolArguments("mcp", "allowed_tool", arguments -> "{}".equals(arguments) ? "missing input" : null)
+                .build();
+        var denied = ToolExecutionRequest.builder().name("allowed_tool").arguments("{}").build();
+        var accepted = ToolExecutionRequest.builder().name("allowed_tool")
+                .arguments("{\"scope\":\"ready\"}").build();
+        var unlisted = ToolExecutionRequest.builder().name("unlisted_tool").arguments("{}").build();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> factory.executeTool(actor, profile, "mcp", "run", unlisted));
+        assertEquals(0, factory.attempts.get());
+        assertTrue(factory.executeTool(actor, profile, "mcp", "run", denied).isError());
+        assertEquals("ok", factory.executeTool(actor, profile, "mcp", "run", accepted).resultText());
+        assertEquals(1, factory.attempts.get());
+        factory.closeCachedClients();
+    }
+
     private static Persona persona(String id, String token) {
         return Persona.builder(id).name(id).identity("mcp", token, id).build();
     }
