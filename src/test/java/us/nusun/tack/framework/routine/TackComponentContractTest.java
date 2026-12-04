@@ -211,7 +211,7 @@ class TackComponentContractTest {
                 assertFalse(job.prompt().contains("erroneous receipt"));
                 assertTrue(job.prompt().contains("list: {\"status\":\"ready\",\"name\":\"inventory-provider\""));
                 assertTrue(job.prompt().contains("[excerpt]"));
-                assertFalse(job.prompt().contains("long response tail"));
+                assertTrue(job.prompt().contains("long response tail"));
                 yield """
                         {"content":"The operation created a pull request","summary":"Investigate the generated pull request",
                          "outcome":"PARTIAL","durableProgress":false,"confidence":0.9,
@@ -221,7 +221,7 @@ class TackComponentContractTest {
             default -> throw new AssertionError("Unexpected pass " + job.passType());
         });
         llm.interruptedAction = true;
-        llm.evidence = new ActionEvidence(List.of(
+        var receipts = new ArrayList<>(List.of(
                 ToolExecutionResultMessage.builder().id("created").toolName("publish")
                         .text("Created " + locator).isError(false).build(),
                 ToolExecutionResultMessage.builder().id("later").toolName("publish")
@@ -232,6 +232,12 @@ class TackComponentContractTest {
                         .text("{\"status\":\"ready\",\"name\":\"inventory-provider\",\"details\":\""
                                 + "repeated metadata ".repeat(85) + "long response tail\"}")
                         .isError(false).build()));
+        for (int index = 0; index < 8; index++) {
+            receipts.add(ToolExecutionResultMessage.builder().id("poll-" + index).toolName("publish")
+                    .text("Later result " + index + ": " + "waiting for external confirmation ".repeat(6))
+                    .isError(false).build());
+        }
+        llm.evidence = new ActionEvidence(receipts);
         try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
             context.addRoutes(new RouteBuilder() {
                 @Override

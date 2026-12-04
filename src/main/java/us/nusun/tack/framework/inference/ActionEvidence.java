@@ -25,6 +25,9 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     private static final Pattern NUMBERED_REFERENCE = Pattern.compile("#[1-9][0-9]{0,17}");
     private static final Pattern CHANGE = Pattern.compile("(?m)^Changed: ([\\w.-]+) — (\\S[^\\r\\n]*)$");
     private static final String LOCATOR_CHARS = "\\p{L}\\p{N}_.:/@+%#~=-";
+    private static final int INTERRUPTED_RECEIPT_LIMIT = 512;
+    private static final int INTERRUPTED_TOOL_LIMIT = 4_096;
+    private static final int INTERRUPTED_OBSERVATION_LIMIT = 8_192;
 
     public ActionEvidence {
         results = results.stream().filter(result -> Boolean.FALSE.equals(result.isError())).toList();
@@ -121,8 +124,10 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
             for (var content : result.contents()) {
                 if (content instanceof TextContent text && !text.text().isBlank()) {
                     String receipt = text.text();
-                    if (receipt.length() > 1_024) {
-                        receipt = receipt.substring(0, 440) + " … [excerpt]";
+                    if (receipt.length() > INTERRUPTED_RECEIPT_LIMIT) {
+                        int excerptLength = INTERRUPTED_RECEIPT_LIMIT / 2 - 8;
+                        receipt = receipt.substring(0, excerptLength) + " … [excerpt] … "
+                                + receipt.substring(receipt.length() - excerptLength);
                     }
                     byTool.computeIfAbsent(result.toolName(), ignored -> new LinkedHashSet<>()).add(receipt);
                 }
@@ -133,7 +138,8 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
             int toolChars = 0;
             for (String receipt : entry.getValue()) {
                 String line = entry.getKey() + ": " + receipt + "\n";
-                if (toolChars + line.length() <= 1_024 && observations.length() + line.length() <= 4_096) {
+                if (toolChars + line.length() <= INTERRUPTED_TOOL_LIMIT
+                        && observations.length() + line.length() <= INTERRUPTED_OBSERVATION_LIMIT) {
                     observations.append(line);
                     toolChars += line.length();
                 }
