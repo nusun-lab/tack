@@ -51,10 +51,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
                             - implementation: advance assigned to-do or in-progress work, including repairs already reopened after
                               review. Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
+                              This focus selects work and then supplies OpenShell and native source-write tools.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
                             - coordination: a fresh inbound question needs your judgment.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: nothing else is actionable. Prefer fresh evidence over earlier wait conclusions.
+                            Orientation reads evidence. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&choices=missing-basics,reconcile,integration,implementation,coordination,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
@@ -137,7 +139,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         to distinguish reconciliation, new review feedback, and active coding. A merged Defect awaiting QA
                         is a handoff until concrete retest evidence requires more repair. Check recent targeted chat for
                         actionable technical questions or feedback, including specific Done Stories whose closure is disputed.
-                        Preserve exact task and repository locators.
+                        Preserve the exact task and its owning repository. Record actionable work for the implementation
+                        focus, which has its own sandbox and source-write tools.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
