@@ -64,7 +64,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               can enter the executable queue; a Test needs QE-owned reset to to-do after PO rejected its
                               linked Defect and clarified intent; a recorded PO decision changes Test intent; an obsolete
                               Test should be archived; or a verified ready or active Product Owner Epic
-                              lack sufficient test coverage and QA has room for roughly 2-3 active and 2-3 queued
+                              lacks sufficient test coverage and QA has room for roughly 2-3 active and 2-3 queued
                               executable test units.
                             - epic-evidence: one active Epic's implementation/test work is sufficiently settled to publish
                               a current acceptance-evidence summary for PO.
@@ -153,23 +153,21 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-engineering")
                 .routeId("qa-test-engineering")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find assigned Tests with in-progress or to-do filters. Skip integration-only waits. Verify the test label,
-                        Epic parent, Gherkin, system repository and done prerequisites before claiming to-do. For a product-ready
-                        Epic you can author tests before implementation is available. A done Epic permits a clarified retest
-                        after PO rejects a related Defect and records the expected behavior. Use the dedicated status tool.
+                        Find assigned Tests with in-progress or to-do filters. Select one Test or a few related cases
+                        that share setup. Skip integration-only waits. Verify the test label, Epic parent, Gherkin,
+                        owning repository and done prerequisites before claiming to-do. A ready Epic permits early test
+                        authoring. A done Epic permits a clarified retest after PO rejects a related Defect and records
+                        expected behavior. Use the dedicated status tool.
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose the next action for the selected in-progress Test.
-                        - author: required automation is missing or its code requires revision.
-                        - execute: integrated automation or a documented deployed check can exercise the behavior.
-                        - none: work selection did not verify an actionable Test and its Epic context.
-                        Authoring and execution have sandbox, source and runtime tools. Treat access as a blocker only
-                        when the corresponding attempt failed.
+                        Did work selection verify actionable in-progress Test work and its Epic context? The next
+                        activity can verify current runtime and source, execute behavior checks, or author missing
+                        automation. Answer yes when either execution or useful authoring can proceed.
                         """))
-                .to("tack:decide?id=qa-test-next-step&choices=author,execute,none")
-                .filter(exchangeProperty("decision.qa-test-next-step.result").in("author", "execute"))
-                        .toD("direct:qa-test-${exchangeProperty.decision.qa-test-next-step.result}")
+                .to("tack:decide?id=qa-has-test-work")
+                .filter(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
+                        .to("direct:qa-test-behavior")
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Record the exact deployed revision, expected and actual results on each Test exercised by the
                                 latest run. Include owner/repo/PR for required automation. Move a Test awaiting its required
@@ -179,36 +177,26 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("tack:act?id=qa-test-evidence-update&toolProfile=" + QualityManagementToolProfile.ID)
                 .end();
 
-        from("direct:qa-test-author")
-                .routeId("qa-test-author")
+        from("direct:qa-test-behavior")
+                .routeId("qa-test-behavior")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin. Put a
-                        Component's behavior tests in its own repository. Coordinate genuinely cross-component tests
-                        in the System repository with its maintainers when required.
-                        Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
-                        its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout.
-                        Keep live-environment checks explicit and opt-in so normal builds run without a deployed service.
-                        Use curl with certificate verification to run checks on an admitted HTTPS Route. Publish tested
-                        automation and record actual deployed outcomes on the affected Tests. Keep local checks and
-                        deployed results distinct. Report the required behavior still awaiting execution.
+                        Prove the selected Test behavior against current integrated source. For CF-IDP, use OpenShift MCP
+                        to verify the ready Deployment, image digest, source revision and admitted Route. If the Deployment
+                        lacks the source-revision annotation, match its digest to the successful PipelineRun for that commit.
+                        A ready older image leaves that revision pending. When ready, run the documented checks or exercise
+                        the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
+                        Report the revision, Route, commands, HTTP status and exact expected and actual results.
+
+                        For a local System, follow its documented runtime and report the revision and actual checks. Stop any
+                        runtime you start. Keep local results separate from deployed evidence. Leave work open if the current
+                        required revision cannot be exercised and record the exact prerequisite.
+
+                        Author or revise required automation when the check is missing or inadequate. Use the Component
+                        repository for its behavior tests and the System repository for genuine cross-component checks.
+                        Resume the existing QA branch and keep live checks opt-in for normal builds. Publish validated
+                        automation and identify any remaining unproven behavior.
                         """))
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
-
-        from("direct:qa-test-execute")
-                .routeId("qa-test-execute")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Execute the selected Test against current integrated source using the documented test path.
-                        For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
-                        Route.
-                        Execute product behavior checks against the verified HTTPS Route with curl in OpenShell and
-                        keep certificate verification enabled.
-                        Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.
-                        For a local System, use its documented runtime instructions and run the
-                        selected behavioral checks. Record revision, command, expected and observed behavior, and stop
-                        what you started. If readiness fails, keep the Test open and give Architect the failing prerequisite.
-                        A component check counts only when it directly proves the required behavior on integrated source.
-                        """))
-                .to("tack:act?id=qa-test-execution-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
