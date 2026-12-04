@@ -1,81 +1,67 @@
-# Contract-First IDP in Tack
+# Run the CF-IDP software-team example
 
-Start a software-team mission with `software-team/noah` and routine
-`software-team/director`. Include `scope.cfIdpAnchor` with a fresh lowercase
-anchor of 3–9 letters. Tack combines the anchor and admitted mission ID to
-derive the Agent Domain System identifier. Child runs inherit that scope.
-Use distinct anchors for separate Kaneo projects and Mattermost channels.
+[Software-team setup](local-mcp-agent-identities.md) · [Roles and workflow](software-team.md) · [Authority and verification](cf-idp-native-authority.md)
 
-The Director decides staffing from mission needs and the roster. Admission
-enforces capacity and keeps each active or completed persona covered for that
-mission. A failed run can be deliberately replaced. Application repository
-creation and Epic state do not gate staffing.
+This application uses Tack to coordinate a Director-led software team on a Contract-First Internal Developer Platform. Configure Developer Hub, Gitea, Kaneo, Mattermost, OpenShift observation, and OpenShell before submitting a mission. For a small exercise without these services, use the [Tack authoring tutorial](authoring.md#write-your-first-routine).
 
-The Architect uses Developer Hub MCP to discover the platform and initiate
-the System, OpenAPI Specification and Component golden paths. Tack checks
-the admitted Domain and System, reserves names within that System, limits
-credential overrides, and restricts Components to mission API references.
-The native template and platform build policy define the supported
-implementation profiles.
+## Start Tack
 
-For Git-based contract authoring, create the API draft with the golden path's
-optional upload empty. Author and validate the contract in its API repository.
-Review and integrate that contract on its protected branch. Then review the
-generated System wiring PR. Its merge activates API publication from the
-protected branch. Use the completed task's native links when the portal
-exposes them, and check the exact repository and PR in Gitea before merging.
-The Architect can use both sets of native tools in the same platform activity.
+For a local Tack process that points at your configured services, copy the [example environment file](local-agent-identities.env.example) to `.env` and fill in the values. Run from the repository root with Kafka and your model endpoint available.
 
-Each persona accepts a `<PERSONA>_DEVELOPER_HUB_MCP_TOKEN` credential. The
-Architect is configured through `AVERY_DEVELOPER_HUB_MCP_TOKEN` with a
-compatibility fallback to `DEVELOPER_HUB_MCP_TOKEN`. Other team members can
-use the separately restricted `DEVELOPER_HUB_READ_TOKEN`. Only the
-Architect's platform activity offers provisioning tools. The installed
-shared service token does not establish Scaffolder task ownership.
+```bash
+cp docs/local-agent-identities.env.example .env
+# Fill in .env before starting Tack.
+set -a
+source .env
+set +a
+./mvnw quarkus:dev
+```
 
-Gitea signs build events and Tekton verifies them. CF-IDP publishes
-contracts, isolates compilation from image publication, and selects the
-development image by immutable digest. OpenShift MCP readers are scoped to
-the activated development namespace through the internal observer gateway.
-QA learns Route hosts from admitted, labeled Route objects returned by that
-native MCP endpoint and replaces its sandbox's scoped HTTPS rule before
-deployed verification. Contracts are read within the mission's registry group.
+For a deployed Tack instance, use its HTTP endpoint or an authorized local port-forward. Supply the deployment's workspace write token to write to it.
 
-The lab authenticates `POST /missions` and `POST /workspace/reset` with the
-separately managed `TACK_WORKSPACE_WRITE_TOKEN`. Workspace reads retain their
-existing access policy. See the lab platform repository's
-`docs/tack-contract-first-idp.md` for the submission command and deployment
-configuration.
+## Submit a Director-only mission
 
-Managed application PRs use the protected branch's normal merge path. Use
-native Gitea inspection for the specific repository and PR. Gitea rejects
-stale protected-branch merges. Update the existing contribution branch and
-rerun checks after an outdated-head rejection. Force merge is disabled.
+Write a product goal describing the behavior and the evidence required for acceptance. Choose a distinct project name for a fresh run. The Project Manager correlates collaboration resources with the exact mission ID. The Architect selects meaningful catalog names in the configured Domain using the golden path inputs.
 
-A malformed working-memory update retries once. If it still fails, Tack keeps
-the previous validated thought and carries the Act observations into the next
-routine step. Workspace reports the deferred update. An Act that already ran
-is never rerun by this recovery path. Active AgentRun memory is local to the
-Tack process. Preserve mission evidence before replacing the deployment, then
-submit a fresh mission if the previous run cannot continue.
+```json
+{
+  "goal": "Deliver a service for library staff to register a book cart by inventory code and look it up. Demonstrate on the deployed service that duplicate codes are rejected and unknown codes return not found.",
+  "agentRuns": [
+    {
+      "personaId": "software-team/noah",
+      "routineId": "software-team/director"
+    }
+  ]
+}
+```
 
-The Director and Product Owner use MCP and run without a sandbox. Shell roles
-wait for one combined OpenShell network-policy revision. An unavailable
-lookup retries the read before sandbox creation. If a lookup or policy read
-still fails, the Director defers child admission and checks eligibility on its
-normal loop. Once OpenShell acknowledges a policy write, the next admission
-resumes observing that revision. Other admission and execution failures keep
-their existing error handling.
+Save the body as `mission.json` and submit it from Bash. Pick a new `requestId` for each new mission, or omit the header to have Tack generate the ID.
 
-The lab's isolated image build currently supports Quarkus JVM packages.
-The generated Maven lifecycle downloads the independently
-published API version during `initialize`. Implement its generated Camel
-operation routes using the published paths and operation IDs. The contract
-belongs to the API repository and stays outside the application source tree.
+```bash
+write_auth=()
+if [[ -n ${TACK_WORKSPACE_WRITE_TOKEN:-} ]]; then
+    write_auth=(-H "Authorization: Bearer ${TACK_WORKSPACE_WRITE_TOKEN}")
+fi
+curl --fail-with-body -i http://localhost:8080/missions \
+  -H 'Content-Type: application/json' \
+  -H 'requestId: book-cart-pilot-001' \
+  "${write_auth[@]}" \
+  --data-binary @mission.json
+```
 
-OpenShell 0.1.9 supplies inspected Java HTTPS and HTTP access under process
-policy. The lab sets the internal Apicurio endpoint through `MAVEN_ARGS` and
-sets `-Dvertx.disableDnsResolver=true -Djava.net.preferIPv4Stack=true` through
-`JAVA_TOOL_OPTIONS`. Use ordinary Maven commands. The policy permits Java to
-read version-content paths inside the mission's registry group over the designated Service
-port. The generated Maven invocation and dependency remain intact in Tekton.
+HTTP 202 means the initial Director run was accepted. Staffing and delivery continue asynchronously. Follow the [workspace dashboard](http://localhost:8080/workspace.html) and the project's external records. For request and reset behavior, see the [workspace API](configuration.md#workspace-api).
+
+## Follow the delivery
+
+1. **Staff and coordinate.** The Director staffs unmet responsibilities from the roster. The Project Manager establishes a Kaneo project and private Mattermost channel and grants access as roles start. Product definition and architecture preparation can proceed in parallel.
+2. **Establish the System.** The Architect gets the exact System golden path inputs from Developer Hub, submits in the configured Domain, and reviews the generated activation PR in its owning repository. Keep the native entity, repository and PR references.
+3. **Author and publish the contract.** Use the OpenAPI Specification golden path and its API repository. For Git-based authoring, leave the optional upload empty when the selected template offers it. Validate the contract with the platform's published rules, integrate through the protected source branch and the required generated wiring PR, and verify the exact published Apicurio version. Match Tekton evidence to the relevant source SHA.
+4. **Scaffold and implement the provider.** Run the Component golden path with the published contract coordinates. Verify generated wiring and the actual provider repository before handing off implementation. For the lab's Quarkus JVM path, use the generated Maven lifecycle and Camel operation routes. Author application code and its tests in the provider repository. Keep the OpenAPI contract in its API repository.
+5. **Integrate, deploy, and verify.** Review source changes in native Gitea and let the configured platform build and deployment workflows run. Observe the exact Deployment, image and admitted HTTPS Route through OpenShift MCP. QA runs product behavior on that endpoint from OpenShell with certificate verification enabled. Record the source or pipeline revision, observed endpoint, input, expected and actual behavior, and result.
+6. **Accept the outcome.** The Product Owner accepts the required Epics in Kaneo based on current QA evidence. The Director checks the accepted outcomes and remaining blockers before completing its run.
+
+A scaffolder receipt, green pipeline, HTTP health check, or merged source PR establishes only its own milestone. To demonstrate end-to-end delivery, retain the contract version, source and deployment revisions, executed Test evidence, and the Product Owner's acceptance record.
+
+## Recover interrupted work
+
+If admission or execution fails, retain the workspace view, failing stage, and native references. Reconcile the current state in Kaneo, Mattermost, Gitea, Developer Hub, Tekton, Apicurio, and the deployed runtime before attempting the next action. A process restart loses active workflow state. A new Director submission can be given an explicit recovery goal pointing to existing records. To reuse an existing persona sandbox, preserve its mission ID and verify the gateway and workspace volume before submitting against a fresh Tack process. Use [sandbox recovery](openshell-sandboxes.md#lifecycle-and-reset) for stopped environments.

@@ -1,76 +1,58 @@
 # Set up the software team's services and identities
 
-[Back to getting started](../README.md)
+[CF-IDP example quickstart](contract-first-idp.md) · [Authority and verification](cf-idp-native-authority.md)
 
-The bundled team uses distinct identities for each persona. Set up the shared services once; each mission then creates its own project, channel and repositories. This setup is specific to the software-team example. Custom Tack applications only need the tools they declare.
+The example uses separate persona identities. Provision the shared services and credentials once, then let the team create mission-specific work through its normal workflow.
 
-## 1. Provision the services
+## Services
 
-- **Kaneo:** a native Streamable HTTP MCP endpoint and a dedicated workspace named **Tack Software Team**.
-- **Gitea:** a Streamable HTTP MCP endpoint and an organization named `agent-workspace`. The Architect must be able to create repositories and integrate PRs; other roles need access appropriate to their duties.
-- **Mattermost:** a Streamable HTTP MCP endpoint and a team accessible to all six accounts. The Project Manager must be able to create private mission channels and add the active personas.
-- **OpenShell:** a reachable gateway for development sandboxes. See [OpenShell configuration](openshell-sandboxes.md#configuration).
-
-## 2. Create the persona accounts
-
-The example's public handles are declared in the [persona providers](../src/main/java/us/nusun/tack/example/persona). Configure matching Gitea and Mattermost accounts and use the same persona email in Kaneo and Tack.
-
-| Persona | Gitea and Mattermost username |
+| Service | Setup |
 | --- | --- |
-| Noah (Director) | `director-agent` |
-| Owen (Project Manager) | `project-manager-agent` |
-| Ethan (Product Owner) | `product-owner-agent` |
-| Avery (Architect) | `architect-agent` |
-| Miles (Developer) | `app-developer-agent` |
-| Quinn (Quality Engineer) | `qa-agent` |
+| Kaneo | A native Streamable HTTP MCP endpoint and a dedicated workspace named `Tack Software Team`. Grant the six users access to existing and future mission projects. |
+| Mattermost | A Streamable HTTP MCP endpoint and a team accessible to the six accounts. Let the Project Manager create private channels, resolve teammates and grant access. |
+| Gitea | A Streamable HTTP MCP endpoint and the source organization configured for your CF-IDP Domain, `agent-workspace` in the lab. Grant repository and protected-branch access for each role, including the Architect's integration rights and the contributors' branch or fork workflow. |
+| Developer Hub | A native MCP endpoint that exposes catalog, TechDocs, and the System, OpenAPI Specification, and Component golden paths for the assigned Domain. Give the Architect template submission and appropriate task/output access. Give other personas the catalog and documentation access needed by their profiles. |
+| OpenShift observation | A native MCP observation endpoint with effective read access to the configured build and application environments. The Architect and QA use the deployment, pipeline and Route evidence. Use the endpoint's supported MCP version when an explicit override is needed. |
+| OpenShell | A reachable 0.1.9 gateway and a Java 21/Maven sandbox image. The PM, Architect, Developer and QA use sandboxes. The Director and Product Owner opt out. [OpenShell configuration](openshell-sandboxes.md#configuration) |
 
-### Kaneo permissions and tokens
+The permissions for Tekton builds, Apicurio publication, GitOps reconciliation and runtime deployment belong to the platform. Verify the installed golden paths and their generated outputs before running the example.
 
-Grant the six Kaneo users workspace-wide access so they inherit access to existing and future mission projects. Their emails must match the corresponding `PERSONA_<NAME>_EMAIL` settings. Verify the six user IDs with `whoami` and `list_workspace_members`.
+## Accounts
 
-| Persona | Kaneo workspace permissions |
-| --- | --- |
-| Noah | Viewer |
-| Owen | Read, create and update projects; create, read, update and assign tasks; create task labels; write comments and manage relations. The provisioned Owen account owns this dedicated workspace. |
-| Ethan and Quinn | Member permissions plus `task: assign`. The provisioned workspace uses the `tack-planner` role. |
-| Avery and Miles | Member |
+Configure accounts with the handles declared by the [persona providers](../src/main/java/us/nusun/tack/example/persona). Configure each persona's email consistently across Tack, Kaneo and Developer Hub where used.
 
-Issue a separate native MCP OAuth access token as each persona using the site's
-authorization-code flow with PKCE. Kaneo 2.50.0 issues 30-day bearer tokens and
-advertises only the authorization-code grant. Rotate ahead of expiration by
-authorizing again and restarting Tack with the replacement secret. Tack sends
-the supplied bearer token directly to the native endpoint. Developer API keys
-are for other Kaneo surfaces. [Kaneo 2.50.0 MCP authorization](https://github.com/usekaneo/kaneo/blob/v2.50.0/apps/api/src/mcp/index.ts)
+| Persona | Environment prefix | Gitea handle | Mattermost username |
+| --- | --- | --- | --- |
+| Noah (Director) | `NOAH` | `director-agent` | `director-agent` |
+| Owen (Project Manager) | `OWEN` | `project-manager-agent` | `project-manager-agent` |
+| Ethan (Product Owner) | `ETHAN` | `product-owner-agent` | `product-owner-agent` |
+| Avery (Architect) | `AVERY` | `architect-agent` | `architect-agent` |
+| Miles (Developer) | `MILES` | `application-developer-agent` | `app-developer-agent` |
+| Quinn (Quality Engineer) | `QUINN` | `qa-agent` | `qa-agent` |
 
-## 3. Configure Tack
+Use one native Kaneo MCP OAuth bearer token per persona. Verify the Kaneo IDs with `whoami` and `list_workspace_members`. The Director reads. The PM manages projects, work, assignment, labels, relations and coordination. PO and QA need assignment where their routines use it, along with work and evidence editing. The Architect and Developer need access to their assignments and evidence. Renew tokens according to the site's authorization flow and configured lifetime.
 
-Use [the environment template](local-agent-identities.env.example) as the starting point for a local `.env` file. The template contains the model API keys, MCP URLs, persona emails, and per-persona tokens. Keep secrets out of source control.
+## Environment
+
+Use the [example environment file](local-agent-identities.env.example) for a gitignored local `.env`. On OpenShift, supply secrets through the deployment's configured secret references and use GitOps for deployment changes. Restart the Tack process to load rotated environment credentials.
 
 | Variable | Purpose |
 | --- | --- |
-| `KANEO_MCP_URL` | Kaneo native MCP endpoint (for example, `https://kaneo.example.com/api/mcp`) |
-| `GITEA_MCP_URL` | Gitea MCP server endpoint |
-| `MATTERMOST_MCP_URL` | Mattermost MCP server endpoint |
-| `GITEA_URL` | Base URL for sandbox Git operations |
+| `KANEO_MCP_URL`, `GITEA_MCP_URL`, `MATTERMOST_MCP_URL` | MCP endpoints for work, source, and chat |
+| `DEVELOPER_HUB_MCP_URL`, `OPENSHIFT_MCP_URL` | MCP endpoints for the portal and runtime observation |
+| `OPENSHIFT_MCP_PROTOCOL_VERSION` | Optional protocol version for the configured observer |
+| `GITEA_URL` | HTTP(S) origin used for sandbox Git credentials |
 | `PERSONA_<NAME>_EMAIL` | Persona's configured email |
-| `<NAME>_KANEO_TOKEN` | Native MCP OAuth bearer token |
-| `<NAME>_GITEA_TOKEN` | Gitea token |
-| `<NAME>_MATTERMOST_TOKEN` | Mattermost token |
+| `<NAME>_KANEO_TOKEN`, `<NAME>_MATTERMOST_TOKEN`, `<NAME>_GITEA_TOKEN` | Credentials for the native persona connections |
+| `<NAME>_DEVELOPER_HUB_MCP_TOKEN`, `<NAME>_OPENSHIFT_MCP_TOKEN` | Credentials for each persona that uses the portal or the observer |
+| `SOFTWARE_TEAM_PLATFORM_DOMAIN`, `SOFTWARE_TEAM_PLATFORM_DOCUMENTATION` | Domain reference and the platform guide the Architect should consult |
+| `SOFTWARE_TEAM_SPECTRAL_RULES_URL` | Published HTTPS ruleset used for local contract preflight |
+| `SOFTWARE_TEAM_APPLICATION_HOSTS` | Approved application host or gateway-supported host pattern for HTTPS QA |
+| `SOFTWARE_TEAM_INTERNAL_REGISTRY` | Approved HTTP Apicurio Service URL, including port and registry API base path |
+| `SOFTWARE_TEAM_REGISTRY_ADDRESS`, `SOFTWARE_TEAM_JAVA_EXECUTABLE` | Registry address allowed by policy and Java executable path in the sandbox image |
 
-Replace `<NAME>` with `NOAH`, `OWEN`, `ETHAN`, `AVERY`, `MILES`, or `QUINN`. Gitea uses `Authorization: token`, and Kaneo and Mattermost use `Authorization: Bearer`. Set `AGENT_MCP_LOG_TRANSPORT_REQUESTS=false` and `AGENT_MCP_LOG_TRANSPORT_RESPONSES=false` to avoid logging sensitive transport details. Model credentials are separate from persona credentials.
+Gitea uses `Authorization: token`. Other example MCP connections use bearer authentication. Each configured endpoint verifies its own credentials. Use the corresponding persona token variable in the table. For a platform that needs Maven arguments or JVM options to reach its internal registry, set the [OpenShell environment settings](openshell-sandboxes.md#configuration) to the deployment's approved values.
 
-On OpenShift, populate a Secret with these variables and reference it from the Tack container's `envFrom`. For example, a deployment that separates existing settings and Kaneo credentials can use:
+## Bundled inference lanes
 
-```yaml
-envFrom:
-  - secretRef:
-      name: tack
-  - secretRef:
-      name: tack-kaneo
-```
-
-Create or update the corresponding Secrets before referencing them. Restart Tack to pick up rotated credentials.
-
-## 4. Start the example
-
-Return to [getting started](../README.md#get-started). If a persona cannot find or modify an expected resource, verify its account, workspace/team membership, token, and permitted tools. See the [tool profile table](software-team.md#example-tool-profiles).
+The example registers `low-pass` and `high-pass`, with config names `low` and `high`. Both use the framework default model unless you set `LLM_LOW_ENDPOINT`, `LLM_LOW_MODEL`, `LLM_LOW_API_KEY`, or the `LLM_HIGH_` equivalents. Both default to one worker. Low-pass uses `AGENT_RUN` partitioning and high-pass uses `JOB`. Low-pass defaults to temperature `0.2`, and high-pass to `0.30`. Both set top-p to `0.90` and top-k to `20`. See the [example lane properties](../src/main/resources/application.properties) and [model sampling](model-sampling.md) for overrides.
