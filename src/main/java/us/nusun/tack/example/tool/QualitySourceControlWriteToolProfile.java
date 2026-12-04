@@ -12,24 +12,27 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String ID = "quality-source-control-write";
 
     private final GiteaMcpServer gitea;
+    private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public QualitySourceControlWriteToolProfile(
-            GiteaMcpServer gitea) {
+            GiteaMcpServer gitea, OpenShiftObservationToolProfile observations) {
         this.gitea = gitea;
+        this.observations = observations;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(observations.addTo(ToolProfile.builder(ID))
                 .mcpServer(gitea.definition())
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
+                        "pull_request_write",
                         "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
                         "list_branches", "list_commits", "get_commit",
-                        "list_pull_requests", "pull_request_read", "pull_request_write")
+                        "list_pull_requests", "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Keep QA source changes in the existing system repository.
+                        Keep QA source changes in the component repository for a generated CF-IDP System.
                         """)
                 .build());
     }
