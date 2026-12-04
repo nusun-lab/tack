@@ -18,6 +18,7 @@ import org.jboss.logging.Logger;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.run.AgentRunProjectionManager;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @ApplicationScoped
@@ -110,7 +111,9 @@ public class LlmRouteSupport {
             LOG.warnf("LLM execution rejected: %s reason=duplicate or no waiting owner", workerContext(exchange));
             return false;
         }
-        LOG.infof("LLM execution started: %s", workerContext(exchange));
+        Instant requestedAt = job.requestedAt();
+        Long queueMs = requestedAt == null ? null : Math.max(0, Duration.between(requestedAt, Instant.now()).toMillis());
+        LOG.infof("LLM execution started: %s queueMs=%s", workerContext(exchange), queueMs);
         return true;
     }
 

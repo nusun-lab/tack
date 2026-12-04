@@ -91,7 +91,7 @@ public class LlmRoute extends RouteBuilder {
                 .to("langchain4j-agent:dynamic?agentFactory=#dynamicAgentFactory")
                 .log(
                         LoggingLevel.INFO,
-                        "LLM agent pass completed: "
+                        "LLM agent pass completed: jobId=${exchangeProperty.llmJob.jobId} "
                                 + "finishReason=${header.CamelLangChain4jAgentFinishReason} "
                                 + "inputTokens=${header.CamelLangChain4jAgentInputTokenCount} "
                                 + "outputTokens=${header.CamelLangChain4jAgentOutputTokenCount} "
