@@ -73,7 +73,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
-                        .setHeader(TackHeaders.DECISION, body())
+                        .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
                     .filter(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
@@ -113,6 +113,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
                         ${header.directorRoster}
 
+                        Recent staffing rationale, when available:
+                        ${exchangeProperty.directorStaffingReason}
+
                         Staff unmet responsibilities from the mission and current evidence. Consider what each missing
                         teammate can start in parallel while other work is in flight. List teammates who can begin
                         useful work immediately before those preparing for later milestones.
@@ -122,6 +125,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Return {"agentRuns":[]} when no start is useful.
                         """))
                 .removeHeader("directorRoster")
+                .removeProperty("directorStaffingReason")
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
