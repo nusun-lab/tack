@@ -113,6 +113,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For new coverage, find an existing ready or active Product Owner Epic and compare its child
                         relations with its Gherkin. Add planned Tests with a test label, Epic subtask relation, observable
                         scenario and yourself assigned. If the Epic is missing, report the gap for the Product Owner.
+                        State the observable product behavior. Use an HTTP method or path only when it comes from the
+                        selected published contract. Leave protocol details for Test execution when the contract is unknown.
                         Reconcile affected Tests with the recorded Epic decision. Track independent acceptance requirements
                         separately and ask PO about any still in conflict.
                         Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
