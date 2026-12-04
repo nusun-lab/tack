@@ -15,9 +15,6 @@ import us.nusun.tack.framework.routine.TackHeaders;
 
 import java.util.List;
 
-import static org.apache.camel.builder.PredicateBuilder.and;
-import static org.apache.camel.builder.PredicateBuilder.or;
-
 @ApplicationScoped
 public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/project-manager";
@@ -229,20 +226,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
-                .to("direct:pm-planning-loop")
-                .to("direct:pm-awareness")
+                .to("direct:pm-planning")
                 .to("tack:thought-exit?name=pm-planning-focus");
-
-        from("direct:pm-planning-loop")
-                .routeId("pm-planning-loop")
-                .setProperty("pmPlanningIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("pmPlanningIterations").isLessThan(5),
-                        or(exchangeProperty("pmPlanningIterations").isEqualTo(0),
-                            exchangeProperty("act.pm-planning.durableProgress").isEqualTo(true))))
-                    .setProperty("pmPlanningIterations",
-                            simple("${exchangeProperty.pmPlanningIterations}++", Integer.class))
-                    .to("direct:pm-planning")
-                .end();
 
         from("direct:pm-planning")
                 .routeId("pm-planning")
@@ -251,9 +236,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
-                        Use the Architect's repository map to create or refine only missing implementation Stories.
-                        A behavior Story targets its provider. If that source is still unverified, leave the repository
-                        undecided and record the gap. Repair a stale locator on the existing Story once verified.
+                        Create or refine missing Stories around behavior that can be exercised through its provider.
+                        Include enabling implementation in its first consuming Story unless it must land independently.
+                        If the owning repository is unverified, record the gap and repair the locator once established.
                         Create each Story planned with its story label and one subtask relation from the Epic. Record repository
                         and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
