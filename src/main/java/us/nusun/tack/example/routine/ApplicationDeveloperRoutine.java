@@ -139,8 +139,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         to distinguish reconciliation, new review feedback, and active coding. A merged Defect awaiting QA
                         is a handoff until concrete retest evidence requires more repair. Check recent targeted chat for
                         actionable technical questions or feedback, including specific Done Stories whose closure is disputed.
-                        Preserve the exact task and its owning repository. Record actionable work for the implementation
-                        focus, which has its own sandbox and source-write tools.
+                        Once an actionable source task and its owning repository are verified, return those locators and
+                        finish. The implementation focus opens the checkout with its sandbox and source-write tools.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -303,8 +303,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("developerImplementationCycle",
                             simple("${exchangeProperty.developerImplementationCycle}++", Integer.class))
                     .setProperty("devImplementationStepProgress", constant(false))
-                    .setProperty("decision.developer-has-valid-task-context.result", constant("no"))
-                    .setProperty("decision.developer-is-topology-investigation.result", constant("no"))
+                    .setProperty("decision.developer-work-kind.result", constant("blocked"))
                     .setProperty("act.dev-delivery-step.interrupted", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
@@ -312,22 +311,19 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Can the Developer advance this assigned Story or Defect? For behavior implementation, require
-                            a verified owning source repository. A contract repository can establish the interface but is
-                            not the provider. If the owner is unknown or conflicts with the Story, resolve that before
-                            implementation. For an explicit topology investigation, use the exact question and affected work.
+                            Choose how to advance the assigned Story or Defect from the verified task context.
+                            - source: a behavior change with concrete acceptance criteria and a verified owning provider
+                              repository.
+                            - investigation: the task explicitly asks for evidence on an exact technical sequencing or
+                              integration question and identifies the affected work.
+                            - blocked: the task context is missing or conflicting, including an unknown source owner or
+                              an implementation task aimed at the contract repository.
                             """))
-                    .to("tack:decide?id=developer-has-valid-task-context")
+                    .to("tack:decide?id=developer-work-kind&choices=source,investigation,blocked")
                     .choice()
-                        .when(exchangeProperty("decision.developer-has-valid-task-context.result").isEqualTo("yes"))
-                            .setHeader(TackHeaders.PROMPT, constant("""
-                                    Is this selected implementation child explicitly a topology investigation rather than normal
-                                    source delivery? Answer yes only when current task description clearly asks for evidence
-                                    gathering and an exact technical sequencing/integration question.
-                                    """))
-                            .to("tack:decide?id=developer-is-topology-investigation")
+                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                             .choice()
-                                .when(exchangeProperty("decision.developer-is-topology-investigation.result").isEqualTo("yes"))
+                                .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("investigation"))
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                             Investigate only source/docs/affected Kaneo work needed to answer the exact topology question.
                                             Trace referenced dependencies and source boundaries. Do not change source merely to create
