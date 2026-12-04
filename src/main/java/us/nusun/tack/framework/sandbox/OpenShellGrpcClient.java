@@ -55,6 +55,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 @ApplicationScoped
@@ -157,6 +158,7 @@ public class OpenShellGrpcClient {
     private final Duration provisionTimeout;
     private final int execTimeoutSeconds;
     private final String sandboxImage;
+    private final Map<String, PendingPolicy> pendingAdmissionPolicies = new ConcurrentHashMap<>();
 
     public OpenShellGrpcClient(
             @ConfigProperty(name = "agent.sandbox.openshell.enabled", defaultValue = "false") boolean enabled,
@@ -202,14 +204,18 @@ public class OpenShellGrpcClient {
                 if (status.getCode() == Status.Code.NOT_FOUND) {
                     return Optional.empty();
                 }
-                int backoffMs = attempt * 100;
-                if (attempt == 3 || status.getCode() != Status.Code.INTERNAL || status.getDescription() == null
-                        || !status.getDescription().contains("(code: 5) database is locked")
-                        || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs) {
+                boolean unavailable = status.getCode() == Status.Code.UNAVAILABLE;
+                int backoffMs = unavailable ? 500 << Math.min(attempt - 1, 4) : attempt * 100;
+                if (unavailable && (attempt >= 6 || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs)) {
+                    throw new SandboxAdmissionDeferredException("OpenShell failed to get sandbox " + name + ": " + status, e);
+                }
+                if (!unavailable && (attempt >= 3 || !isWorkspaceDatabaseLocked(status)
+                        || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs)) {
                     throw failure("get sandbox " + name, e);
                 }
                 System.getLogger(OpenShellGrpcClient.class.getName()).log(System.Logger.Level.WARNING,
-                        "OpenShell workspace lookup locked sandbox={0} attempt={1}; retrying read", name, attempt);
+                        "OpenShell sandbox lookup temporarily failed sandbox={0} attempt={1} code={2}; retrying read",
+                        name, attempt, status.getCode());
                 try {
                     Thread.sleep(backoffMs);
                 } catch (InterruptedException interrupted) {
@@ -476,8 +482,23 @@ public class OpenShellGrpcClient {
             rules.add(gitRule(git));
         }
         String name = sandbox.getMetadata().getName();
-        awaitPolicyLoaded(name, updateNetworkRules(name, rules, "admission"));
+        String id = sandbox.getMetadata().getId();
+        // A successful policy write returns a version. Resume observing it after a transport failure.
+        var pending = pendingAdmissionPolicies.compute(id, (key, previous) ->
+                previous != null && previous.rules().equals(rules) ? previous
+                        : new PendingPolicy(List.copyOf(rules), updateNetworkRules(name, rules, "admission")));
+        try {
+            awaitPolicyLoaded(name, pending.version());
+        } catch (SandboxAdmissionDeferredException deferred) {
+            throw deferred;
+        } catch (RuntimeException failure) {
+            pendingAdmissionPolicies.remove(id, pending);
+            throw failure;
+        }
+        pendingAdmissionPolicies.remove(id, pending);
     }
+
+    private record PendingPolicy(List<NetworkPolicyRule> rules, int version) {}
 
     private int updateNetworkRules(String sandboxName, List<NetworkPolicyRule> rules, String egress) {
         var request = UpdateConfigRequest.newBuilder().setSandbox(sandboxName).setWorkspaceScope(WORKSPACE_SCOPE);
@@ -575,13 +596,15 @@ public class OpenShellGrpcClient {
 
     private void awaitPolicyLoaded(String sandboxName, int version) {
         Deadline deadline = Deadline.after(controlTimeout.toNanos(), TimeUnit.NANOSECONDS);
+        var request = GetSandboxPolicyStatusRequest.newBuilder()
+                .setSandbox(sandboxName)
+                .setVersion(version)
+                .setWorkspaceScope(WORKSPACE_SCOPE)
+                .build();
+        long pauseMillis = 100;
         while (!deadline.isExpired()) {
             try {
-                var response = stub.withDeadline(deadline).getSandboxPolicyStatus(GetSandboxPolicyStatusRequest.newBuilder()
-                        .setSandbox(sandboxName)
-                        .setVersion(version)
-                        .setWorkspaceScope(WORKSPACE_SCOPE)
-                        .build());
+                var response = stub.withDeadline(deadline).getSandboxPolicyStatus(request);
                 PolicyStatus status = response.getRevision().getStatus();
                 if (status == PolicyStatus.POLICY_STATUS_FAILED) {
                     throw new IllegalStateException("OpenShell failed to load policy version " + version
@@ -590,16 +613,37 @@ public class OpenShellGrpcClient {
                 if (status == PolicyStatus.POLICY_STATUS_LOADED || response.getActiveVersion() >= version) {
                     return;
                 }
-                Thread.sleep(100);
+                pauseMillis = 100;
             } catch (StatusRuntimeException e) {
-                throw failure("check policy status for sandbox " + sandboxName, e);
+                Status status = e.getStatus();
+                if (status.getCode() == Status.Code.UNAVAILABLE || status.getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                    throw new SandboxAdmissionDeferredException("Unable to verify OpenShell policy version "
+                            + version + " for " + sandboxName + ": " + status, e);
+                }
+                if (!isWorkspaceDatabaseLocked(status)) {
+                    throw failure("check policy status for sandbox " + sandboxName, e);
+                }
+                if (pauseMillis == 100) {
+                    System.getLogger(OpenShellGrpcClient.class.getName()).log(System.Logger.Level.WARNING,
+                            "OpenShell policy status lookup locked sandbox={0}; retrying read", sandboxName);
+                }
+                pauseMillis = Math.min(1000, pauseMillis * 2);
+            }
+            try {
+                TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(pauseMillis),
+                        deadline.timeRemaining(TimeUnit.NANOSECONDS)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted waiting for OpenShell policy load", e);
             }
         }
-        throw new IllegalStateException("Timed out waiting for OpenShell policy version " + version
-                + " to load for sandbox " + sandboxName);
+        throw new SandboxAdmissionDeferredException("Timed out waiting for OpenShell policy version " + version
+                + " to load for sandbox " + sandboxName, null);
+    }
+
+    private static boolean isWorkspaceDatabaseLocked(Status status) {
+        return status.getCode() == Status.Code.INTERNAL && status.getDescription() != null
+                && status.getDescription().contains("(code: 5) database is locked");
     }
 
     OpenShellGrpc.OpenShellBlockingStub controlStub() {

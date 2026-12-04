@@ -151,6 +151,9 @@ public class PersonaSandboxManager {
                     + (stage.equals("readiness") ? "" : OpenShellGrpcClient.describe(sandbox) + " ")
                     + e.getMessage();
             LOG.warn(message);
+            if (e instanceof SandboxAdmissionDeferredException) {
+                throw new SandboxAdmissionDeferredException(message, e);
+            }
             throw new IllegalStateException(message, e);
         }
     }

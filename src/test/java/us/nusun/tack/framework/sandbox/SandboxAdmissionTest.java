@@ -69,6 +69,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -100,6 +101,46 @@ class SandboxAdmissionTest {
             gateway.failDispatchedExecution = true;
             assertThrows(IllegalStateException.class, () -> fixture.openshell.exec("sandbox", "true", "/sandbox"));
             assertEquals(3, gateway.commands.get());
+        }
+    }
+
+    @Test
+    void transientGatewayOutageRetriesTheReadBeforeAdmittingTheChildRun() throws Exception {
+        Gateway gateway = new Gateway();
+        try (var fixture = new Fixture(gateway, 10)) {
+            gateway.unavailableLookups.set(12);
+            var failed = fixture.admit(false).getException();
+            var unavailable = assertInstanceOf(SandboxAdmissionDeferredException.class, failed);
+            assertTrue(unavailable.getMessage().contains("UNAVAILABLE"));
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertEquals(0, gateway.creates.get());
+
+            int previousLookups = gateway.lookups.get();
+            gateway.unavailableLookups.set(1);
+            assertNull(fixture.admit(false).getException());
+            assertEquals(previousLookups + 2, gateway.lookupsAtCreation.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
+        }
+    }
+
+    @Test
+    void resumesPolicyObservationWithoutWritingAnotherRevisionOrSchedulingTwice() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.policyReadTimeouts.set(1);
+        try (var fixture = new Fixture(gateway, 10)) {
+            var failure = assertInstanceOf(SandboxAdmissionDeferredException.class, fixture.admit(false).getException());
+            assertTrue(failure.getMessage().contains("DEADLINE_EXCEEDED"));
+            assertEquals(1, gateway.policyWrites.get());
+            assertEquals(1, gateway.creates.get());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+
+            assertNull(fixture.admit(false).getException());
+            assertEquals(1, gateway.policyWrites.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
         }
     }
 
@@ -137,10 +178,11 @@ class SandboxAdmissionTest {
     }
 
     @Test
-    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGit() throws Exception {
+    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGitAcrossTransientStatusLocks() throws Exception {
         for (boolean initial : List.of(true, false)) {
             Gateway gateway = new Gateway();
             gateway.gatePreparation = true;
+            gateway.policyStatusLocks.set(1);
             try (var fixture = new Fixture(gateway, 10);
                  var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 var request = executor.submit(() -> fixture.admit(initial));
@@ -321,7 +363,12 @@ class SandboxAdmissionTest {
         private final AtomicInteger creates = new AtomicInteger();
         private final AtomicInteger watches = new AtomicInteger();
         private final AtomicInteger lookups = new AtomicInteger();
+        private final AtomicInteger lookupsAtCreation = new AtomicInteger();
         private final AtomicInteger lookupLocks = new AtomicInteger();
+        private final AtomicInteger unavailableLookups = new AtomicInteger();
+        private final AtomicInteger policyStatusLocks = new AtomicInteger();
+        private final AtomicInteger policyReadTimeouts = new AtomicInteger();
+        private final AtomicInteger policyWrites = new AtomicInteger();
         private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
         private final AtomicInteger providerCreations = new AtomicInteger();
@@ -348,6 +395,10 @@ class SandboxAdmissionTest {
         @Override
         public void getSandbox(GetSandboxRequest request, StreamObserver<SandboxResponse> response) {
             lookups.incrementAndGet();
+            if (unavailableLookups.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.UNAVAILABLE.withDescription("gateway readiness").asRuntimeException());
+                return;
+            }
             if (lookupLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
                 response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
                         .asRuntimeException());
@@ -364,6 +415,7 @@ class SandboxAdmissionTest {
         @Override
         public void createSandbox(CreateSandboxRequest request, StreamObserver<SandboxResponse> response) {
             creates.incrementAndGet();
+            lookupsAtCreation.set(lookups.get());
             sandbox = Sandbox.newBuilder()
                     .setMetadata(ObjectMeta.newBuilder().setId("gateway-id").setName(request.getName()))
                     .setSpec(request.getSpec())
@@ -447,12 +499,22 @@ class SandboxAdmissionTest {
 
         @Override
         public void updateConfig(UpdateConfigRequest request, StreamObserver<UpdateConfigResponse> response) {
+            policyWrites.incrementAndGet();
             request.getMergeOperationsList().forEach(operation -> rules.add(operation.getAddRule().getRuleName()));
             send(response, UpdateConfigResponse.newBuilder().setVersion(rules.size()).build());
         }
 
         @Override
         public void getSandboxPolicyStatus(GetSandboxPolicyStatusRequest request, StreamObserver<GetSandboxPolicyStatusResponse> response) {
+            if (policyReadTimeouts.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.DEADLINE_EXCEEDED.withDescription("policy read deadline").asRuntimeException());
+                return;
+            }
+            if (policyStatusLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
+                        .asRuntimeException());
+                return;
+            }
             if (gatePreparation) {
                 packages.block();
             }
