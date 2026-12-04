@@ -65,8 +65,8 @@ public class LlmRoute extends RouteBuilder {
                 .doFinally()
                     .bean(routeSupport, "discardReply")
                 .end()
-                .bean(routeSupport, "logModelResponse")
                 .bean(routeSupport, "validateResponseSchema")
+                .bean(routeSupport, "logModelResponse")
                 .validate(body().isInstanceOf(LlmJobResult.class));
 
         for (InferenceLaneDefinition lane : lanes.allLanes()) {

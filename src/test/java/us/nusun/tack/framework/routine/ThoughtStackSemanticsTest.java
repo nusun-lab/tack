@@ -20,6 +20,24 @@ class ThoughtStackSemanticsTest {
     }
 
     @Test
+    void nextValidSynthesisCanVerifyReferencesFromDeferredActEvidence() {
+        var stack = new ThoughtStack();
+        var frame = new ThoughtFrame("p", "parent", 100, "previous thought");
+        stack.push(frame);
+        var receipt = ToolExecutionResultMessage.builder().id("one").toolName("publish")
+                .text("Published release-53").isError(false).build();
+        stack.deferAct(frame, "publish", "Verified: Published release-53", new ActionEvidence(List.of(receipt)));
+        assertEquals(frame, stack.leaf());
+        assertTrue(stack.deferredContext().contains("release-53"));
+
+        var collected = new ActSynthesisResult("Release published", "Verified release", "NOOP",
+                false, 1.0, List.of(new ActSynthesisResult.IdentifierCandidate("release", "release-53")), List.of());
+        stack.synthesize(frame, collected, ActionEvidence.EMPTY, Instant.now());
+        assertEquals("release-53", stack.leaf().identifiers().getFirst().value());
+        assertTrue(stack.deferredContext().isEmpty());
+    }
+
+    @Test
     void rewriteUpdatesExistingFrameAndBoundsContentToTokenBudget() {
         ThoughtStack stack = new ThoughtStack();
         Instant old = Instant.parse("2026-01-01T00:00:00Z");

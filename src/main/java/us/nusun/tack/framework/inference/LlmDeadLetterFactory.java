@@ -2,6 +2,7 @@ package us.nusun.tack.framework.inference;
 
 import static us.nusun.tack.framework.FrameworkText.firstNonBlank;
 
+import dev.langchain4j.exception.RetriableException;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.Exchange;
 import us.nusun.tack.framework.inference.lane.InferenceLaneDefinition;
@@ -36,7 +37,20 @@ public class LlmDeadLetterFactory {
         var job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
         Instant startedAt = exchange.getProperty("llmStartedAt", Instant.class);
         return LlmJobResult.failed(job, modelId(exchange), failureMessage(failure, "Unknown LLM worker failure"), null,
-                startedAt == null ? job.requestedAt() : startedAt);
+                startedAt == null ? job.requestedAt() : startedAt, LlmRouteSupport.providerDiagnostics(exchange),
+                classify(failure));
+    }
+
+    private static LlmJobResult.FailureKind classify(Throwable failure) {
+        for (Throwable cause = failure; cause != null && cause.getCause() != cause; cause = cause.getCause()) {
+            if (cause instanceof LlmRouteSupport.EmptyAgentResponseException) {
+                return LlmJobResult.FailureKind.EMPTY_RESPONSE;
+            }
+            if (cause instanceof RetriableException || cause instanceof java.net.http.HttpTimeoutException) {
+                return LlmJobResult.FailureKind.TRANSIENT_PROVIDER;
+            }
+        }
+        return null;
     }
 
     public String contextSummary(Exchange exchange) {
