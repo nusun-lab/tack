@@ -170,8 +170,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         verified System. If none is known, choose a name that describes the product and look up that exact
                         System. If absent, fetch system-golden-path metadata, submit it in the admitted Domain, and retain
                         the receipt before starting contract work. Follow generated PRs in the repositories they link.
-                        Use exact template catalog names for metadata, including openapi-specification-golden-path and
-                        component-golden-path.
+                        Before submitting a template, call fetch-template-metadata with its exact catalog name, for
+                        example {"name":"component-golden-path"}. If submission fails, compare the input with that
+                        schema before retrying, including when the error only gives an HTTP status.
                         Consult %s for platform guidance. If TechDocs is unavailable, read its source through Gitea.
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
