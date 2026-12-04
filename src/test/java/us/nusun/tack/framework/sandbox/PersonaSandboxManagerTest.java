@@ -23,6 +23,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class PersonaSandboxManagerTest {
 
     @Test
+    void skipsSandboxAdmissionForAPersonaWithoutShellAccess() {
+        FakeOpenShellClient openshell = new FakeOpenShellClient();
+        PersonaSandboxManager manager = new PersonaSandboxManager(openshell, null, null, "");
+        Mission mission = mission("mission-a");
+        Persona coordinator = Persona.builder("coordinator").withoutSandbox().build();
+        AgentRun run = run("run-1", mission, coordinator);
+
+        manager.ensureReady(mission, coordinator, run);
+
+        assertNull(run.sandboxName());
+        assertNull(manager.tool("existing", coordinator));
+        assertEquals(0, openshell.createCalls);
+    }
+
+    @Test
     void reusesOneSandboxAcrossAgentRunsForTheSameMissionAndPersona() {
         FakeOpenShellClient openshell = new FakeOpenShellClient();
         PersonaSandboxManager manager = new PersonaSandboxManager(openshell, null, null, "");

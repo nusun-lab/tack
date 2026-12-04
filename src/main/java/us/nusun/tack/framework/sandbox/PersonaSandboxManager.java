@@ -53,11 +53,13 @@ public class PersonaSandboxManager {
         if (mission == null || persona == null || run == null) {
             throw new IllegalArgumentException("Mission, persona, and AgentRun are required for sandbox admission");
         }
-        run.sandboxName(provision(mission, persona, run));
+        if (persona.sandboxRequired()) {
+            run.sandboxName(provision(mission, persona, run));
+        }
     }
 
     public SandboxExecTool tool(String sandboxName, Persona persona) {
-        if (!openshell.enabled() || sandboxName == null || sandboxName.isBlank()) {
+        if (!openshell.enabled() || !persona.sandboxRequired() || sandboxName == null || sandboxName.isBlank()) {
             return null;
         }
         return new SandboxExecTool(openshell, sandboxName, persona, logTokens);
