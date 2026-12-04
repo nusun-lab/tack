@@ -19,37 +19,37 @@ import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.run.MissionRequest;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.AttachSandboxProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.AttachSandboxProviderResponse;
-import us.nusun.tack.framework.sandbox.grpc.CreateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.CreateSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxEvent;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxExit;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderProfileRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxPolicyStatusRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxPolicyStatusResponse;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.NetworkEndpoint;
-import us.nusun.tack.framework.sandbox.grpc.ObjectMeta;
-import us.nusun.tack.framework.sandbox.grpc.OpenShellGrpc;
-import us.nusun.tack.framework.sandbox.grpc.PolicyStatus;
-import us.nusun.tack.framework.sandbox.grpc.Provider;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfile;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileResponse;
-import us.nusun.tack.framework.sandbox.grpc.ProviderResponse;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
-import us.nusun.tack.framework.sandbox.grpc.SandboxCondition;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPhase;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPolicyRevision;
-import us.nusun.tack.framework.sandbox.grpc.SandboxResponse;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStatus;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStreamEvent;
-import us.nusun.tack.framework.sandbox.grpc.UpdateConfigRequest;
-import us.nusun.tack.framework.sandbox.grpc.UpdateConfigResponse;
-import us.nusun.tack.framework.sandbox.grpc.UpdateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.WatchSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.AttachSandboxProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.AttachSandboxProviderResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxExit;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderProfileRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxPolicyStatusRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxPolicyStatusResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEndpoint;
+import us.nusun.tack.framework.sandbox.grpc.data.ObjectMeta;
+import us.nusun.tack.framework.sandbox.grpc.api.OpenShellGrpc;
+import us.nusun.tack.framework.sandbox.grpc.api.PolicyStatus;
+import us.nusun.tack.framework.sandbox.grpc.data.Provider;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfile;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxCondition;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPhase;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPolicyRevision;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStatus;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStreamEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateConfigRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateConfigResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.WatchSandboxRequest;
 import us.nusun.tack.framework.run.AgentRunStore;
 import us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport;
 import us.nusun.tack.framework.tests.support.FrameworkFixtures;
@@ -215,7 +215,7 @@ class SandboxAdmissionTest {
 
             gateway.markReady();
             gateway.failPolicy = true;
-            assertFailure(fixture, true, "stage=developer package policy", "test policy rejection");
+            assertFailure(fixture, true, "stage=network policy", "test policy rejection");
             assertEquals(0, gateway.gitExecutions.get());
 
             gateway.failPolicy = false;
@@ -376,6 +376,8 @@ class SandboxAdmissionTest {
 
         @Override
         public void watchSandbox(WatchSandboxRequest request, StreamObserver<SandboxStreamEvent> response) {
+            assertEquals("default", request.getWorkspaceScope().getWorkspace());
+            assertEquals(sandbox.getMetadata().getName(), request.getSandbox());
             if (keepReadyWatchOpen) {
                 ((ServerCallStreamObserver<SandboxStreamEvent>) response).setOnCancelHandler(watchCancelled::countDown);
             }
@@ -451,7 +453,7 @@ class SandboxAdmissionTest {
 
         @Override
         public void getSandboxPolicyStatus(GetSandboxPolicyStatusRequest request, StreamObserver<GetSandboxPolicyStatusResponse> response) {
-            if (gatePreparation && !rules.contains("tack-gitea")) {
+            if (gatePreparation) {
                 packages.block();
             }
             var revision = SandboxPolicyRevision.newBuilder().setStatus(PolicyStatus.POLICY_STATUS_LOADED);
@@ -463,7 +465,8 @@ class SandboxAdmissionTest {
 
         @Override
         public void execSandbox(ExecSandboxRequest request, StreamObserver<ExecSandboxEvent> response) {
-            if ("s-1".equals(request.getSandboxId())) {
+            assertEquals("default", request.getWorkspaceScope().getWorkspace());
+            if ("sandbox".equals(request.getSandbox())) {
                 commands.incrementAndGet();
                 if (failDispatchedExecution) {
                     response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")

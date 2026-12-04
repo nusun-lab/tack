@@ -1,18 +1,22 @@
 package us.nusun.tack.framework.sandbox;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
 import us.nusun.tack.framework.run.AgentRun;
 
 import java.net.URI;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +33,7 @@ public class PersonaSandboxManager {
     private final String configuredGiteaUrl;
     private final Object giteaProfileLock = new Object();
     private volatile String installedGiteaProfileEndpoint;
+    @Inject Instance<SandboxNetworkAccess> networkAccess;
 
     public PersonaSandboxManager(
             OpenShellGrpcClient openshell,
@@ -110,10 +115,16 @@ public class PersonaSandboxManager {
             LOG.infof("OpenShell sandbox ready %s elapsedMs=%d timeoutSeconds=%d %s",
                     context, elapsedMillis(stageStarted), timeout.toSeconds(), OpenShellGrpcClient.describe(sandbox));
 
-            stage = "developer package policy";
+            stage = "network policy";
             stageStarted = System.nanoTime();
             timeout = openshell.controlTimeout();
-            openshell.authorizeDeveloperPackages(sandboxName);
+            var rules = new ArrayList<NetworkPolicyRule>();
+            if (networkAccess != null) {
+                for (SandboxNetworkAccess policy : networkAccess) {
+                    rules.addAll(policy.rules());
+                }
+            }
+            openshell.authorizeSandboxEgress(sandbox, rules, endpoint);
 
             if (providerName != null) {
                 if (!sandbox.getSpec().getProvidersList().contains(providerName)) {
@@ -121,10 +132,6 @@ public class PersonaSandboxManager {
                     stageStarted = System.nanoTime();
                     openshell.attachProvider(sandboxName, providerName);
                 }
-                stage = "Git network policy";
-                stageStarted = System.nanoTime();
-                openshell.authorizeGit(sandboxName, endpoint);
-
                 stage = "Git identity and credentials";
                 stageStarted = System.nanoTime();
                 timeout = openshell.execTimeout();

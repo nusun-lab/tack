@@ -8,45 +8,49 @@ import io.grpc.stub.ClientCalls;
 import io.quarkus.grpc.GrpcClient;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import us.nusun.tack.framework.sandbox.grpc.AddNetworkRule;
-import us.nusun.tack.framework.sandbox.grpc.AttachSandboxProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.CreateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.CreateSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxEvent;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.FilesystemPolicy;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderProfileRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxPolicyStatusRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.ImportProviderProfilesRequest;
-import us.nusun.tack.framework.sandbox.grpc.LandlockPolicy;
-import us.nusun.tack.framework.sandbox.grpc.NetworkBinary;
-import us.nusun.tack.framework.sandbox.grpc.NetworkEndpoint;
-import us.nusun.tack.framework.sandbox.grpc.NetworkPolicyRule;
-import us.nusun.tack.framework.sandbox.grpc.ObjectMeta;
-import us.nusun.tack.framework.sandbox.grpc.OpenShellGrpc;
-import us.nusun.tack.framework.sandbox.grpc.PolicyMergeOperation;
-import us.nusun.tack.framework.sandbox.grpc.PolicyStatus;
-import us.nusun.tack.framework.sandbox.grpc.Provider;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfile;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileCategory;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileCredential;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileDiscovery;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileImportItem;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPhase;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPolicy;
-import us.nusun.tack.framework.sandbox.grpc.SandboxSpec;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStreamEvent;
-import us.nusun.tack.framework.sandbox.grpc.SandboxTemplate;
-import us.nusun.tack.framework.sandbox.grpc.UpdateConfigRequest;
-import us.nusun.tack.framework.sandbox.grpc.UpdateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.WatchSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.AddNetworkRule;
+import us.nusun.tack.framework.sandbox.grpc.api.AttachSandboxProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.policy.FilesystemPolicy;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderProfileRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxPolicyStatusRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ImportProviderProfilesRequest;
+import us.nusun.tack.framework.sandbox.grpc.policy.LandlockPolicy;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkBinary;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEndpoint;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.data.ObjectMeta;
+import us.nusun.tack.framework.sandbox.grpc.data.WorkspaceSelector;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkAccessPreset;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEnforcementMode;
+import us.nusun.tack.framework.sandbox.grpc.api.OpenShellGrpc;
+import us.nusun.tack.framework.sandbox.grpc.api.PolicyMergeOperation;
+import us.nusun.tack.framework.sandbox.grpc.api.PolicyStatus;
+import us.nusun.tack.framework.sandbox.grpc.data.Provider;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfile;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileCategory;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileCredential;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileDiscovery;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileImportItem;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPhase;
+import us.nusun.tack.framework.sandbox.grpc.policy.SandboxPolicy;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxSpec;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStreamEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxTemplate;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateConfigRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.WatchSandboxRequest;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +59,8 @@ import java.util.concurrent.TimeUnit;
 
 @ApplicationScoped
 public class OpenShellGrpcClient {
-    static final String WORKSPACE = "default";
+    private static final String WORKSPACE = "default";
+    static final WorkspaceSelector WORKSPACE_SCOPE = WorkspaceSelector.newBuilder().setWorkspace(WORKSPACE).build();
     private static final List<String> DEVELOPER_PACKAGE_HOSTS = List.of(
             "repo.maven.apache.org",
             "maven.repository.redhat.com",
@@ -187,7 +192,7 @@ public class OpenShellGrpcClient {
 
     public Optional<Sandbox> getSandbox(String name) {
         Deadline deadline = Deadline.after(controlTimeout.toNanos(), TimeUnit.NANOSECONDS);
-        var request = GetSandboxRequest.newBuilder().setName(name).setWorkspace(WORKSPACE).build();
+        var request = GetSandboxRequest.newBuilder().setName(name).setWorkspaceScope(WORKSPACE_SCOPE).build();
         for (int attempt = 1; ; attempt++) {
             try {
                 var response = stub.withDeadline(deadline).getSandbox(request);
@@ -234,7 +239,7 @@ public class OpenShellGrpcClient {
         try {
             created = controlStub().createSandbox(CreateSandboxRequest.newBuilder()
                     .setName(name)
-                    .setWorkspace(WORKSPACE)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .setSpec(spec)
                     .putAllLabels(labels == null ? Map.of() : labels)
                     .build()).getSandbox();
@@ -271,11 +276,12 @@ public class OpenShellGrpcClient {
     public SandboxExecResult exec(String sandboxName, String command, String workdir) {
         Sandbox sandbox = requireReady(sandboxName);
         ExecSandboxRequest request = ExecSandboxRequest.newBuilder()
-                .setSandboxId(sandbox.getMetadata().getId())
+                .setSandbox(sandbox.getMetadata().getName())
+                .setWorkspaceScope(WORKSPACE_SCOPE)
                 .addAllCommand(List.of("/bin/sh", "-lc", EXEC_ENVIRONMENT + command))
                 .putAllEnvironment(SANDBOX_ENVIRONMENT)
                 .setWorkdir(workdir == null || workdir.isBlank() ? "/sandbox" : workdir)
-                .setTimeoutSeconds(execTimeoutSeconds)
+                .setExecutionTimeout(com.google.protobuf.Duration.newBuilder().setSeconds(execTimeoutSeconds))
                 .setTty(false)
                 .build();
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
@@ -309,7 +315,7 @@ public class OpenShellGrpcClient {
         try {
             ProviderProfile existing = controlStub().getProviderProfile(GetProviderProfileRequest.newBuilder()
                     .setId(profileId)
-                    .setWorkspace(WORKSPACE)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .build()).getProfile();
             validateProfileEndpoint(profileId, existing, endpoint);
             return;
@@ -337,18 +343,17 @@ public class OpenShellGrpcClient {
                         .addPorts(endpoint.port())
                         .setPath("/**")
                         .setProtocol("rest")
-                        .setEnforcement("enforce")
-                        .setAccess("full")
+                        .setEnforcement(NetworkEnforcementMode.NETWORK_ENFORCEMENT_MODE_ENFORCE)
+                        .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)
                         .build())
                 .addBinaries(NetworkBinary.newBuilder().setPath("/usr/bin/git").build())
                 .setDiscovery(ProviderProfileDiscovery.newBuilder().addCredentials("token").build())
                 .build();
         try {
             var response = controlStub().importProviderProfiles(ImportProviderProfilesRequest.newBuilder()
-                    .setWorkspace(WORKSPACE)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .addProfiles(ProviderProfileImportItem.newBuilder()
                             .setProfile(profile)
-                            .setSource("tack")
                             .build())
                     .build());
             if (!response.getImported()) {
@@ -362,7 +367,7 @@ public class OpenShellGrpcClient {
             if (e.getStatus().getCode() == Status.Code.ALREADY_EXISTS) {
                 ProviderProfile existing = controlStub().getProviderProfile(GetProviderProfileRequest.newBuilder()
                         .setId(profileId)
-                        .setWorkspace(WORKSPACE)
+                        .setWorkspaceScope(WORKSPACE_SCOPE)
                         .build()).getProfile();
                 validateProfileEndpoint(profileId, existing, endpoint);
                 return;
@@ -383,8 +388,8 @@ public class OpenShellGrpcClient {
                     .build();
             try {
                 controlStub().updateProvider(UpdateProviderRequest.newBuilder()
-                        .setProvider(provider)
-                        .setWorkspace(WORKSPACE)
+                        .setProvider(provider.toBuilder().clearCredentialHandles())
+                        .setWorkspaceScope(WORKSPACE_SCOPE)
                         .build());
             } catch (StatusRuntimeException e) {
                 throw failure("update provider " + name, e);
@@ -398,8 +403,8 @@ public class OpenShellGrpcClient {
                     .build();
             try {
                 controlStub().createProvider(CreateProviderRequest.newBuilder()
-                        .setProvider(provider)
-                        .setWorkspace(WORKSPACE)
+                        .setProvider(provider.toBuilder().clearCredentialHandles())
+                        .setWorkspaceScope(WORKSPACE_SCOPE)
                         .build());
             } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() != Status.Code.ALREADY_EXISTS) {
@@ -413,9 +418,9 @@ public class OpenShellGrpcClient {
     public void attachProvider(String sandboxName, String providerName) {
         try {
             controlStub().attachSandboxProvider(AttachSandboxProviderRequest.newBuilder()
-                    .setSandboxName(sandboxName)
-                    .setProviderName(providerName)
-                    .setWorkspace(WORKSPACE)
+                    .setSandbox(sandboxName)
+                    .setProvider(providerName)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .build());
         } catch (StatusRuntimeException e) {
             throw failure("attach provider " + providerName + " to sandbox " + sandboxName, e);
@@ -423,6 +428,10 @@ public class OpenShellGrpcClient {
     }
 
     public void authorizeDeveloperPackages(String sandboxName) {
+        awaitPolicyLoaded(sandboxName, updateNetworkRules(sandboxName, List.of(developerPackageRule()), "developer package"));
+    }
+
+    private static NetworkPolicyRule developerPackageRule() {
         NetworkPolicyRule.Builder rule = NetworkPolicyRule.newBuilder()
                 .setName("tack-developer-packages")
                 .addBinaries(NetworkBinary.newBuilder().setPath("/**").build());
@@ -432,54 +441,62 @@ public class OpenShellGrpcClient {
                     .setPort(443)
                     .addPorts(443)
                     .setProtocol("rest")
-                    .setEnforcement("enforce")
-                    .setAccess("full")
+                    .setEnforcement(NetworkEnforcementMode.NETWORK_ENFORCEMENT_MODE_ENFORCE)
+                    .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)
                     .setAllowEncodedSlash("registry.npmjs.org".equals(host))
                     .build());
         }
-        applyNetworkRule(sandboxName, rule.build(), "developer package");
+        return rule.build();
     }
 
     public void authorizeGit(String sandboxName, Endpoint endpoint) {
-        NetworkPolicyRule rule = NetworkPolicyRule.newBuilder()
+        awaitPolicyLoaded(sandboxName, updateNetworkRules(sandboxName, List.of(gitRule(endpoint)), "git"));
+    }
+
+    private static NetworkPolicyRule gitRule(Endpoint endpoint) {
+        return NetworkPolicyRule.newBuilder()
                 .setName("tack-gitea")
                 .addEndpoints(NetworkEndpoint.newBuilder()
                         .setHost(endpoint.host())
                         .setPort(endpoint.port())
                         .addPorts(endpoint.port())
                         .setProtocol("rest")
-                        .setEnforcement("enforce")
-                        .setAccess("full")
+                        .setEnforcement(NetworkEnforcementMode.NETWORK_ENFORCEMENT_MODE_ENFORCE)
+                        .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)
                         .build())
                 .addBinaries(NetworkBinary.newBuilder().setPath("/usr/bin/git").build())
                 .build();
-        applyNetworkRule(sandboxName, rule, "git");
     }
 
-    private void applyNetworkRule(String sandboxName, NetworkPolicyRule rule, String egress) {
-        int version;
+    void authorizeSandboxEgress(Sandbox sandbox, List<NetworkPolicyRule> missionRules, Endpoint git) {
+        var rules = new ArrayList<NetworkPolicyRule>();
+        rules.add(developerPackageRule());
+        rules.addAll(missionRules);
+        if (git != null) {
+            rules.add(gitRule(git));
+        }
+        String name = sandbox.getMetadata().getName();
+        awaitPolicyLoaded(name, updateNetworkRules(name, rules, "admission"));
+    }
+
+    private int updateNetworkRules(String sandboxName, List<NetworkPolicyRule> rules, String egress) {
+        var request = UpdateConfigRequest.newBuilder().setSandbox(sandboxName).setWorkspaceScope(WORKSPACE_SCOPE);
+        for (var rule : rules) {
+            request.addMergeOperations(PolicyMergeOperation.newBuilder()
+                    .setAddRule(AddNetworkRule.newBuilder().setRuleName(rule.getName()).setRule(rule)));
+        }
         try {
-            version = controlStub().updateConfig(UpdateConfigRequest.newBuilder()
-                    .setName(sandboxName)
-                    .setWorkspace(WORKSPACE)
-                    .addMergeOperations(PolicyMergeOperation.newBuilder()
-                            .setAddRule(AddNetworkRule.newBuilder()
-                                    .setRuleName(rule.getName())
-                                    .setRule(rule)
-                                    .build())
-                            .build())
-                    .build()).getVersion();
+            return controlStub().updateConfig(request.build()).getVersion();
         } catch (StatusRuntimeException e) {
             throw failure("authorize " + egress + " egress for sandbox " + sandboxName, e);
         }
-        awaitPolicyLoaded(sandboxName, version);
     }
 
     private Optional<Provider> getProvider(String name) {
         try {
             return Optional.ofNullable(controlStub().getProvider(GetProviderRequest.newBuilder()
                     .setName(name)
-                    .setWorkspace(WORKSPACE)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .build()).getProvider());
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
@@ -500,7 +517,8 @@ public class OpenShellGrpcClient {
         }
 
         var request = WatchSandboxRequest.newBuilder()
-                .setId(sandbox.getMetadata().getId())
+                .setSandbox(sandbox.getMetadata().getName())
+                .setWorkspaceScope(WORKSPACE_SCOPE)
                 .setFollowStatus(true)
                 .setStopOnTerminal(true)
                 .build();
@@ -560,9 +578,9 @@ public class OpenShellGrpcClient {
         while (!deadline.isExpired()) {
             try {
                 var response = stub.withDeadline(deadline).getSandboxPolicyStatus(GetSandboxPolicyStatusRequest.newBuilder()
-                        .setName(sandboxName)
+                        .setSandbox(sandboxName)
                         .setVersion(version)
-                        .setWorkspace(WORKSPACE)
+                        .setWorkspaceScope(WORKSPACE_SCOPE)
                         .build());
                 PolicyStatus status = response.getRevision().getStatus();
                 if (status == PolicyStatus.POLICY_STATUS_FAILED) {
