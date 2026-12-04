@@ -66,7 +66,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
-                            - coordination: another fresh product question needs a concise response.
+                            - coordination: a fresh product question needs a concise response, or a recorded product
+                              decision needs a handoff that will help a named teammate act sooner.
                             - complete: all required mission outcomes are represented by epic tasks, every
                               required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
                               defect, or viability question remains.
@@ -105,7 +106,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-epic-work-focus&maxTokens=500")
                 .to("direct:po-epic-definition")
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-epic-work-focus");
 
         from("direct:po-epic-definition")
@@ -135,8 +135,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         while repository provisioning, channel access and delivery staffing are pending.
                         Leave optional enhancements out.
                         """))
-                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
         from("direct:po-focus-defect-triage")
                 .routeId("po-focus-defect-triage")
@@ -157,7 +156,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.
                         """))
                 .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-defect-triage-focus");
 
         from("direct:po-focus-acceptance")
@@ -169,7 +167,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-acceptance-focus&maxTokens=500")
                 .to("direct:po-epic-acceptance")
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-acceptance-focus");
 
         from("direct:po-epic-acceptance")
@@ -195,8 +192,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
                         Leave Story, test and interface changes to their owners. Escalate only unresolved mission-level intent.
                         """))
-                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID);
 
         from("direct:po-focus-viability")
                 .routeId("po-focus-viability")
