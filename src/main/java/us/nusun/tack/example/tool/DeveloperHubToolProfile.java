@@ -43,7 +43,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                         .mcpServer(gitea.definition())
                         .allowTool(GiteaMcpServer.ID, "pull_request_write")
                         .mcpServer(mattermost.definition())
-                        .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_pull_requests", "pull_request_read")
+                        .allowTools(GiteaMcpServer.ID, "get_file_contents", "list_branches",
+                                "list_pull_requests", "pull_request_read")
                         .allowTools(MattermostMcpServer.ID, "list_teams", "get_channel_by_name", "post_message")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")
