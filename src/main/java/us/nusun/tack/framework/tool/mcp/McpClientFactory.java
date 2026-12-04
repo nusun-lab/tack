@@ -6,6 +6,7 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
+import dev.langchain4j.mcp.client.McpClientListener;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.tool.ToolExecutionResult;
@@ -122,10 +123,10 @@ public class McpClientFactory {
         headers.put(server.authHeaderName(), server.authHeaderValueFormat().formatted(cacheKey.token()));
         headers.putAll(server.extraHeaders());
         String key = server.id() + ":" + cacheKey.personaId();
-        return new CachedMcpConnection(() -> connect(key, server, headers));
+        return new CachedMcpConnection(listener -> connect(key, server, headers, listener));
     }
 
-    McpClient connect(String key, McpServerDefinition server, Map<String, String> headers) {
+    McpClient connect(String key, McpServerDefinition server, Map<String, String> headers, McpClientListener listener) {
         warnIfUnsupportedTransport(server.transportType());
         var transport = StreamableHttpMcpTransport.builder()
                 .url(server.url())
@@ -139,6 +140,7 @@ public class McpClientFactory {
                 .clientName("tack")
                 .clientVersion("0.1.0-SNAPSHOT")
                 .transport(transport)
+                .addListener(listener)
                 .initializationTimeout(Duration.ofMillis(initializationTimeoutMs));
         if (!isBlank(server.protocolVersion())) {
             builder.protocolVersion(server.protocolVersion());
