@@ -134,11 +134,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse or verify the mission project and your Kaneo user via whoami. Filter by your ID in to-do,
-                        in-progress and in-review. Verify attached story/defect labels. Check exact linked PRs when needed
-                        to distinguish reconciliation, new review feedback, and active coding. A merged Defect awaiting QA
-                        is a handoff until concrete retest evidence requires more repair. Check recent targeted chat for
-                        actionable technical questions or feedback, including specific Done Stories whose closure is disputed.
+                        Reuse or verify the mission project and your Kaneo user via whoami. Start with your assigned queue
+                        and inspect tasks in to-do, in-progress and in-review. Verify attached story/defect labels. Check
+                        exact linked PRs when needed to distinguish reconciliation, new review feedback, and active coding.
+                        A merged Defect awaiting QA is a handoff until concrete retest evidence requires more repair.
+                        Check recent targeted chat for actionable technical questions or feedback, including disputed Done Stories.
                         Once an actionable source task and its owning repository are verified, return those locators and
                         finish. The implementation focus opens the checkout with its sandbox and source-write tools.
                         """))
