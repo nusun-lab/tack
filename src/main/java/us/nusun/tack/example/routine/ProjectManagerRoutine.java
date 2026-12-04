@@ -83,8 +83,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
-                            - planning: the repository map is established and an Epic needs Story coverage, reconciliation
-                              after a recorded PO decision, or a dedicated technical investigation.
+                            - planning: the repository map is established and an existing Product Owner Epic needs Story
+                              coverage, reconciliation after a recorded PO decision, or a technical investigation.
                             - documentation: system-repo docs/project-basics.md is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
@@ -244,6 +244,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
+                        If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
                         Use the Architect's repository map to create or refine only missing implementation Stories.
