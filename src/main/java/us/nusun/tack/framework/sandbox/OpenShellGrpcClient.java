@@ -210,7 +210,8 @@ public class OpenShellGrpcClient {
                 if (status.getCode() == Status.Code.NOT_FOUND) {
                     return Optional.empty();
                 }
-                boolean unavailable = status.getCode() == Status.Code.UNAVAILABLE;
+                boolean unavailable = status.getCode() == Status.Code.UNAVAILABLE
+                        || status.getCode() == Status.Code.DEADLINE_EXCEEDED;
                 int backoffMs = unavailable ? 500 << Math.min(attempt - 1, 4) : attempt * 100;
                 if (unavailable && (attempt >= 6 || deadline.timeRemaining(TimeUnit.MILLISECONDS) <= backoffMs)) {
                     throw new SandboxAdmissionDeferredException("OpenShell failed to get sandbox " + name + ": " + status, e);

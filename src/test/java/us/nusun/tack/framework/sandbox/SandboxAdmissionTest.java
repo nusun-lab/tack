@@ -13,6 +13,8 @@ import io.vertx.core.Vertx;
 import org.apache.camel.Exchange;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import us.nusun.tack.framework.persona.PersonaCatalog;
 import us.nusun.tack.framework.routine.RoutineCatalog;
 import us.nusun.tack.framework.run.AgentRunRequest;
@@ -104,14 +106,17 @@ class SandboxAdmissionTest {
         }
     }
 
-    @Test
-    void transientGatewayOutageRetriesTheReadBeforeAdmittingTheChildRun() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = Status.Code.class, names = {"UNAVAILABLE", "DEADLINE_EXCEEDED"})
+    void transientGatewayOutageRetriesTheReadBeforeAdmittingTheChildRun(Status.Code failureCode) throws Exception {
         Gateway gateway = new Gateway();
+        gateway.lookupFailureCode = failureCode;
         try (var fixture = new Fixture(gateway, 10)) {
             gateway.unavailableLookups.set(12);
             var failed = fixture.admit(false).getException();
             var unavailable = assertInstanceOf(SandboxAdmissionDeferredException.class, failed);
-            assertTrue(unavailable.getMessage().contains("UNAVAILABLE"));
+            assertTrue(unavailable.getMessage().contains(failureCode.name())
+                    || unavailable.getMessage().contains("DEADLINE_EXCEEDED"));
             assertTrue(fixture.kafka.sentTopics().isEmpty());
             assertTrue(fixture.store.runs().isEmpty());
             assertEquals(0, gateway.creates.get());
@@ -366,6 +371,7 @@ class SandboxAdmissionTest {
         private final AtomicInteger lookupsAtCreation = new AtomicInteger();
         private final AtomicInteger lookupLocks = new AtomicInteger();
         private final AtomicInteger unavailableLookups = new AtomicInteger();
+        private volatile Status.Code lookupFailureCode = Status.Code.UNAVAILABLE;
         private final AtomicInteger policyStatusLocks = new AtomicInteger();
         private final AtomicInteger policyReadTimeouts = new AtomicInteger();
         private final AtomicInteger policyWrites = new AtomicInteger();
@@ -396,7 +402,7 @@ class SandboxAdmissionTest {
         public void getSandbox(GetSandboxRequest request, StreamObserver<SandboxResponse> response) {
             lookups.incrementAndGet();
             if (unavailableLookups.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
-                response.onError(Status.UNAVAILABLE.withDescription("gateway readiness").asRuntimeException());
+                response.onError(lookupFailureCode.toStatus().withDescription("gateway readiness").asRuntimeException());
                 return;
             }
             if (lookupLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
