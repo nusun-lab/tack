@@ -21,6 +21,8 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/project-manager";
+    private static final String MATTERMOST_ROSTER =
+            "rosterView(${exchangeProperty.mission.id}, 'active', 'contacts', null, null, 'mattermost', null)";
 
     private final String engineeringIdentities;
 
@@ -69,11 +71,15 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:pm-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
+                    .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Current active team
+                            ${header.pmRoster}
+
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: invite verified missing teammates to the current channel. This activity has
-                              member-write tools even though orientation uses reads.
+                            - onboarding: the shared channel exists and a current teammate's membership is missing or
+                              has not yet been verified. Onboarding checks membership and can add members.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
@@ -83,8 +89,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
                             - wait: none of the other actions is useful now. Name a missing Kaneo workspace grant as a provisioning blocker.
-                            Prioritize verified onboarding gaps, defect routing, then existing executable work before more planning.
+                            Prioritize onboarding gaps, defect routing, then existing executable work before more planning.
                             """))
+                    .removeHeader("pmRoster")
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
                             + "active-flow,planning,coordination,complete,wait")
                     .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
@@ -97,8 +104,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-orientation")
                 .routeId("pm-orientation")
-                .setHeader("pmRoster", method("missionRosterService",
-                        "rosterView(${exchangeProperty.mission.id}, 'active', 'contacts', null, null, 'mattermost', null)"))
+                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Current team contacts:
                         ${header.pmRoster}
@@ -137,12 +143,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-focus-onboarding")
                 .routeId("pm-focus-onboarding")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile the current active mission roster with fresh Mattermost channel membership. Add only resolved
-                        missing teammates and verify the result. Reuse the shared channel as the roster changes.
+                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Current active team
+                        ${header.pmRoster}
+
+                        Compare these contacts with get_channel_members for the verified private mission channel.
+                        Resolve and add only missing teammates. Keep the current channel ID and the verified member
+                        handles for the next decision.
                         """))
-                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
-                .to("direct:pm-awareness");
+                .removeHeader("pmRoster")
+                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID);
 
         from("direct:pm-focus-documentation")
                 .routeId("pm-focus-documentation")
