@@ -107,6 +107,7 @@ final class PrimitivePrompts {
 
                 Report briefly using these lines when applicable:
                 Verified / exact locators:
+                - Label: `exact value`. Use one bullet per locator and keep display names out of its value.
                 Changed: none, or the exact tool name followed by " — " and the confirmed change or new test result.
                 Unknown or blocked / next actionable condition:
                 """.formatted(
