@@ -84,11 +84,11 @@ These mechanisms are safety rails, not the primary routine design. Act prompts s
 
 An inference lane is a shared Kafka-backed model work pool. Its `parallelism` controls how many jobs that lane can work on concurrently in the current single-orchestrator-instance topology.
 
-`parallelism = 1` keeps the lane serialized. `parallelism > 1` creates a partitioned work pool: the worker route uses `consumersCount=parallelism` with `maxPollRecords=1`.
+`parallelism = 1` keeps the lane serialized. With run- or mission-keyed lanes, higher parallelism uses one Kafka consumer per worker and preserves ordering within each partition. A job-keyed lane uses one Kafka consumer to feed a bounded Camel queue shared by the configured number of workers. Independent requests can use any available worker even if Kafka placed them on the same partition.
 
 When topic provisioning is enabled, missing lane request topics are created with partitions equal to lane parallelism. Provisioning does not silently increase partitions for existing topics; existing request topics must already have at least `lane.parallelism()` partitions or startup fails clearly. Reply topics remain single-partition in the current single-orchestrator topology.
 
-Lane-wide FIFO is not guaranteed when `parallelism > 1`. Ordering is preserved only for jobs with the same Kafka partition key. The default partition key strategy is `AGENT_RUN`, with fallback `agentRunId -> missionId -> jobId`. `MISSION` uses `missionId -> agentRunId -> jobId`, and `JOB` uses `jobId`.
+Lane-wide completion order can vary when `parallelism > 1`. `AGENT_RUN` uses `agentRunId -> missionId -> jobId` and `MISSION` uses `missionId -> agentRunId -> jobId`. Those strategies serialize jobs with the same key. `JOB` uses `jobId` and supports independent execution.
 
 One active orchestrator owns its local lane workers and in-memory waiters. The worker commits the Kafka offset before claiming the job, then completes the waiter by `jobId` when the tool loop exits. It also publishes the result to the lane's single-partition reply topic. Lane worker parallelism is supported within that process.
 
