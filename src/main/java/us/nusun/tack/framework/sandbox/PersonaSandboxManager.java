@@ -135,7 +135,7 @@ public class PersonaSandboxManager {
                 stage = "Git identity and credentials";
                 stageStarted = System.nanoTime();
                 timeout = openshell.execTimeout();
-                configureGitIdentity(sandboxName, persona, gitea);
+                configureGitIdentity(sandboxName, persona, gitea, URI.create(giteaUrl));
             }
             stage = "Java 21 Maven environment";
             stageStarted = System.nanoTime();
@@ -176,14 +176,22 @@ public class PersonaSandboxManager {
         }
     }
 
-    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity) {
+    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity, URI gitea) {
         String handle = identity.handle();
         String email = firstNonBlank(persona.email(), handle + "@tack.local");
         String helper = "!f() { if [ \"$1\" = get ]; then echo \"username=" + shellSafe(handle)
                 + "\"; echo \"password=$GITEA_TOKEN\"; fi; }; f";
+        String scheme = gitea.getScheme().toLowerCase(Locale.ROOT);
+        if (!"https".equals(scheme) && !"http".equals(scheme)) {
+            throw new IllegalArgumentException("Gitea credentials require HTTP or HTTPS");
+        }
+        String origin = scheme + "://" + gitea.getHost() + (gitea.getPort() > 0 ? ":" + gitea.getPort() : "");
         String command = "git config --global user.name '" + shellSafe(handle) + "'"
                 + " && git config --global user.email '" + shellSafe(email) + "'"
-                + " && git config --global credential.helper '" + shellSafe(helper) + "'";
+                + " && git config --global --replace-all credential.helper ''"
+                + " && git config --global --replace-all 'credential." + shellSafe(origin)
+                + ".helper' '" + shellSafe(helper) + "'"
+                + " && git config --global 'http." + shellSafe(origin) + ".followRedirects' false";
         OpenShellGrpcClient.SandboxExecResult result = openshell.exec(sandboxName, command, "/sandbox");
         if (result.exitCode() != 0) {
             throw new IllegalStateException("Unable to configure git identity in sandbox " + sandboxName + " exit=" + result.exitCode() + ": " + result.stderr());
