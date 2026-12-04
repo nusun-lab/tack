@@ -208,6 +208,8 @@ class TackComponentContractTest {
             case SYNTHESIS -> {
                 assertTrue(job.prompt().contains("publish: Created " + locator));
                 assertTrue(job.prompt().contains("publish: Accepted another request Ref-28"));
+                assertTrue(job.prompt().indexOf("publish: Created " + locator)
+                        < job.prompt().indexOf("publish: Accepted another request Ref-28"));
                 assertFalse(job.prompt().contains("erroneous receipt"));
                 assertTrue(job.prompt().contains("list: {\"status\":\"ready\",\"name\":\"inventory-provider\""));
                 assertTrue(job.prompt().contains("[excerpt]"));

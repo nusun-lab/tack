@@ -7,8 +7,10 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -116,12 +118,16 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
 
     /** Supplies concise native receipts when the model did not produce an action report. */
     public String interruptedActionObservations() {
-        var byTool = new LinkedHashMap<String, LinkedHashSet<String>>();
+        var observations = new ArrayList<String>();
+        var seen = new HashSet<String>();
+        var toolSizes = new HashMap<String, Integer>();
+        int observationSize = 0;
         for (var result : results.reversed()) {
-            if (result.toolName() == null) {
+            String tool = result.toolName();
+            if (tool == null) {
                 continue;
             }
-            for (var content : result.contents()) {
+            for (var content : result.contents().reversed()) {
                 if (content instanceof TextContent text && !text.text().isBlank()) {
                     String receipt = text.text();
                     if (receipt.length() > INTERRUPTED_RECEIPT_LIMIT) {
@@ -129,23 +135,19 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
                         receipt = receipt.substring(0, excerptLength) + " … [excerpt] … "
                                 + receipt.substring(receipt.length() - excerptLength);
                     }
-                    byTool.computeIfAbsent(result.toolName(), ignored -> new LinkedHashSet<>()).add(receipt);
+                    String line = tool + ": " + receipt + "\n";
+                    int toolSize = toolSizes.getOrDefault(tool, 0) + line.length();
+                    if (toolSize <= INTERRUPTED_TOOL_LIMIT
+                            && observationSize + line.length() <= INTERRUPTED_OBSERVATION_LIMIT
+                            && seen.add(line)) {
+                        observations.add(line);
+                        toolSizes.put(tool, toolSize);
+                        observationSize += line.length();
+                    }
                 }
             }
         }
-        var observations = new StringBuilder();
-        for (var entry : byTool.entrySet()) {
-            int toolChars = 0;
-            for (String receipt : entry.getValue()) {
-                String line = entry.getKey() + ": " + receipt + "\n";
-                if (toolChars + line.length() <= INTERRUPTED_TOOL_LIMIT
-                        && observations.length() + line.length() <= INTERRUPTED_OBSERVATION_LIMIT) {
-                    observations.append(line);
-                    toolChars += line.length();
-                }
-            }
-        }
-        return observations.toString();
+        return String.join("", observations.reversed());
     }
 
     public boolean supportsReportedChange(String report) {

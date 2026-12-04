@@ -106,7 +106,8 @@ public class PrimitiveExecutor {
         boolean reportedChange = evidence.supportsReportedChange(toolResult.content());
         String observations = toolResult.content();
         if (toolResult.actionInterrupted()) {
-            observations += "\n\nCompleted tool observations (bounded excerpts):\n" + evidence.interruptedActionObservations();
+            observations += "\n\nCompleted tool observations in execution order (bounded excerpts, latest last):\n"
+                    + evidence.interruptedActionObservations();
         }
         String prompt = prompts.renderActSynthesisPrompt(exchange, request, leaf, observations, observedAt, reportedChange);
         StepResult result;
