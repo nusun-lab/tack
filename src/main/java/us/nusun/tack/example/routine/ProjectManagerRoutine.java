@@ -70,7 +70,6 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("direct:pm-bootstrap")
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:pm-orientation")
                     .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Current active team
@@ -87,13 +86,16 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               coverage, reconciliation after a recorded PO decision, or a technical investigation.
                             - documentation: system-repo docs/project-basics.md is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
+                            - refresh: one project, work, or membership fact needs a targeted read before a decision.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
-                            - wait: none of the other actions is useful now. Name a missing Kaneo workspace grant as a provisioning blocker.
+                            - wait: none of the other actions is useful now.
+                            Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
+                            failed write. An empty Epic queue calls for Product Owner scope before Story planning.
                             Prioritize onboarding gaps, defect routing, then existing executable work before more planning.
                             """))
                     .removeHeader("pmRoster")
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
-                            + "active-flow,planning,coordination,complete,wait")
+                            + "active-flow,planning,coordination,refresh,complete,wait")
                     .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
@@ -102,7 +104,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .end()
                 .to("tack:thought-exit?name=pm-root");
 
-        from("direct:pm-orientation")
+        from("direct:pm-focus-refresh")
                 .routeId("pm-orientation")
                 .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
                 .setHeader(TackHeaders.PROMPT, simple("""
@@ -286,6 +288,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:pm-focus-refresh");
     }
 }
