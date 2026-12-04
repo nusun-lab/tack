@@ -79,7 +79,8 @@ class TackComponentContractTest {
             assertTrue(synthesis.contains("Replace every retained value with its label"));
             assertTrue(synthesis.contains("Drop any old locator inventory"));
             assertTrue(synthesis.contains("even if old prose already mentions it"));
-            assertTrue(synthesis.contains("one bare value copied verbatim"));
+            assertTrue(synthesis.contains("Copy the complete canonical locator from the source tool result"));
+            assertTrue(synthesis.contains("A message or comment is evidence of what its author said"));
             assertTrue(synthesis.contains("drop the unverified copy"));
             assertTrue(synthesis.contains("Evaluate only the latest act"));
             assertFalse(llm.requests.get(1).prompt().contains("\"durableProgress\":true"));
