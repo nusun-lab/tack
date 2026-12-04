@@ -87,20 +87,22 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-refresh")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Start with the known Test or the specific change that can open the next QA action. If the team has
-                        yet to establish the project or product criteria, report that gap and finish this observation. Traverse one
-                        relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
-                        Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
+                        Start with a known Test or the specific change that can open the next QA action. If no Test is known,
+                        find the verified project and one ready Epic. Return its criteria and coverage gap for Test planning,
+                        which can proceed before implementation. If the project or criteria are missing, report the gap.
+                        For a known Test, restrict reads to its Epic, a relevant PR or Defect, or an active product question.
                         Keep Component behavior tests in the Component repository. Use the System repository for genuine
                         cross-component checks where its policy permits.
-                        Resolve endpoint paths and methods from the exact published contract the Component references.
+                        Resolve endpoint paths and methods only for a Test being prepared or executed, using the exact
+                        published contract the Component references.
                         If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
                         repair does not prevent testing unaffected behavior on an already deployed product revision.
                         If a dependency-ready Test is waiting for deployment, first check the current Deployment and Route.
                         Use the Component's runtime coordinates. If missing, resolve the build namespace from the System
                         name and the Domain's build environment suffix, then look up the Component by its catalog name.
                         Compare the ready image with the reviewed source revision. Record when each was observed and
-                        the exact ready Route. This activity gathers evidence. The Test execution activity runs HTTP checks.
+                        the exact ready Route. An HTTP outcome requires recorded execution against that revision.
+                        The Test execution activity runs HTTP checks.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
 
