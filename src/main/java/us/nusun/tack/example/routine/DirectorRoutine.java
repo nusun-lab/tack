@@ -84,12 +84,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-admit-staff")
                 .routeId("director-admit-staff")
-                .doTry()
-                    .to("direct:start-agent-runs")
-                .doCatch(SandboxAdmissionDeferredException.class)
-                    .log(LoggingLevel.WARN, "Director deferred staffing while waiting for sandbox admission evidence: "
-                            + "${exchangeProperty.CamelExceptionCaught.message}")
-                    .setBody(constant(List.of()))
+                .split(body())
+                    .doTry()
+                        .to("direct:start-agent-run")
+                    .doCatch(SandboxAdmissionDeferredException.class)
+                        .log(LoggingLevel.WARN, "Director deferred staffing while waiting for sandbox admission evidence: "
+                                + "${exchangeProperty.CamelExceptionCaught.message}")
+                    .end()
                 .end();
 
         from("direct:director-orientation")
@@ -113,7 +114,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         ${header.directorRoster}
 
                         Staff unmet responsibilities from the mission and current evidence. Consider what each missing
-                        teammate can start in parallel while other work is in flight.
+                        teammate can start in parallel while other work is in flight. List teammates who can begin
+                        useful work immediately before those preparing for later milestones.
                         Account for running and completed teammates. Select whole-mission routines.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing.
