@@ -170,9 +170,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("direct:qa-test-behavior")
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Record the exact deployed revision, expected and actual results on each Test exercised by the
-                                latest run. Include owner/repo/PR for required automation. Move a Test awaiting its required
-                                PR to in-review. Done requires the expected evidence and any required integrated automation.
-                                Leave Epic lifecycle with PO.
+                                latest run even when a source contribution is blocked. Record the automation's owner/repo/PR
+                                or exact publication blocker separately. Move a Test with a required open PR to in-review.
+                                Done requires the expected evidence and any required integrated automation. Leave Epic
+                                lifecycle with PO.
                                 """))
                         .to("tack:act?id=qa-test-evidence-update&toolProfile=" + QualityManagementToolProfile.ID)
                 .end();
@@ -186,6 +187,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         A ready older image leaves that revision pending. When ready, run the documented checks or exercise
                         the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
                         Report the revision, Route, commands, HTTP status and exact expected and actual results.
+                        For an isolation or no-side-effects claim, compare affected and unaffected state before and after.
 
                         For a local System, follow its documented runtime and report the revision and actual checks. Stop any
                         runtime you start. Keep local results separate from deployed evidence. Leave work open if the current

@@ -27,12 +27,16 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .mcpServer(gitea.definition())
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
-                        "pull_request_write",
+                        "pull_request_write", "fork_repo",
                         "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
                         "list_branches", "list_commits", "get_commit",
                         "list_pull_requests", "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Keep QA source changes in the component repository for a generated CF-IDP System.
+                        If Gitea denies a contribution branch push, use fork_repo with the upstream user and repo
+                        to create a native fork in your own account, or reuse your existing fork. Push the same
+                        branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.
+                        Report any denied fork or PR alongside the actual behavioral result for the Test record.
                         """)
                 .build());
     }
