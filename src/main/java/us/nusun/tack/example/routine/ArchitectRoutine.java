@@ -128,15 +128,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Use current native catalog, Git and runtime evidence to identify platform prerequisites.
-                        Start with the verified System and its open generated PRs when provisioning is in flight.
-                        Read only enough fresh state to rank the next focus. Reuse the repository map in thought.
-                        Filter tasks by your Kaneo user ID in to-do,
-                        in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
-                        reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
-                        Check targeted conversation for disputed completion or a PO decision affecting an interface
-                        contract. Integration candidates outrank new implementation. Keep each activation or wiring PR paired with its
-                        actual repository. Report exact locators without mutation.
+                        Reuse the verified repository map. During provisioning, start with the System and its generated PRs.
+                        Once the provider is established, start with open PRs in the affected repositories. A Gitea combined
+                        status of pending with zero checks means no check has been recorded. Report the exact PR for
+                        integration review, where applicable requirements are verified.
+                        Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
+                        decision affecting the interface when they could change the next action. Report exact locators.
                         """))
                 .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -335,8 +332,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. A combined pending status with zero checks means no checks
-                        were reported. Apply actual CI and approval requirements and let Gitea enforce repository policy.
+                        and applicable repository requirements. Apply actual CI and approval requirements and let Gitea
+                        enforce repository policy.
                         If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.
                         Continue to the next candidate in the same act. For another PR in the same repository, refresh
