@@ -4,6 +4,11 @@
 
 The bundled example is a concrete Tack application, not part of the generic framework contract. It models a software team whose roles work concurrently through a shared project, conversation, and source repositories. [Run the example](../README.md#get-started) or [provision its services and identities](local-mcp-agent-identities.md).
 
+The Project Manager links a fresh assignment to its private Kaneo project and Mattermost channel by
+recording the exact Tack mission ID in the project description and channel purpose. Teammates search
+Kaneo for that ID and use the project slug to find the matching channel. During startup, an absent
+match means setup is pending. The mission ID is a collaboration reference for this assignment.
+
 ## Roles and responsibilities
 
 | Persona | Routine | Responsibility |
