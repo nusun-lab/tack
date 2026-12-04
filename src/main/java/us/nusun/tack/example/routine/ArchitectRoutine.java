@@ -182,10 +182,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         path and its own API repository own the contract. API wiring enables publication. If an authored
                         API repository exists, start with the protected branch's current SHA and its exact Registry
                         version. Use a failed PipelineRun to diagnose that SHA only. An earlier failure can predate a fix.
-                        If it was not published, inspect the PipelineRun and failing TaskRun in the System's build
-                        environment namespace. Use the admitted Domain's environment definition or the platform guide
-                        to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
-                        recorded diagnostics and the same local quality rules in the owning API repository.
+                        If it was not published, inspect the PipelineRun and failed TaskRun using tekton.dev/v1. Use
+                        the API catalog's build-namespace annotation or derive it from the System name and the Domain
+                        build environment's namespace suffix. Repair using the recorded diagnostics and the owning
+                        API repository's quality rules.
                         %s
                         For a service that needs an implementation, verify the published contract version, then use the
                         native Component golden path if the provider is missing. Review its generated wiring PR and verify
@@ -193,8 +193,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         live application endpoint.
                         Record the submission or merge receipt and yield when the next step depends on a platform result.
                         Check the current result on the next pass. If the provider repo, published API version and
-                        merged Component wiring are already verified, end this activity. Share those references in the
-                        current channel when they are new. Starter operation responses are expected at this stage.
+                        merged Component wiring are already verified, end this activity. Share new references only in a
+                        channel whose purpose matches this Mission ID. If unavailable, keep the handoff in thought.
+                        Starter operation responses are expected at this stage.
                         Use the sandbox here for native publication checks and contract authoring in the API repository.
                         Leave provider implementation and its tests to assigned engineering work. If provisioning or
                         publication fails, diagnose the failing stage and record its evidence. Do not create replacement

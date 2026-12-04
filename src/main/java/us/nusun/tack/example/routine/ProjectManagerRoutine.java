@@ -137,6 +137,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If a previous create returned this mission's project ID, finish marking it before creating another.
                         Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
                         name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
+                        Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
                         Invite missing active teammates and post one kickoff linking the project. Verify default
                         project columns after sharing the locator. Architect owns repository setup.
                         """))
