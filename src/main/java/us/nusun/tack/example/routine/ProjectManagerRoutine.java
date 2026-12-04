@@ -77,8 +77,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: the shared channel exists and a current teammate's membership is missing or
-                              has not yet been verified. Onboarding checks membership and can add members.
+                            - onboarding: a teammate joined after the last membership check or has reported missing access.
+                              Use confirmed invitations as evidence of membership.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
@@ -91,7 +91,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - wait: none of the other actions is useful now.
                             Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
                             failed write. An empty Epic queue calls for Product Owner scope before Story planning.
-                            Prioritize onboarding gaps, defect routing, then existing executable work before more planning.
+                            Prioritize actionable defects and existing executable work. Plan from a ready Epic while
+                            onboarding proceeds unless its missing access blocks a specific handoff.
                             """))
                     .removeHeader("pmRoster")
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
