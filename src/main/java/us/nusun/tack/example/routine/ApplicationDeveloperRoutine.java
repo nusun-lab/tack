@@ -149,12 +149,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-implementation-focus")
                 .setProperty("decision.developer-has-work.result", constant("no"))
                 .to("direct:dev-work-selection")
-                .choice()
-                    .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
-                        .to("direct:dev-implementation-loop")
-                        .to("direct:dev-work-closeout-no-source")
-                    .otherwise()
-                        .to("direct:dev-no-work-closeout")
+                .filter(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
+                    .to("direct:dev-implementation-loop")
+                    .to("direct:dev-work-closeout-no-source")
                 .end();
 
         from("direct:example-software-team-application-developer-work-selection")
