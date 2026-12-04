@@ -58,7 +58,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - wait: nothing else is actionable. Prefer fresh evidence over earlier wait conclusions.
                             Orientation reads evidence. Verify source access during implementation when a task is ready.
                             """))
-                    .to("tack:decide?id=dev-focus&choices=missing-basics,reconcile,integration,implementation,coordination,complete,wait")
+                    .to("tack:decide?id=dev-focus&lane=low-pass&choices="
+                            + "missing-basics,reconcile,integration,implementation,coordination,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
