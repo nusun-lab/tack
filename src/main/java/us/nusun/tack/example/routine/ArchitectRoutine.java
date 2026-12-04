@@ -191,11 +191,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         native Component golden path if the provider is missing. Review its generated wiring PR and verify
                         the implementation repository before handing it to engineering. Deployed QA requires the provider's
                         live application endpoint.
-                        Record the submission or merge receipt and yield when the next step depends on a platform result.
-                        Check the current result on the next pass. If the provider repo, published API version and
-                        merged Component wiring are already verified, end this activity. Share new references only in a
-                        channel whose purpose matches this Mission ID. If unavailable, keep the handoff in thought.
-                        Starter operation responses are expected at this stage.
+                        When a Scaffolder task, PipelineRun or rollout needs time, return the exact receipt and next
+                        check. Check it in a later activity. End provisioning once the provider repo, published API
+                        version and merged Component wiring are verified. Engineering can then start in the provider
+                        while the starter builds. Share new references only in a channel whose purpose matches this
+                        Mission ID. If unavailable, keep the handoff in thought.
                         Use the sandbox here for native publication checks and contract authoring in the API repository.
                         Leave provider implementation and its tests to assigned engineering work. If provisioning or
                         publication fails, diagnose the failing stage and record its evidence. Do not create replacement
