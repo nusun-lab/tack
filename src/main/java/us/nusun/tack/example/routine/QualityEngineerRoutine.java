@@ -17,6 +17,7 @@ import java.util.List;
 public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/quality-engineer";
 
+
     @Override
     public List<RoutineDefinition> routines() {
         return List.of(routine());
@@ -82,13 +83,23 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-orientation")
                 .routeId("qa-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Use known ready or active Epics and small assigned Test queues to choose a QA action. Traverse one
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Use known ready or active Epics and small assigned Test queues to choose a QA action. If the team has
+                        yet to establish the project or product criteria, report that gap and finish this observation. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
-                        Cross-component behavior tests belong in the system repo.
+                        Keep Component behavior tests in the Component repository. Use the System repository for genuine
+                        cross-component checks where its policy permits.
+                        Resolve endpoint paths and methods from the exact published contract the Component references.
+                        If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
+                        repair does not prevent testing unaffected behavior on an already deployed product revision.
+                        If a dependency-ready Test is waiting for deployment, first check the current Deployment and Route.
+                        Use the Component's runtime coordinates. If missing, resolve the build namespace from the System
+                        name and the Domain's build environment suffix, then look up the Component by its catalog name.
+                        Compare the ready image with the reviewed source revision. Use these current observations to
+                        decide which Tests can run against the admitted Route.
                         """))
-                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
 
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
@@ -147,8 +158,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one valid actionable test now selected in-progress with enough Epic/test context to
-                        engineer or execute evidence? Answer yes or no.
+                        Is one actionable Test selected in-progress with enough Epic and Test context to proceed?
+                        The following work step supplies the sandbox, SCM and runtime tools. Treat access as a
+                        blocker only when an execution attempt actually failed. Answer yes or no.
                         """))
                 .to("tack:decide?id=qa-has-test-work")
                 .choice()
@@ -156,15 +168,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Does this Test currently need an automation change? Choose author when coverage is missing or
                                 current test code needs revision, even before implementation. Choose execute when existing
-                                integrated automation can exercise the expected behavior.
+                                integrated automation or a documented deployed check can exercise the expected behavior.
                                 """))
                         .to("tack:decide?id=qa-test-next-step&choices=author,execute")
                         .toD("direct:qa-test-${exchangeProperty.decision.qa-test-next-step.result}")
                         .setHeader(TackHeaders.PROMPT, constant("""
-                                Record exact owner/repo/PR and actual evidence on the selected Test. An open required
-                                test-code PR awaiting integration moves it to in-review. After integration resume
-                                in-progress if execution remains. Done requires integrated automation where applicable
-                                and actual required behavioral evidence. Leave Epic lifecycle with PO.
+                                Record the exact deployed revision, expected and actual results on each Test exercised by the
+                                latest run. Include owner/repo/PR for required automation. Move a Test awaiting its required
+                                PR to in-review. Done requires the expected evidence and any required integrated automation.
+                                Leave Epic lifecycle with PO.
                                 """))
                         .to("tack:act?id=qa-test-evidence-update&toolProfile=" + QualityManagementToolProfile.ID)
                 .end();
@@ -172,18 +184,28 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-author")
                 .routeId("qa-test-author")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin in the system
-                        repository. Reuse the QA branch and PR. Open the required test-code PR with evidence of checks
-                        actually run. If implementation is absent, report what compiled or otherwise ran and what
-                        behavioral execution must wait.
+                        Author or revise one durable behavior-test slice from the selected Epic's Gherkin. Put a
+                        Component's behavior tests in its own repository. Coordinate genuinely cross-component tests
+                        in the System repository with its maintainers when required.
+                        Check the existing QA checkout and resume the same branch after an incomplete pass. Preserve
+                        its test changes and the exact last result. Use ordinary Maven goals and flags in the scoped checkout.
+                        Keep live-environment checks explicit and opt-in so normal builds run without a deployed service.
+                        Use curl with certificate verification to run checks on an admitted HTTPS Route. Publish tested
+                        automation and record actual deployed outcomes on the affected Tests. Keep local checks and
+                        deployed results distinct. Report the required behavior still awaiting execution.
                         """))
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
 
         from("direct:qa-test-execute")
                 .routeId("qa-test-execute")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Execute the selected Test against current integrated source using the system repository test path.
-                        Follow tests/system/README.md to launch the integrated runtime, verify readiness and run the
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Execute the selected Test against current integrated source using the documented test path.
+                        For a deployed CF-IDP System, use OpenShift MCP to verify Deployment readiness and the exact
+                        Route.
+                        Execute product behavior checks against the verified HTTPS Route with curl in OpenShell and
+                        keep certificate verification enabled.
+                        Record the route, pipeline revision, operations, HTTP status codes and exact outcomes.
+                        For a local System, use its documented runtime instructions and run the
                         selected behavioral checks. Record revision, command, expected and observed behavior, and stop
                         what you started. If readiness fails, keep the Test open and give Architect the failing prerequisite.
                         A component check counts only when it directly proves the required behavior on integrated source.
@@ -223,9 +245,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         integration of any previously opened required QA PR. Wait for changed evidence if that PR is still open.
                         """))
                 .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
                         Retest the original failure on the verified merged revision using the same system runtime path as
-                        Test execution. Check readiness first. Record a failed or unavailable retest and route a runtime
+                        Test execution.
+                        Check readiness first. Record a failed or unavailable retest and route a runtime
                         blocker to Architect. A passing component check counts only if it directly reproduces and exercises
                         the original failure and required acceptance. Add missing regression coverage and await integration
                         of any required QA PR before closing. Preserve exact execution evidence.

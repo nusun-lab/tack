@@ -2,7 +2,9 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
@@ -22,6 +24,24 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
 
+    private final String domain;
+    private final String platformDocumentation;
+    private final String contractPreflight;
+
+    public ArchitectRoutine(
+            @ConfigProperty(name = "agent.software-team.platform-domain") String domain,
+            @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation,
+            @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
+        this.domain = domain;
+        this.platformDocumentation = platformDocumentation;
+        this.contractPreflight = spectralRulesUrl.isBlank() ? "" : """
+                Before submitting a new or repaired contract, download the configured ruleset in OpenShell with
+                curl -fsS '%s' -o /sandbox/cf-idp-ruleset.yaml
+                Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml on the
+                exact proposed document. Use the rule messages and exit status to verify the change.
+                """.formatted(spectralRulesUrl).stripTrailing();
+    }
+
     @Override
     public List<RoutineDefinition> routines() {
         return List.of(routine());
@@ -30,8 +50,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Architect")
-                .main("Make architecture concrete through repositories, implementation, and integration.",
+                .main("Own architecture, platform provisioning of implementation repositories, and PR integration.",
                         "direct:example-software-team-architect")
+                .subroutine("platform-discovery", "Discover CF-IDP catalog relationships and golden paths.",
+                        "direct:architect-platform-discovery")
                 .subroutine("repository-architecture", "Establish the system and component repository model.",
                         "direct:architect-repository-architecture")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
@@ -46,52 +68,72 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     @Override
     public void configure() {
+        from("direct:architect-platform-discovery")
+                .routeId("architect-platform-discovery")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Study the assigned Domain, %s, and its developer platform documentation at %s.
+                        Understand the architecture and the native interfaces relevant to this assignment.
+                        Keep authoritative references and useful findings for subsequent work.
+                        """.formatted(domain, platformDocumentation)))
+                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
+
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
-                        system/component owner/repo pairs and readiness. Keep a selected ticket and title paired with
-                        its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
+                        system/component owner/repo pairs. Distinguish a published contract, an implementation
+                        repository, and a deployed provider. Preserve ticket scope, PRs, and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:architect-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value Architect focus.
-                            - repository-architecture: repo structure or its validation path needs repair, or an interface
-                              contract needs reconciliation with a recorded PO decision.
-                            - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
-                              shows a completed Story still lacks required behavior.
-                            - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
-                              needs a small integration adjustment. Architect owns and drains the whole integration queue,
-                              including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
-                            - implementation: an assigned, classification-verified ARCH story or defect is actionable
-                              and no safe integration candidate is waiting.
-                            - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
-                            - complete: every required product Epic is accepted and done, the repository model is established, no
-                              ARCH-assigned engineering or integration remains, and no architecture blocker remains.
-                            - wait: the mission is not complete and none of the other focuses is useful now.
-                            Prefer concrete implementation/integration over passive review. Choose exactly one value.
-                            """))
-                    .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
-                        .setHeader(TackHeaders.DECISION, body())
-                    .end()
-                    .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}")
-                .end()
+                    .to("direct:architect-operate")
                 .end()
                 .to("tack:thought-exit?name=architect-root");
 
+        from("direct:architect-operate")
+                .routeId("architect-operate")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Choose exactly one highest-value Architect focus.
+                        - platform: learn the platform or advance golden-path provisioning, contract publication, or generated PR integration.
+                        - repository-architecture, when offered: repo structure or its validation path needs repair,
+                          or an interface contract needs reconciliation with a recorded PO decision.
+                        - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
+                          shows a completed Story still lacks required behavior.
+                        - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
+                          needs a small integration adjustment. Architect owns and drains the whole integration queue,
+                          including Architect-authored PRs. When delivery prerequisites are ready, safe integration work
+                          outranks new architecture implementation.
+                        - implementation: an assigned, classification-verified architecture Story or Defect is actionable.
+                        - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
+                        - complete: every required product Epic is accepted and done, the repository model is established, no
+                          ARCH-assigned engineering or integration remains, and no architecture blocker remains.
+                        - wait: the mission is incomplete and the next useful action needs fresh external evidence.
+                        Choose platform when an authored API's publication is unverified or a requested provider still
+                        needs its Component scaffold. Treat publication and Microcks import as interface milestones.
+                        For a new software delivery mission, platform work can start while PM sets up the project.
+                        If the product interface already exists in source, diagnose publication before authoring anew.
+                        Choose implementation only for a verified assigned Story or Defect with an identified owner
+                        repository and actionable scope. Choose exactly one value.
+                        """))
+                .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
+                    .setHeader(TackHeaders.DECISION, body())
+                .end()
+                .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}");
+
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
-                        agent-workspace repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Use current native catalog, Git and runtime evidence to identify platform prerequisites.
+                        Start with the verified System and its open generated PRs when provisioning is in flight.
+                        Read only enough fresh state to rank the next focus. Reuse the repository map in thought.
+                        Filter tasks by your Kaneo user ID in to-do,
                         in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
                         reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
                         Check targeted conversation for disputed completion or a PO decision affecting an interface
-                        contract. Integration candidates outrank new implementation. Report exact locators without mutation.
+                        contract. Integration candidates outrank new implementation. Keep each activation or wiring PR paired with its
+                        actual repository. Report exact locators without mutation.
                         """))
                 .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -107,27 +149,53 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
                         link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
-                        Otherwise make one concrete repository-architecture advance. Use gitea.create_repo and organization agent-workspace
-                        when provisioning is required. Reuse current mission repositories under agent-workspace when their
-                        responsibility is already clear. Otherwise provision only what the architecture requires:
-                        exactly one system repository and the justified component repository set. Establish the system
-                        repository baseline with README.md, gitops/README.md, docs/architecture.md, and
-                        tests/system/README.md so GitOps, system documentation, and behavioral-test ownership are explicit.
-                        Own a runnable integrated validation path in the system repo. Document executable start, readiness,
-                        test and stop commands, component revisions, configuration and dependencies in tests/system/README.md.
-                        Use a sandbox-local runtime where appropriate. Verify startup and a minimal behavior check when
-                        integrated behavior exists. Repair concrete QA runtime blockers within existing scope.
-                        Document the component repository map and boundaries in system docs. Initialize component repos
-                        with a minimal README/buildable baseline appropriate to the architecture, not speculative features.
-                        Prefer <anchor>-service for deployable components that implement/expose APIs. Reserve <anchor>-api
-                        for repositories whose primary responsibility is an API specification/contract such as OpenAPI or
-                        AsyncAPI, so runtime services do not collide with future API-spec golden paths.
+                        Use the catalog System and its Component and API relationships to locate repositories.
+                        Add the exact scaffolded component repository and contract version to task coordination.
+                        Review generated System and Domain desired state as their maintainer.
+                        The System, OpenAPI Specification and Component golden paths own repository provisioning.
+                        Record a provisioning blocker if those operations are unavailable. Use the System repository
+                        for design references. Keep source changes in the platform or assigned implementation activity.
+                        Verify the baseline and record missing contracts, builds, deployments or QA evidence separately.
+                        Prefer an executable validation path that identifies each component revision and dependency.
                         Do not create a separate docs or QA repository. Avoid duplicate/near-duplicate repositories.
                         """))
-                .to("tack:act?id=architect-repository-step&toolProfile="
-                        + ArchitectSourceControlWriteToolProfile.ID)
+                .to("tack:act?id=architect-repository-step&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-repository-architecture-focus");
+
+        from("direct:architect-focus-platform")
+                .routeId("architect-focus-platform")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        In Domain %s, advance one unresolved prerequisite from current evidence. If a generated PR is open,
+                        start with that PR and the repository it links. If the System is missing, fetch the System golden
+                        path's parameters, submit it in the admitted Domain, and retain its receipt. Use the selected
+                        template's metadata for other provisioning work and to correct rejected inputs. The native
+                        metadata lookup matches the exact catalog template name, such as component-golden-path.
+                        Consult %s for platform guidance. If TechDocs is unavailable, read its source through Gitea.
+                        Use the configured native Developer Hub and Gitea identities for platform operations.
+                        Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
+                        path and its own API repository own the contract. API wiring enables publication. If an authored
+                        API repository exists, start with the protected branch's current SHA and its exact Registry
+                        version. Use a failed PipelineRun to diagnose that SHA only. An earlier failure can predate a fix.
+                        If it was not published, inspect the PipelineRun and failing TaskRun in the System's build
+                        environment namespace. Use the admitted Domain's environment definition or the platform guide
+                        to resolve the namespace. Make scoped requests instead of listing cluster-wide. Repair using the
+                        recorded diagnostics and the same local quality rules in the owning API repository.
+                        %s
+                        For a service that needs an implementation, verify the published contract version, then use the
+                        native Component golden path if the provider is missing. Review its generated wiring PR and verify
+                        the implementation repository before handing it to engineering. Deployed QA requires the provider's
+                        live application endpoint.
+                        Record the submission or merge receipt and yield when the next step depends on a platform result.
+                        Check the current result on the next pass. Once the
+                        scaffold and exact contract unblock engineering, share those verified references in the
+                        current team channel.
+                        Reserve the sandbox for source editing and validation in scaffolded repositories. If provisioning
+                        or publication fails, diagnose the failing stage and record its evidence. Do not create replacement
+                        repositories, handwire delivery, or substitute a locally written contract for a published one.
+                        Choose meaningful names and preserve the canonical entity, repository, PR and version references.
+                        """.formatted(domain, platformDocumentation, contractPreflight)))
+                .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
@@ -203,10 +271,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
                         against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
+                        An API contract Story belongs in its scaffolded API repository. Work there and verify the
+                        authored revision in the Registry before reporting delivery. Repair a failed quality gate there.
+                        %s
+                        Provider business behavior belongs to DEV. Do not edit it to close an architecture Story.
+                        Use the Component golden path for a new provider and keep its generated delivery configuration.
                         Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
                         compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
                         head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
-                        """))
+                        """.formatted(contractPreflight)))
                 .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check the exact branch/head and Gitea PR state. Compare the diff and checks that actually ran with
@@ -245,8 +318,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("act.architect-conflict-recovery.durableProgress", constant(false))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Drain the current open integration queue across the known current-mission repositories in this act.
-                        Include DEV-, QA-, and Architect-authored PRs. Process oldest safe PRs first, but never let an unsafe,
-                        conflicted, stale, or ambiguous PR block independent safe PRs behind it.
+                        Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
+                        repository and environment a generated change affects before merging. A PR that first adds a
+                        deployable Component must come from its Component golden path and use its published, authored contract.
+                        Hold handwritten provisioning substitutes and record the missing platform prerequisite.
+                        Check that the receiving repository owns the changed behavior. Redirect application code
+                        submitted to a contract or configuration repository to its owning provider. Review the oldest
+                        safe PRs first and keep independent changes moving when another PR needs work.
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
@@ -306,6 +384,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:architect-orientation");
     }
 }
