@@ -50,7 +50,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         behavioral evidence, execution limits and outstanding questions.
                         """))
                 .to("tack:thought-enter?name=qa-root&maxTokens=450")
-                .to("direct:qa-focus-refresh")
+                .to("direct:qa-focus-test-planning")
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
