@@ -1,5 +1,7 @@
 package us.nusun.tack.framework.tool.mcp;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.UserMessage;
@@ -14,6 +16,9 @@ import us.nusun.tack.framework.tool.McpServerDefinition;
 import us.nusun.tack.framework.persona.Persona;
 import us.nusun.tack.framework.tool.ToolProfile;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +131,76 @@ class McpClientFactoryTest {
         factory.closeCachedClients();
     }
 
+    @Test
+    void discoversToolsUsingTheServersConfiguredProtocolVersion() throws Exception {
+        String version = "2025-11-25";
+        var mapper = new ObjectMapper();
+        var endpoint = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        endpoint.createContext("/mcp", exchange -> {
+            try (exchange) {
+                if (!exchange.getRequestMethod().equals("POST")) {
+                    exchange.sendResponseHeaders(exchange.getRequestMethod().equals("DELETE") ? 204 : 405, -1);
+                    return;
+                }
+                var request = mapper.readTree(exchange.getRequestBody());
+                String method = request.path("method").asText();
+                String result;
+                switch (method) {
+                    case "initialize" -> {
+                        if (!version.equals(request.at("/params/protocolVersion").asText())) {
+                            exchange.sendResponseHeaders(400, -1);
+                            return;
+                        }
+                        exchange.getResponseHeaders().set("Mcp-Session-Id", "test-session");
+                        result = """
+                                {"protocolVersion":"2025-11-25","capabilities":{"tools":{}},
+                                 "serverInfo":{"name":"protocol-fixture","version":"1"}}
+                                """;
+                    }
+                    case "notifications/initialized" -> {
+                        exchange.sendResponseHeaders(202, -1);
+                        return;
+                    }
+                    case "tools/list" -> {
+                        var headers = exchange.getRequestHeaders();
+                        String requestVersion = headers.getFirst("MCP-Protocol-Version");
+                        if ((requestVersion != null && !version.equals(requestVersion))
+                                || !"test-session".equals(headers.getFirst("Mcp-Session-Id"))) {
+                            exchange.sendResponseHeaders(400, -1);
+                            return;
+                        }
+                        result = """
+                                {"tools":[{"name":"allowed_tool","inputSchema":{"type":"object"}}]}
+                                """;
+                    }
+                    default -> {
+                        exchange.sendResponseHeaders(400, -1);
+                        return;
+                    }
+                }
+                byte[] body = "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}"
+                        .formatted(request.path("id"), result).getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        endpoint.start();
+
+        var factory = new McpClientFactory();
+        try {
+            int port = endpoint.getAddress().getPort();
+            var definition = McpServerDefinition.builder("mcp").url("http://localhost:" + port + "/mcp")
+                    .protocolVersion(version).build();
+            var provider = factory.toolProvidersFor(persona("staff", "fixture-token"), profile("read", definition))
+                    .getFirst();
+            assertEquals(1, provider.provideTools(REQUEST).aiServiceTools().size());
+        } finally {
+            factory.closeCachedClients();
+            endpoint.stop(0);
+        }
+    }
+
     private static Persona persona(String id, String token) {
         return Persona.builder(id).name(id).identity("mcp", token, id).build();
     }
@@ -146,7 +221,7 @@ class McpClientFactoryTest {
         RuntimeException failure;
 
         @Override
-        McpClient connect(String key, String url, String transportType, Map<String, String> headers) {
+        McpClient connect(String key, McpServerDefinition server, Map<String, String> headers) {
             attempts.incrementAndGet();
             if (failure != null) {
                 var next = failure;

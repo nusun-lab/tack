@@ -122,25 +122,28 @@ public class McpClientFactory {
         headers.put(server.authHeaderName(), server.authHeaderValueFormat().formatted(cacheKey.token()));
         headers.putAll(server.extraHeaders());
         String key = server.id() + ":" + cacheKey.personaId();
-        return new CachedMcpConnection(() -> connect(key, server.url(), server.transportType(), headers));
+        return new CachedMcpConnection(() -> connect(key, server, headers));
     }
 
-    McpClient connect(String key, String url, String transportType, Map<String, String> headers) {
-        warnIfUnsupportedTransport(transportType);
+    McpClient connect(String key, McpServerDefinition server, Map<String, String> headers) {
+        warnIfUnsupportedTransport(server.transportType());
         var transport = StreamableHttpMcpTransport.builder()
-                .url(url)
+                .url(server.url())
                 .customHeaders(ignored -> headers)
                 .timeout(Duration.ofMillis(transportTimeoutMs))
                 .logRequests(logTransportRequests)
                 .logResponses(logTransportResponses)
                 .build();
-        return DefaultMcpClient.builder()
+        var builder = DefaultMcpClient.builder()
                 .key(key)
                 .clientName("tack")
                 .clientVersion("0.1.0-SNAPSHOT")
                 .transport(transport)
-                .initializationTimeout(Duration.ofMillis(initializationTimeoutMs))
-                .build();
+                .initializationTimeout(Duration.ofMillis(initializationTimeoutMs));
+        if (!isBlank(server.protocolVersion())) {
+            builder.protocolVersion(server.protocolVersion());
+        }
+        return builder.build();
     }
 
     @PreDestroy
