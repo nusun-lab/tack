@@ -8,6 +8,7 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -108,6 +109,37 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         for (JsonNode child : node) {
             collectNumberedLinks(child, number, source, matches);
         }
+    }
+
+    /** Supplies concise native receipts when the model did not produce an action report. */
+    public String interruptedActionObservations() {
+        var byTool = new LinkedHashMap<String, LinkedHashSet<String>>();
+        for (var result : results.reversed()) {
+            if (result.toolName() == null) {
+                continue;
+            }
+            for (var content : result.contents()) {
+                if (content instanceof TextContent text && !text.text().isBlank()) {
+                    String receipt = text.text();
+                    if (receipt.length() > 1_024) {
+                        receipt = receipt.substring(0, 440) + " … [excerpt]";
+                    }
+                    byTool.computeIfAbsent(result.toolName(), ignored -> new LinkedHashSet<>()).add(receipt);
+                }
+            }
+        }
+        var observations = new StringBuilder();
+        for (var entry : byTool.entrySet()) {
+            int toolChars = 0;
+            for (String receipt : entry.getValue()) {
+                String line = entry.getKey() + ": " + receipt + "\n";
+                if (toolChars + line.length() <= 1_024 && observations.length() + line.length() <= 4_096) {
+                    observations.append(line);
+                    toolChars += line.length();
+                }
+            }
+        }
+        return observations.toString();
     }
 
     public boolean supportsReportedChange(String report) {
