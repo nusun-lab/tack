@@ -166,11 +166,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        In Domain %s, advance one unresolved prerequisite from current evidence. If a generated PR is open,
-                        start with that PR and the repository it links. If the System is missing, fetch the System golden
-                        path's parameters, submit it in the admitted Domain, and retain its receipt. Use the selected
-                        template's metadata for other provisioning work and to correct rejected inputs. The native
-                        metadata lookup matches the exact catalog template name, such as component-golden-path.
+                        In Domain %s, advance one unresolved prerequisite from current evidence. Start from this product's
+                        verified System. If none is known, choose a name that describes the product and look up that exact
+                        System. If absent, fetch system-golden-path metadata, submit it in the admitted Domain, and retain
+                        the receipt before starting contract work. Follow generated PRs in the repositories they link.
+                        Use exact template catalog names for metadata, including openapi-specification-golden-path and
+                        component-golden-path.
                         Consult %s for platform guidance. If TechDocs is unavailable, read its source through Gitea.
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
