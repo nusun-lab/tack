@@ -95,7 +95,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
-                        - platform: learn the platform or advance golden-path provisioning, contract publication, or generated PR integration.
+                        - platform: advance System, API or Component provisioning, publish the interface contract, or
+                          integrate a generated wiring PR. When the provider repo and published API version are verified,
+                          its generated wiring is merged, and the build is enabled, provisioning is complete. Starter
+                          behavior belongs to the implementation Story. A running provider returning 501 is expected before delivery.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -189,11 +192,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         the implementation repository before handing it to engineering. Deployed QA requires the provider's
                         live application endpoint.
                         Record the submission or merge receipt and yield when the next step depends on a platform result.
-                        Check the current result on the next pass. Once the
-                        scaffold and exact contract unblock engineering, share those verified references in the
-                        current team channel.
-                        Reserve the sandbox for source editing and validation in scaffolded repositories. If provisioning
-                        or publication fails, diagnose the failing stage and record its evidence. Do not create replacement
+                        Check the current result on the next pass. If the provider repo, published API version and
+                        merged Component wiring are already verified, end this activity. Share those references in the
+                        current channel when they are new. Starter operation responses are expected at this stage.
+                        Use the sandbox here for native publication checks and contract authoring in the API repository.
+                        Leave provider implementation and its tests to assigned engineering work. If provisioning or
+                        publication fails, diagnose the failing stage and record its evidence. Do not create replacement
                         repositories, handwire delivery, or substitute a locally written contract for a published one.
                         Choose meaningful names and preserve the canonical entity, repository, PR and version references.
                         """.formatted(domain, platformDocumentation, contractPreflight)))
