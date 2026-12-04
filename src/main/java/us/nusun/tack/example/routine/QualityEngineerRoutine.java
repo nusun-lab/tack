@@ -50,9 +50,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         behavioral evidence, execution limits and outstanding questions.
                         """))
                 .to("tack:thought-enter?name=qa-root&maxTokens=450")
+                .to("direct:qa-focus-refresh")
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:qa-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value QA focus.
                             - defect-retest: an in-progress defect has merged-fix evidence and needs QA retest.
@@ -68,23 +68,26 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               executable test units.
                             - epic-evidence: one active Epic's implementation/test work is sufficiently settled to publish
                               a current acceptance-evidence summary for PO.
-                            - coordination: a fresh PO/DEV/ARCH/PM question needs QA participation.
+                            - coordination: send a specific finding or respond to a fresh question that helps another role act.
+                            - refresh: a known project, Test, PR or runtime fact may have changed and needs a targeted read.
                             - complete: every required product Epic is accepted and done, no QA test engineering/evidence remains,
                               no repaired defect awaits retest, and no unresolved QA finding remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
-                            Prefer durable automated evidence over manual review. Choose exactly one value.
+                            Work from the most recent direct observations first. Coordination reports are leads for verification.
+                            Read-only orientation can inspect readiness; Test execution separately supplies sandbox_exec.
+                            Choose test-engineering when a ready Test can use that execution path.
                             """))
                     .to("tack:decide?id=qa-focus&choices=defect-retest,defect-feedback,test-review,test-engineering,"
-                            + "test-planning,epic-evidence,coordination,complete,wait")
+                            + "test-planning,epic-evidence,coordination,refresh,complete,wait")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()
                 .end()
                 .to("tack:thought-exit?name=qa-root");
 
-        from("direct:qa-orientation")
+        from("direct:qa-focus-refresh")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Use known ready or active Epics and small assigned Test queues to choose a QA action. If the team has
+                        Start with the known Test or the specific change that can open the next QA action. If the team has
                         yet to establish the project or product criteria, report that gap and finish this observation. Traverse one
                         relevant Epic's coverage or one Defect's retest evidence. Check changed PR outcomes, dependency-ready
                         Tests, recorded PO decisions affecting existing Tests, and fresh QA questions.
@@ -96,8 +99,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         If a dependency-ready Test is waiting for deployment, first check the current Deployment and Route.
                         Use the Component's runtime coordinates. If missing, resolve the build namespace from the System
                         name and the Domain's build environment suffix, then look up the Component by its catalog name.
-                        Compare the ready image with the reviewed source revision. Use these current observations to
-                        decide which Tests can run against the admitted Route.
+                        Compare the ready image with the reviewed source revision. Record when each was observed and
+                        the exact ready Route. This activity gathers evidence. The Test execution activity runs HTTP checks.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
 
@@ -115,8 +118,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         When PO rejects a linked Defect and clarifies intent, return its Test to to-do when that retest
                         is actionable. Leave integration-only waits in-review. Archive obsolete Tests with a reason.
                         """))
-                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID)
-                .to("direct:qa-awareness");
+                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID);
 
         from("direct:qa-focus-test-review")
                 .routeId("qa-focus-test-review")
@@ -133,7 +135,6 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         integrated and actual required behavioral evidence is recorded. Record the exact merge and checks.
                         """))
                 .to("tack:act?id=qa-test-review&toolProfile=" + QualityManagementToolProfile.ID)
-                .to("direct:qa-awareness")
                 .to("tack:thought-exit?name=qa-test-review-focus");
 
         from("direct:qa-focus-test-engineering")
@@ -144,12 +145,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:thought-enter?name=qa-test-engineering-focus&maxTokens=500")
                 .to("direct:qa-test-engineering")
-                .to("direct:qa-awareness")
                 .to("tack:thought-exit?name=qa-test-engineering-focus");
 
         from("direct:qa-test-engineering")
                 .routeId("qa-test-engineering")
-                .setProperty("decision.qa-has-test-work.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Find assigned Tests with in-progress or to-do filters. Skip integration-only waits. Verify the test label,
                         Epic parent, Gherkin, system repository and done prerequisites before claiming to-do. For a product-ready
@@ -158,19 +157,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one actionable Test selected in-progress with enough Epic and Test context to proceed?
-                        The following work step supplies the sandbox, SCM and runtime tools. Treat access as a
-                        blocker only when an execution attempt actually failed. Answer yes or no.
+                        Choose the next action for the selected in-progress Test.
+                        - author: required automation is missing or its code requires revision.
+                        - execute: integrated automation or a documented deployed check can exercise the behavior.
+                        - none: work selection did not verify an actionable Test and its Epic context.
+                        Authoring and execution have sandbox, source and runtime tools. Treat access as a blocker only
+                        when the corresponding attempt failed.
                         """))
-                .to("tack:decide?id=qa-has-test-work")
-                .choice()
-                    .when(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Does this Test currently need an automation change? Choose author when coverage is missing or
-                                current test code needs revision, even before implementation. Choose execute when existing
-                                integrated automation or a documented deployed check can exercise the expected behavior.
-                                """))
-                        .to("tack:decide?id=qa-test-next-step&choices=author,execute")
+                .to("tack:decide?id=qa-test-next-step&choices=author,execute,none")
+                .filter(exchangeProperty("decision.qa-test-next-step.result").in("author", "execute"))
                         .toD("direct:qa-test-${exchangeProperty.decision.qa-test-next-step.result}")
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Record the exact deployed revision, expected and actual results on each Test exercised by the
@@ -222,8 +217,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         PO triage. Record the failure on the originating Test and preserve in-review if required test
                         code still awaits integration. Send product ambiguity to PO and handle broken test code as Test work.
                         """))
-                .to("tack:act?id=qa-defect-record&toolProfile=" + QualityManagementToolProfile.ID)
-                .to("direct:qa-awareness");
+                .to("tack:act?id=qa-defect-record&toolProfile=" + QualityManagementToolProfile.ID);
 
         from("direct:qa-focus-defect-retest")
                 .routeId("qa-focus-defect-retest")
@@ -233,7 +227,6 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:thought-enter?name=qa-defect-retest-focus&maxTokens=500")
                 .to("direct:qa-defect-retest")
-                .to("direct:qa-awareness")
                 .to("tack:thought-exit?name=qa-defect-retest-focus");
 
         from("direct:qa-defect-retest")
@@ -288,7 +281,6 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         them, unresolved gaps, and open defect findings. PO owns the acceptance decision and Epic status.
                         """))
                 .to("tack:act?id=qa-epic-evidence&toolProfile=" + QualityManagementToolProfile.ID)
-                .to("direct:qa-awareness")
                 .to("tack:thought-exit?name=qa-epic-evidence-focus");
 
         from("direct:qa-focus-coordination")
@@ -312,6 +304,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-wait")
                 .routeId("qa-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:qa-focus-refresh");
     }
 }
