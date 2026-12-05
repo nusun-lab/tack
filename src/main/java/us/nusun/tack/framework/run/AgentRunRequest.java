@@ -13,10 +13,15 @@ public record AgentRunRequest(
         String personaId,
         String routineId,
         String subroutineId,
-        Map<String, Object> input
+        Map<String, Object> input,
+        String reactivateAfter
 ) {
     public AgentRunRequest(String personaId, String routineId, Map<String, Object> input) {
-        this(personaId, routineId, null, input);
+        this(personaId, routineId, null, input, null);
+    }
+
+    public AgentRunRequest(String personaId, String routineId, String subroutineId, Map<String, Object> input) {
+        this(personaId, routineId, subroutineId, input, null);
     }
 
     public AgentRunRequest {
@@ -30,5 +35,6 @@ public record AgentRunRequest(
         routineId = routineId.trim();
         subroutineId = RoutineDefinition.normalizeSubroutineId(subroutineId);
         input = JsonValues.snapshot(input);
+        reactivateAfter = reactivateAfter == null || reactivateAfter.isBlank() ? null : reactivateAfter.strip();
     }
 }

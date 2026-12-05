@@ -31,7 +31,7 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "whoami",
                         "list_workspaces",
                         "list_workspace_members",
-                        "list_projects",
+                        "search",
                         "get_project",
                         "create_project",
                         "update_project",
@@ -39,20 +39,19 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
+                        "list_my_channels",
                         "get_channel",
                         "get_channel_by_name",
                         "create_channel",
                         "get_channel_members",
                         "add_user_to_channel",
                         "get_channel_messages",
-                        "get_thread",
                         "post_message",
-                        "update_message",
-                        "get_user",
-                        "get_user_by_username")
+                        "get_user_by_username",
+                        "search_users")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + TeamChatToolProfile.DISCOVERY + """
-                        Use private mission resources and default columns. Check inherited workspace access and reconcile
-                        channel membership with active AgentRuns.
+                        Use private mission resources and default columns. Check workspace access if a teammate
+                        reports a problem. Resolve missing channel members by exact handle or a focused user search.
                         """)
                 .build());
     }

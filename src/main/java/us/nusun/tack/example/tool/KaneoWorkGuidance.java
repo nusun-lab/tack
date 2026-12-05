@@ -4,8 +4,9 @@ final class KaneoWorkGuidance {
     private KaneoWorkGuidance() {}
 
     static final String PROJECT = """
-            Keep verified locators in thought. Refresh only what the act needs. Match the mission anchor in Tack Software Team.
-            Recover missing or rejected scope via list_workspaces or list_projects.
+            Reuse the verified project locator. For discovery in Tack Software Team, use search with type=projects,
+            the workspace ID, and the exact Mission ID from context as q. Verify that ID in the project description.
+            A similar project title alone does not establish a match. If no project matches, report setup pending.
             """;
 
     static final String TASKS = """
@@ -15,8 +16,9 @@ final class KaneoWorkGuidance {
             projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues
             and attached labels for classification.
             Read linked IDs and status without descriptions via get_task_relations.
-            Count with filtered list_tasks, limit=1 and pagination.total. For queues filter by assigneeId, status
-            and priority as needed. Stop after enough candidates from small pages.
+            Count with filtered list_tasks, limit=1 and pagination.total. For a person's queue, start with assigneeId
+            and a small page. Inspect returned statuses. For more focused reads use the exact status slug, for example
+            to-do, in-progress, or in-review. Alternate spellings can silently return an empty list.
             Only attached list labels establish classification. Page tasks and related metadata independently.
             Omitted results, partial pages and empty sibling columns leave other evidence unknown. Narrow the next read.
             Use whoami for self and configured email for teammate lookup where granted.

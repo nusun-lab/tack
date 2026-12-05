@@ -8,17 +8,15 @@ A sandbox belongs to one **mission + persona** pair. The same persona reuses tha
 
 Tack records the sandbox name on the AgentRun and uses `/sandbox/repos` as the repository working area.
 
-Tack prepares the sandbox synchronously during admission for both initial mission runs and later AgentRuns. It waits for OpenShell readiness, activates the developer package policy, prepares the Java and Maven environment, and completes any required Gitea provider attachment, Git network authorization, identity, and credential setup before publishing `AgentRunScheduled`. If preparation fails or times out, the affected admission publishes no scheduled events.
+When enabled, Tack prepares required persona sandboxes synchronously for both initial and delegated AgentRuns. It waits for readiness, applies one combined network policy revision, attaches and configures the persona’s Git provider when needed, and checks Java and Maven before publishing `AgentRunScheduled`. A failed preparation leaves the batch unscheduled. Personas declared with `withoutSandbox()` skip preparation.
 
-`sandbox_exec` is a normal Tack tool, but it is injected only when the selected `ToolProfile` explicitly allows logical server `sandbox` and tool `sandbox_exec`. A profile that does not allow it cannot execute sandbox commands.
-
-For the bundled software-team example, `source-control-write` enables `sandbox_exec`. Repository contents are cloned, edited, built, tested, diffed, committed, and pushed with ordinary tools inside the sandbox. Gitea tools remain useful for repository discovery and provisioning, branch/commit/pull-request metadata, releases, and remote verification.
+An Act can call `sandbox_exec` when its persona has a prepared sandbox and its tool profile allows logical server `sandbox` and tool `sandbox_exec`. Use the sandbox for repository checkout, source changes, builds, tests, and pushes.
 
 ## Gitea identity
 
 When a persona has a Gitea external identity, Tack creates or updates an OpenShell provider for that persona, attaches it to the sandbox, and configures Git identity and credential handling in the sandbox.
 
-Tack uses `GITEA_URL` when configured. Otherwise it derives the endpoint from the AgentRun repository URL.
+When a Git identity and endpoint are available, Tack registers the provider and limits the credential helper to that HTTP(S) origin. Git redirects are disabled for that origin. Set `GITEA_URL` explicitly or supply `repositoryUrl` in the AgentRun input for endpoint derivation.
 
 ## Network policy
 
@@ -32,7 +30,7 @@ Developer sandboxes allow outbound package access to:
 
 The npm rule enables `allow_encoded_slash`, which is required for scoped package paths such as `@scope/package`.
 
-Package access is still policy-controlled. A package host outside this set is not implicitly reachable.
+Applications can supply additional process and destination rules via a CDI `SandboxNetworkAccess` implementation. OpenShell enforces the resulting policy. A package host outside this set needs an applicable rule.
 
 ## Filesystem policy
 
@@ -57,13 +55,21 @@ When OpenShell supplies a sandbox CA, Tack copies the JDK truststore to `/sandbo
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `AGENT_SANDBOX_OPENSHELL_ENABLED` | `false` | Enable persona sandboxes |
-| `OPENSHELL_EXECUTABLE` | `openshell` | OpenShell executable used by lifecycle operations |
-| `OPENSHELL_GATEWAY_ENDPOINT` | `http://openshell.tack.svc.cluster.local:8080` | OpenShell gRPC gateway |
-| `OPENSHELL_CONTROL_TIMEOUT_SECONDS` | `180` | Ordinary sandbox/provider control RPC and policy activation wait timeout |
-| `OPENSHELL_PROVISION_TIMEOUT_SECONDS` | `900` | Readiness wait budget per sandbox, shared by all watch connections in that wait |
-| `OPENSHELL_EXEC_TIMEOUT_SECONDS` | `120` | Default `sandbox_exec` command timeout |
-| `OPENSHELL_SANDBOX_IMAGE` | `quay.io/devfile/universal-developer-image:ubi9-latest` | OCI image Tack requests for persona sandboxes |
-| `GITEA_URL` | empty | Optional Gitea endpoint override |
+| `OPENSHELL_GATEWAY_HOST` | `localhost` | OpenShell gRPC host |
+| `OPENSHELL_GATEWAY_PORT` | `8080` | OpenShell gRPC port |
+| `OPENSHELL_GRPC_PLAIN_TEXT` | `true` | Set to `false` for TLS |
+| `OPENSHELL_CLIENT_CERT` | unset | Path to the mTLS client certificate in the Tack process |
+| `OPENSHELL_CLIENT_KEY` | unset | Path to the mTLS client key |
+| `OPENSHELL_TRUST_STORE` | unset | Path to the gateway CA or trust store |
+| `OPENSHELL_CONTROL_TIMEOUT_SECONDS` | `180` | Sandbox/provider RPC and policy status deadline |
+| `OPENSHELL_PROVISION_TIMEOUT_SECONDS` | `900` | Readiness wait budget for one sandbox |
+| `OPENSHELL_EXEC_TIMEOUT_SECONDS` | `120` | `sandbox_exec` command timeout |
+| `OPENSHELL_SANDBOX_IMAGE` | `quay.io/devfile/universal-developer-image:ubi9-latest` | OCI image requested for new persona sandboxes |
+| `AGENT_SANDBOX_OPENSHELL_MAVEN_ARGUMENTS` | unset | `MAVEN_ARGS` in the sandbox |
+| `AGENT_SANDBOX_OPENSHELL_JAVA_OPTIONS` | unset | `JAVA_TOOL_OPTIONS` in the sandbox |
+| `GITEA_URL` | unset | HTTP(S) endpoint for managed sandbox Git credentials |
+
+Tack uses the pinned [OpenShell 0.1.9 gRPC protocol](../src/main/proto/README.md) for lifecycle and execution. Host, port, TLS and client credentials configure the `openshell` Quarkus gRPC client. If migrating a configuration that supplied `OPENSHELL_GATEWAY_ENDPOINT`, use the host and port settings above. For a local run, set the gateway port to the actual listener and keep it distinct from Tack’s HTTP port.
 
 The 120-second execution timeout matters for builds, package installation, and test suites. Raise `OPENSHELL_EXEC_TIMEOUT_SECONDS` when a legitimate command needs more time rather than assuming a timed-out command failed inside the sandbox.
 
@@ -71,11 +77,13 @@ The 120-second execution timeout matters for builds, package installation, and t
 
 Tack sends the configured sandbox image in the OpenShell create request rather than inheriting the gateway's default workload image.
 
-Persona sandboxes are persistent working environments, not AgentRun-scoped temporary processes. Tack discovers and reuses the mission/persona sandbox on later AgentRuns.
+A missing sandbox is created during admission. A provisioning sandbox is watched within the readiness budget. A Ready sandbox proceeds to initialization, and a stopped or otherwise terminal sandbox fails preparation. A readiness timeout leaves the sandbox available for inspection.
 
-Tack creates a missing sandbox and waits for readiness. If the sandbox is already provisioning, Tack watches that sandbox within the same per-attempt budget. An already-ready sandbox goes straight to initialization. Terminal phases fail admission. A readiness timeout leaves the sandbox in place for inspection and retry. Retry with the same mission ID and persona to reuse it. Initialization still runs on recovery, using named policy merges and existing providers so retrying preserves unrelated rules and workspace state.
+Tack retries transient sandbox lookups and policy-status locks within configured deadlines. If an acknowledged policy revision cannot be confirmed because of a temporary read failure, a later admission attempt in the same Tack process can resume observing it. Application routes can catch `SandboxAdmissionDeferredException` to try the admission again when appropriate.
 
-`POST /workspace/reset` also asks the sandbox lifecycle manager to discover and delete Tack-owned sandboxes. Reset therefore clears both in-memory Tack state and persistent Tack sandbox state instead of leaving prior experiment checkouts behind.
+A later AgentRun with the same mission and persona can reuse the sandbox. A second `POST /missions` with an already-admitted mission ID is rejected while Tack still holds that mission. Use [child-run admission](authoring.md#start-additional-agentruns) for a second run in an active mission.
+
+For a stopped sandbox, inspect its OpenShell phase, pod, and workspace volume. Use the gateway’s native lifecycle operation to restore the same sandbox as supported by its backend and verify readiness and volume attachment before retrying Tack admission. Tack does not automatically start stopped sandboxes. Use [workspace reset](configuration.md#write-access-and-reset) only when intentionally discarding workspace state and sandbox storage.
 
 ## Troubleshooting
 
@@ -101,7 +109,7 @@ The default execution timeout is 120 seconds. Increase `OPENSHELL_EXEC_TIMEOUT_S
 
 ### Reset leaves old work behind
 
-Use `POST /workspace/reset` and inspect reset output for sandbox destruction. Reset discovers Tack-owned sandboxes before deleting them, so cleanup is not limited to sandbox names still present in process memory.
+Inspect `sandboxesDestroyed` in the reset response. Reset discovers Tack-owned sandboxes on the configured gateway, including sandboxes absent from the current process. For targeted cleanup, inventory active mission and persona pairs first and delete only known idle sandboxes through their owning OpenShell gateway.
 
 ## Deployment smoke test
 
@@ -109,8 +117,8 @@ Use a staging deployment with OpenShell enabled and a persona routine that can c
 
 1. Send a cold-start request to the normal `POST /missions` endpoint with a fresh `requestId` header and one selected persona. Use a fresh ID so the sandbox has an empty workspace and Maven cache. Use `curl -w '%{http_code} %{time_total}\n'` or equivalent to record the status and admission time. Confirm HTTP 202 and confirm the readiness and preparation log entries precede the scheduled event and routine start. Record whether the sandbox node had the image cached.
 2. Have the routine use Tack's `sandbox_exec` to create the fixture below under `/sandbox/repos/tack-maven-smoke` and run `java -version && javac -version && mvn -version && mvn -B clean test` there. Verify Java 21 for all three tools, the test passes, and Commons Lang was downloaded to `/sandbox/.m2/repository/org/apache/commons/commons-lang3/3.17.0/`.
-3. After the first run finishes, send another `POST /missions` request with the same `requestId` and persona. Have this run use a separate `sandbox_exec` call in the existing fixture directory to run `java -version && javac -version && mvn -version && mvn -B -o clean test`. Verify the sandbox name is unchanged, readiness is immediate, Java is still 21, and the offline build passes without recreating the fixture. Record the warm admission time separately.
-4. To validate timeout recovery, use a short provisioning budget on staging and arrange a sandbox startup longer than that budget. Verify the failed admission publishes no scheduled event and leaves the sandbox available for inspection. After it becomes ready, retry with the same request ID and persona. Verify developer dependency downloads and any configured Git clone work before marking the smoke test complete.
+3. After the first run finishes, have a coordinator in the same mission submit another AgentRun for the same sandbox-enabled persona through child-run admission. Have this run use a separate `sandbox_exec` call in the existing fixture directory to run `java -version && javac -version && mvn -version && mvn -B -o clean test`. Verify the sandbox name is unchanged, readiness is immediate, Java is still 21, and the offline build passes without recreating the fixture. Record the warm admission time separately.
+4. To validate timeout recovery, use a short provisioning budget on staging and arrange a sandbox startup longer than that budget. Verify the failed admission publishes no scheduled event and leaves the sandbox available for inspection. After it becomes ready, confirm that the failed initial submission did not admit the mission, then retry with the same request ID and persona. Verify developer dependency downloads and any configured Git clone work before marking the smoke test complete.
 
 Set the external HTTP client's timeout and the OpenShift Route or proxy budget to cover total synchronous admission. One request may wait for several personas in sequence and for post-readiness policy, provider, and Git operations. Size those budgets from observed cold-start timings and the configured stage timeouts. Apply cluster-level timeout changes as a deployment follow-up.
 

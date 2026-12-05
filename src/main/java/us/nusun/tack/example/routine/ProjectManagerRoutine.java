@@ -15,12 +15,11 @@ import us.nusun.tack.framework.routine.TackHeaders;
 
 import java.util.List;
 
-import static org.apache.camel.builder.PredicateBuilder.and;
-import static org.apache.camel.builder.PredicateBuilder.or;
-
 @ApplicationScoped
 public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/project-manager";
+    private static final String MATTERMOST_ROSTER =
+            "rosterView(${exchangeProperty.mission.id}, 'active', 'contacts', null, null, 'mattermost', null)";
 
     private final String engineeringIdentities;
 
@@ -65,26 +64,36 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
                         """))
                 .to("tack:thought-enter?name=pm-root&maxTokens=450")
+                .to("direct:pm-bootstrap")
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:pm-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
+                    .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Current active team
+                            ${header.pmRoster}
+
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: a verified gap in current active-roster channel membership.
+                            - onboarding: a teammate joined after the last membership check or has reported missing access.
+                              Use confirmed invitations as evidence of membership.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - active-flow: repair a verified ownership or dependency issue, seed the first executable Story under a
-                              to-do Epic where delivery has yet to start, or replenish an engineer's queue. Count DEV and ARCH separately.
-                            - planning: the repository map is established and an Epic needs Story coverage, reconciliation
-                              after a recorded PO decision, or a dedicated technical investigation.
+                            - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
+                              to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
+                            - planning: the repository map is established and an existing Product Owner Epic needs Story
+                              coverage, reconciliation after a recorded PO decision, or a technical investigation.
                             - documentation: system-repo docs/project-basics.md is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
+                            - refresh: one project, work, or membership fact needs a targeted read before a decision.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
-                            - wait: none of the other actions is useful now. Name a missing Kaneo workspace grant as a provisioning blocker.
-                            Prioritize verified onboarding gaps, defect routing, then existing executable work before more planning.
+                            - wait: none of the other actions is useful now.
+                            Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
+                            failed write. An empty Epic queue calls for Product Owner scope before Story planning.
+                            Prioritize actionable defects and existing executable work. Plan from a ready Epic while
+                            onboarding proceeds unless its missing access blocks a specific handoff.
                             """))
+                    .removeHeader("pmRoster")
                     .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
-                            + "active-flow,planning,coordination,complete,wait")
+                            + "active-flow,planning,coordination,refresh,complete,wait")
                     .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
@@ -93,13 +102,21 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .end()
                 .to("tack:thought-exit?name=pm-root");
 
-        from("direct:pm-orientation")
+        from("direct:pm-focus-refresh")
                 .routeId("pm-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse verified foundations and channel parity. Refresh only changed or unresolved evidence.
-                        Use small filtered counts if DEV or ARCH queue depth matters. Name one concrete actionable target
-                        for focus selection, or report why action awaits new evidence. Flag verified workspace access gaps.
+                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Current team contacts:
+                        ${header.pmRoster}
+
+                        Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
+                        Pair each ready Epic with its actual assigned executable Story, or identify the first missing one.
+                        Verify the Story label, assignee and status on the board. Treat chat requests as leads and
+                        take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
+                        Report one concrete delivery or onboarding target. When the active roster has changed,
+                        verify the new teammates in the current channel before assuming they have access.
                         """ + engineeringIdentities))
+                .removeHeader("pmRoster")
                 .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:pm-focus-bootstrap")
@@ -111,27 +128,33 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs, roster parity and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse or create one private mission project in Tack Software Team and one private Mattermost mission channel.
-                        Use the unique mission anchor in both names. Check defaults with list_project_columns: to-do,
-                        in-progress, in-review and done. Planned and archived are native virtual buckets. Keep the defaults.
-                        Verify Kaneo membership by exact persona email and report any missing workspace access as a platform
-                        provisioning blocker. Reconcile the channel with the current active roster and verify access.
-                        Post a concise kickoff with the Kaneo project locator when first making the channel usable.
-                        Architect owns repository setup.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Make the private Kaneo project in Tack Software Team usable first. Search for the exact Mission ID
+                        and reuse only a project whose description contains it. When creating a project, choose a short
+                        unused slug and immediately record the Mission ID in its description with update_project.
+                        If a previous create returned this mission's project ID, finish marking it before creating another.
+                        Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
+                        name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
+                        Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
+                        Invite missing active teammates and post one kickoff linking the project. Verify default
+                        project columns after sharing the locator. Architect owns repository setup.
                         """))
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
-                .to("direct:pm-awareness")
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
 
         from("direct:pm-focus-onboarding")
                 .routeId("pm-focus-onboarding")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile the current active mission roster with fresh Mattermost channel membership. Add only resolved
-                        missing teammates and verify the result. Reuse the shared channel as the roster changes.
+                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Current active team
+                        ${header.pmRoster}
+
+                        Compare these contacts with get_channel_members for the verified private mission channel.
+                        Resolve and add only missing teammates. Keep the current channel ID and the verified member
+                        handles for the next decision.
                         """))
-                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
-                .to("direct:pm-awareness");
+                .removeHeader("pmRoster")
+                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID);
 
         from("direct:pm-focus-documentation")
                 .routeId("pm-focus-documentation")
@@ -184,8 +207,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Keep independent DEV and ARCH ready buffers of roughly 2–3 to-do Stories where work exists. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
                         Promote planned Stories only when prerequisites are done and persistent ownership is verified.
-                        Beneath a to-do Epic, seed only the first executable Story. An existing to-do, in-progress, in-review
-                        or done Story already satisfies that seed. Verify relation ID, direction and impact before repairing
+                        The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
+                        to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
+                        Seed only the first executable Story beneath a to-do Epic. Use the verified provider repository for
+                        behavior work. If it is still being provisioned, keep the Story planned and leave its repository undecided.
+                        Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
+                        to-do, in-progress, in-review or done Story already satisfies that seed. Do not create Stories to
+                        repeat completed golden-path provisioning. Verify relation ID, direction and impact before repairing
                         a bad edge. Archive obsolete Stories with a reason when warranted.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
                         """ + engineeringIdentities))
@@ -198,28 +226,19 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
-                .to("direct:pm-planning-loop")
-                .to("direct:pm-awareness")
+                .to("direct:pm-planning")
                 .to("tack:thought-exit?name=pm-planning-focus");
-
-        from("direct:pm-planning-loop")
-                .routeId("pm-planning-loop")
-                .setProperty("pmPlanningIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("pmPlanningIterations").isLessThan(5),
-                        or(exchangeProperty("pmPlanningIterations").isEqualTo(0),
-                            exchangeProperty("act.pm-planning.durableProgress").isEqualTo(true))))
-                    .setProperty("pmPlanningIterations",
-                            simple("${exchangeProperty.pmPlanningIterations}++", Integer.class))
-                    .to("direct:pm-planning")
-                .end();
 
         from("direct:pm-planning")
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
+                        If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
-                        Use the Architect's repository map to create or refine only missing implementation Stories.
+                        Create or refine missing Stories around behavior that can be exercised through its provider.
+                        Include enabling implementation in its first consuming Story unless it must land independently.
+                        If the owning repository is unverified, record the gap and repair the locator once established.
                         Create each Story planned with its story label and one subtask relation from the Epic. Record repository
                         and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
@@ -256,6 +275,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:pm-focus-refresh");
     }
 }

@@ -10,24 +10,35 @@ import java.util.List;
 @ApplicationScoped
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
+    public static final String QA_ORIENTATION_ID = "qa-workspace-readonly";
 
     private final KaneoMcpServer kaneo;
     private final GiteaMcpServer gitea;
     private final MattermostMcpServer mattermost;
+    private final OpenShiftObservationToolProfile observations;
+    private final DeveloperHubToolProfile developerHub;
 
     @Inject
     public WorkspaceReadonlyToolProfile(
             KaneoMcpServer kaneo,
             GiteaMcpServer gitea,
-            MattermostMcpServer mattermost) {
+            MattermostMcpServer mattermost,
+            OpenShiftObservationToolProfile observations,
+            DeveloperHubToolProfile developerHub) {
         this.kaneo = kaneo;
         this.gitea = gitea;
         this.mattermost = mattermost;
+        this.observations = observations;
+        this.developerHub = developerHub;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(readonly(ID).build(), observations.addTo(readonly(QA_ORIENTATION_ID)).build());
+    }
+
+    private ToolProfile.Builder readonly(String id) {
+        return developerHub.addReads(ToolProfile.builder(id))
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .mcpServer(mattermost.definition())
@@ -35,7 +46,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "whoami",
                         "list_workspaces",
                         "list_workspace_members",
-                        "list_projects",
                         "get_project",
                         "list_project_columns",
                         "list_tasks",
@@ -51,14 +61,14 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_repository_tree",
                         "get_dir_contents",
                         "get_file_contents",
-                        "list_branches",
-                        "list_commits",
-                        "get_commit",
+                        "branch_read",
+                        "commit_read",
                         "list_pull_requests",
                         "pull_request_read")
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
+                        "list_my_channels",
                         "get_channel",
                         "get_channel_by_name",
                         "get_channel_members",
@@ -67,7 +77,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
-                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY)
-                .build());
+                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY);
     }
 }

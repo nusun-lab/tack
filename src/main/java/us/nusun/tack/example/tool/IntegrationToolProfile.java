@@ -38,18 +38,22 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_task_relations",
                         "list_task_comments")
                 .allowTools(GiteaMcpServer.ID,
+                        "pull_request_write",
                         "search_repos",
                         "list_pull_requests",
                         "pull_request_read",
-                        "pull_request_write",
-                        "get_commit")
+                        "commit_read")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
-                        - Use the exact PR and linked Kaneo project/ticket. The calling routine owns candidate selection.
-                        - Before each merge, compare the current PR diff, validation and any mismatch notes against the
-                          linked task's actual criteria. Hold a mismatched PR and surface the gap. A correctly scoped partial
+                        - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
+                        - Before each merge, compare the current PR diff and validation against the linked task or
+                          the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
                           Verify current head, base, mergeability and conflicts.
-                          Use pull_request_write only for merges. Stop if Gitea already shows the PR closed or merged.
+                          Attempt a merge once for the verified head and base. On a persistent rejection, record the
+                          exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
+                          main into the same contribution branch and rerun checks. Wait for the changed head and validation.
+                          A method change, a recreated PR, or an approval comment leaves ancestry unchanged.
+                          Use pull_request_write only for normal merges. Stop when Gitea shows the PR closed or merged.
                         """)
                 .build());
     }
