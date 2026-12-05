@@ -42,7 +42,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "search_repos",
                         "list_pull_requests",
                         "pull_request_read",
-                        "get_commit")
+                        "commit_read")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
                         - Before each merge, compare the current PR diff and validation against the linked task or

@@ -39,9 +39,8 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                         "get_repository_tree",
                         "get_dir_contents",
                         "get_file_contents",
-                        "list_branches",
-                        "list_commits",
-                        "get_commit",
+                        "branch_read",
+                        "commit_read",
                         "list_pull_requests",
                         "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """

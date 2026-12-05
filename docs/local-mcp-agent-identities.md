@@ -53,6 +53,8 @@ Use the [example environment file](local-agent-identities.env.example) for a git
 
 Gitea uses `Authorization: token`. Other example MCP connections use bearer authentication. Each configured endpoint verifies its own credentials. Use the corresponding persona token variable in the table. For a platform that needs Maven arguments or JVM options to reach its internal registry, set the [OpenShell environment settings](openshell-sandboxes.md#configuration) to the deployment's approved values.
 
+The CF-IDP profiles use the tool names from Gitea MCP 1.13. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
+
 ## Bundled inference lanes
 
 The example registers `low-pass` and `high-pass`, with config names `low` and `high`. Both use the framework default model unless you set `LLM_LOW_ENDPOINT`, `LLM_LOW_MODEL`, `LLM_LOW_API_KEY`, or the `LLM_HIGH_` equivalents. Both default to one worker. Low-pass uses `AGENT_RUN` partitioning and high-pass uses `JOB`. Low-pass defaults to temperature `0.2`, and high-pass to `0.30`. Both set top-p to `0.90` and top-k to `20`. See the [example lane properties](../src/main/resources/application.properties) and [model sampling](model-sampling.md) for overrides.

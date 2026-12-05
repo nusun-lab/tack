@@ -32,8 +32,8 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(GiteaMcpServer.ID,
                         "pull_request_write",
-                        "get_me", "search_repos", "fork_repo", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "list_branches", "list_commits", "get_commit",
+                        "get_me", "search_repos", "repo_write", "get_repository_tree", "get_dir_contents", "get_file_contents",
+                        "branch_read", "commit_read",
                         "list_pull_requests", "pull_request_read")
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Advance the selected task in its existing component repository.
