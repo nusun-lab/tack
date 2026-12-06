@@ -101,7 +101,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           System request with no observed activation PR calls for a scoped repository check.
                         - provider: provision a Component for a verified published contract, or finish its pending
                           wiring. Provisioning is complete when its implementation repo and merged wiring are verified.
-                          A running starter returning 501 is expected before application engineering.
+                          Use this while a published API still needs a provider for product behavior. A running starter
+                          returning 501 is expected before application engineering.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -110,7 +111,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           needs a small integration adjustment. Architect owns and drains the whole integration queue,
                           including Architect-authored PRs. When delivery prerequisites are ready, safe integration work
                           outranks new architecture implementation.
-                        - implementation: an assigned, classification-verified architecture Story or Defect is actionable.
+                        - implementation: an assigned architecture Story or Defect is actionable in its verified owning
+                          repository. Application behavior belongs to the Developer in the provider Component.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
@@ -249,8 +251,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         actionable Defects before Stories, and in-progress before to-do within each kind. Skip in-review,
                         integration-only waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
                         and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
-                        done incoming prerequisites. The first executable assigned Story can start under a
-                        to-do Epic. Claim one eligible to-do task with the dedicated status tool.
+                        done incoming prerequisites. Claim one eligible architecture task with the dedicated status tool.
+                        A runtime behavior ticket pointing to the API publication repository needs a corrected assignment.
+                        Report that mismatch for PM and leave the task unclaimed. The first executable assigned Story can
+                        start under a to-do Epic.
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
