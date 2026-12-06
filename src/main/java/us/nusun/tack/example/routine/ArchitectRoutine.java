@@ -208,9 +208,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Start from the verified published API and System. If a Component or generated wiring PR already
-                        exists, use its receipt and continue there. Otherwise fetch component-golden-path metadata by
-                        exact name. Submit the native Quarkus Camel provider with componentName, description, systemRef,
+                        Start from the verified published API and System. Reuse a Component only when its catalog
+                        relationship identifies this System and API. Reuse existing wiring for that Component.
+                        Otherwise fetch component-golden-path metadata by exact name and choose a short name derived
+                        from the product. Check that exact Component name in the default catalog namespace before
+                        submission. Submit the native Quarkus Camel provider with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi", implementsApi=true, apiRef, and the exact
                         published SHA or release as providedApiVersion. Check the schema before retrying an error.
                         After template acceptance, check once for the generated Component wiring PR in the System
