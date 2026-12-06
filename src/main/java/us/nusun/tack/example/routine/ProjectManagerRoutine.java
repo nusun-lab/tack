@@ -75,8 +75,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: an active teammate is absent from the verified channel membership or reports
-                              missing access. Prioritize this when that teammate has a handoff to make or receive.
+                            - onboarding: an active teammate's channel membership is unverified, missing, or denied.
+                              Compare the current roster with the last verified members. Prioritize this when a teammate
+                              has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
@@ -146,8 +147,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
                         name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
                         Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
-                        Invite missing teammates from the active roster above and post one kickoff linking the project. Verify default
-                        project columns after sharing the locator. Architect owns repository setup.
+                        Invite missing teammates from the active roster above and post one kickoff linking the project.
+                        Keep exact verified channel members for comparison with the current roster on the next pass.
+                        Verify default project columns after sharing the locator. Architect owns repository setup.
                         """))
                 .removeHeader("pmRoster")
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
