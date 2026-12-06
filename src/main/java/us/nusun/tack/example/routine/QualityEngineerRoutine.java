@@ -86,23 +86,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-refresh")
                 .routeId("qa-orientation")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Start with a known Test or the specific change that can open the next QA action. If no Test is known,
-                        find the verified project and one ready Epic. Return its criteria and coverage gap for Test planning,
-                        which can proceed before implementation. If the project or criteria are missing, report the gap.
-                        For a known Test, restrict reads to its Epic, a relevant PR or Defect, or an active product question.
-                        Keep Component behavior tests in the Component repository. Use the System repository for genuine
-                        cross-component checks where its policy permits.
-                        Resolve endpoint paths and methods only for a Test being prepared or executed, using the exact
-                        published contract the Component references.
-                        If a Test assumes a conflicting path, record the conflict and ask PO to align the criteria. A pending
-                        repair does not prevent testing unaffected behavior on an already deployed product revision.
-                        If a dependency-ready Test is waiting for deployment, first check the current Deployment and Route.
-                        Use the Component's runtime coordinates. If missing, resolve the build namespace from the System
-                        name and the Domain's build environment suffix, then look up the Component by its catalog name.
-                        Compare the ready image with the reviewed source revision. Record when each was observed and
-                        the exact ready Route. An HTTP outcome requires recorded execution against that revision.
-                        The Test execution activity runs HTTP checks.
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Refresh one fact that can change the next QA action. Start from the known Test and exact links in
+                        working memory. For a deployment wait, read the Component's current Deployment and Route. If
+                        those coordinates are missing, use the known Component or committed System wiring to find them.
+                        Record the observed image, readiness, route and time. For a review or repair wait, check the
+                        referenced PR or Defect. If no Test is known, use the verified project to find one ready Epic
+                        and its acceptance criteria for Test planning. Report the observation or the specific missing fact
+                        as soon as it is clear. Contract paths and HTTP outcomes belong to Test execution.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
 
