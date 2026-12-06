@@ -152,7 +152,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Return as soon as the task and ownership are verified. Inspect the contract and implementation
                         files during the source-write activity.
                         """))
-                .to("tack:act?id=dev-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
