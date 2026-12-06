@@ -358,8 +358,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Open the verified implementation repository. Confirm its git origin and that
                                         catalog-info.yaml on origin/main declares the expected Component before editing.
                                         Report a mismatch and return to orientation so the provider can be resolved.
-                                        Use git status and git diff to recover work after a tool-pass limit.
-                                        Preserve any useful scratch changes elsewhere and port them into the verified provider checkout.
+                                        Use git status and git diff to recover work after a tool-pass limit. If a source path fails,
+                                        run git ls-files from the checkout root to find the actual path. Preserve useful edits in place.
+                                        Checkpoint them on the local task branch before any reset or replacement of the checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
