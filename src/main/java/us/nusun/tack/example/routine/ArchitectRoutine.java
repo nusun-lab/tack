@@ -128,14 +128,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Reuse the verified repository map. During provisioning, start with the System and its generated PRs.
+                        Start by refreshing any pending publication receipt in the API's build namespace. Use the exact
+                        PipelineRun when known. Record a 403 as a denied read and keep namespace and build state unknown
+                        until a fresh authorized read. During other provisioning work, start from the System and generated PRs.
                         Once the provider is established, start with open PRs in the affected repositories. A Gitea combined
                         status of pending with zero checks means no check has been recorded. Report the exact PR for
                         integration review, where applicable requirements are verified.
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
                         decision affecting the interface when they could change the next action. Report exact locators.
                         """))
-                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
 
         from("direct:architect-focus-repository-architecture")
                 .routeId("architect-focus-repository-architecture")
@@ -181,9 +183,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         needs time, end this activity with the receipt, last check, and next useful check. A source
                         change is warranted by a diagnosed failure against the authored contract's protected SHA.
                         Use the API catalog build-namespace annotation or the System name plus the Domain build
-                        namespace suffix for tekton.dev/v1 reads. Use the failed TaskRun and the owning repository's
-                        quality rules to repair a validation error. Keep the Registry coordinates and exact published SHA
-                        for the provider activity.
+                        namespace suffix for tekton.dev/v1 reads. A denied read establishes only lack of access at that
+                        time. Retain the receipt and refresh later. Use the failed TaskRun and the owning repository's
+                        quality rules to repair a validation error. Keep the Registry coordinates and published SHA for the provider.
                         %s
                         Use the sandbox here for native publication checks and contract authoring in the API repository.
                         Keep the canonical entity, repository, and PR references. Use native golden paths for provisioning.

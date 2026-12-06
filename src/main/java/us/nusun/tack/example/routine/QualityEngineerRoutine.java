@@ -104,7 +104,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         the exact ready Route. An HTTP outcome requires recorded execution against that revision.
                         The Test execution activity runs HTTP checks.
                         """))
-                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.QA_ORIENTATION_ID);
+                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
 
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")

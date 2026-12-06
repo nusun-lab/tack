@@ -10,7 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
-    public static final String QA_ORIENTATION_ID = "qa-workspace-readonly";
+    public static final String OBSERVATION_ID = "workspace-observation";
 
     private final KaneoMcpServer kaneo;
     private final GiteaMcpServer gitea;
@@ -34,7 +34,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(readonly(ID).build(), observations.addTo(readonly(QA_ORIENTATION_ID)).build());
+        return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build());
     }
 
     private ToolProfile.Builder readonly(String id) {

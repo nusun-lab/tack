@@ -77,7 +77,7 @@ Gitea issue tracking, labels, milestones, and time tracking are intentionally ex
 | Profile | Scope |
 | --- | --- |
 | `workspace-readonly` | Read-only orientation across Kaneo, Gitea, Mattermost and Developer Hub |
-| `qa-workspace-readonly` | The same orientation with OpenShift observations |
+| `workspace-observation` | Read-only workspace and OpenShift observation for Architect and QA |
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
 | `developer-hub-golden-paths` | Architect template actions and the Git, runtime and sandbox tools for platform work |
 | `openshift-observation` | Read-only resource and pod observations |
