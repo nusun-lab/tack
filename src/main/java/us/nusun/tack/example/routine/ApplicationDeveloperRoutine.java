@@ -146,10 +146,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Read the assigned queue with a filtered task query. If it has no actionable work and there is no
                         known inbound handoff to check, report that and finish. A merged Defect awaiting QA is a handoff
                         until concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
-                        If the provider is unknown, confirm the Component's System and, for contract-driven work, its
-                        providesApis in the Developer Hub catalog. Keep the Component ref and annotated repository together.
-                        An API entity and a Gitea name match only identify candidates for further discovery. When there is
-                        no provider yet, record pending provisioning. The implementation focus supplies source-write tools.
+                        For a ready work item that names a repository, check its catalog-info.yaml for the Component,
+                        System and provided API. For a known Component ref, query its exact kind and name with verbose=true
+                        to get its relationships and annotated repository. If provisioning is pending, record it.
+                        Return as soon as the task and ownership are verified. Inspect the contract and implementation
+                        files during the source-write activity.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
