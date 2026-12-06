@@ -55,6 +55,8 @@ Gitea uses `Authorization: token`. Other example MCP connections use bearer auth
 
 The CF-IDP profiles use the tool names from Gitea MCP 1.13. The example pins that server to MCP `2026-07-28` so transient outages cannot trigger LangChain4j's legacy protocol fallback during reconnect. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
 
+The example also pins Kaneo to MCP `2026-07-28`, which Kaneo 2.50 supports. Both connections recover from transient errors using their configured protocol.
+
 ## Bundled inference lanes
 
 The example registers `low-pass` and `high-pass`, with config names `low` and `high`. Both use the framework default model unless you set `LLM_LOW_ENDPOINT`, `LLM_LOW_MODEL`, `LLM_LOW_API_KEY`, or the `LLM_HIGH_` equivalents. Both default to one worker. Low-pass uses `AGENT_RUN` partitioning and high-pass uses `JOB`. Low-pass defaults to temperature `0.2`, and high-pass to `0.30`. Both set top-p to `0.90` and top-k to `20`. See the [example lane properties](../src/main/resources/application.properties) and [model sampling](model-sampling.md) for overrides.
