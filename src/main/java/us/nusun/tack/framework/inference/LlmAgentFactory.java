@@ -17,8 +17,6 @@ import org.apache.camel.Exchange;
 import org.apache.camel.component.langchain4j.agent.api.Agent;
 import org.apache.camel.component.langchain4j.agent.api.AgentConfiguration;
 import org.apache.camel.component.langchain4j.agent.api.AgentFactory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithMemory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithoutMemory;
 import org.apache.camel.component.langchain4j.agent.api.CompositeToolProvider;
 import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
@@ -245,9 +243,7 @@ public class LlmAgentFactory {
                     configuration.withCustomTools(customTools);
                 }
             }
-            Agent agent = diagnostics == null
-                    ? new AgentWithoutMemory(configuration)
-                    : new AgentWithMemory(configuration);
+            Agent agent = BoundPromptAgent.create(configuration);
             if (diagnostics == null) {
                 return agent;
             }
