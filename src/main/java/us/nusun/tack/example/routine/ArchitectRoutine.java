@@ -213,8 +213,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         exact name. Submit the native Quarkus Camel provider with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi", implementsApi=true, apiRef, and the exact
                         published SHA or release as providedApiVersion. Check the schema before retrying an error.
-                        Review generated wiring in the System repository. Once merged, verify the implementation repo
-                        and hand it off with the pinned API version. Engineering can begin while the starter builds.
+                        After template acceptance, check once for the generated Component wiring PR in the System
+                        repository. Review and merge the wiring when safe. The API PipelineRun establishes the contract
+                        version. Track provider readiness using its own wiring and starter build. Once wiring is merged,
+                        verify the implementation repo and hand it off with the pinned API version. Engineering can begin
+                        while the starter builds.
                         Share references only in the channel whose purpose matches this Mission ID, or retain them in
                         thought. If the next step needs a Scaffolder task or build to finish, end this activity with the
                         exact receipt and next check. Leave provider implementation and tests to assigned engineering.
