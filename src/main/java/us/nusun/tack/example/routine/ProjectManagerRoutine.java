@@ -243,8 +243,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
                         and need to be exercised together. Use the Architect's golden path for platform provisioning.
                         Create each Story planned with its story label and one subtask relation from the Epic. Describe the
-                        behavior and record the repository only when the Component ownership is verified. If the Component
-                        is pending, leave the repository undecided and reconcile the existing Story once it is verified.
+                        behavior. If the repository is unknown, look up the System's Component in Developer Hub before
+                        recording a repository. If the Component is pending, leave the repository undecided and reconcile
+                        the existing Story once it is verified.
                         Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
                         technical/topology question, prepare a bounded investigation Story naming the source boundaries, affected

@@ -13,18 +13,21 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
 
     private final KaneoMcpServer kaneo;
     private final GiteaMcpServer gitea;
+    private final DeveloperHubToolProfile developerHub;
 
     @Inject
     public DeliveryManagementToolProfile(
             KaneoMcpServer kaneo,
-            GiteaMcpServer gitea) {
+            GiteaMcpServer gitea,
+            DeveloperHubToolProfile developerHub) {
         this.kaneo = kaneo;
         this.gitea = gitea;
+        this.developerHub = developerHub;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(developerHub.addCatalogRead(ToolProfile.builder(ID))
                 .mcpServer(kaneo.definition())
                 .mcpServer(gitea.definition())
                 .allowTools(KaneoMcpServer.ID,

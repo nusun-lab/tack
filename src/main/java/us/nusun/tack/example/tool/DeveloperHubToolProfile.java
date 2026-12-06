@@ -67,6 +67,10 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     }
 
     ToolProfile.Builder addReads(ToolProfile.Builder profile) {
-        return profile.mcpServer(server).allowTools(SERVER, QUERY, TECHDOCS);
+        return addCatalogRead(profile).allowTool(SERVER, TECHDOCS);
+    }
+
+    ToolProfile.Builder addCatalogRead(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTool(SERVER, QUERY);
     }
 }
