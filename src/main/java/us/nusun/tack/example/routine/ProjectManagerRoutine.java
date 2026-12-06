@@ -66,6 +66,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-root&maxTokens=450")
                 .to("direct:pm-bootstrap")
+                .filter(exchangeProperty("act.pm-bootstrap.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:pm-focus-onboarding")
+                .end()
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
@@ -96,7 +99,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             onboarding proceeds unless its missing access blocks a specific handoff.
                             """))
                     .removeHeader("pmRoster")
-                    .to("tack:decide?id=pm-focus&choices=bootstrap,onboarding,documentation,defect-flow,"
+                    .to("tack:decide?id=pm-focus&lane=low-pass&choices=bootstrap,onboarding,documentation,defect-flow,"
                             + "active-flow,planning,coordination,refresh,complete,wait")
                     .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
