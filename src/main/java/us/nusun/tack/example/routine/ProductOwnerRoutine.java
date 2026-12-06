@@ -80,7 +80,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             Group acceptance cases for the same deliverable. Wait when product-ready Epics have reached
                             to-do or later and the only remaining gaps are delivery or QA evidence.
                             """))
-                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,refine-epic,create-epic,"
+                    .to("tack:decide?id=po-focus&lane=low-pass&choices=defect-triage,acceptance,refine-epic,create-epic,"
                             + "project-setup,qa-feedback,viability,coordination,refresh,complete,wait")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())

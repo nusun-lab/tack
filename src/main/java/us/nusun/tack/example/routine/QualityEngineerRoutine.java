@@ -79,7 +79,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             Read-only orientation can inspect readiness; Test execution separately supplies sandbox_exec.
                             Choose test-engineering when a ready Test can use that execution path.
                             """))
-                    .to("tack:decide?id=qa-focus&choices=defect-retest,defect-feedback,test-review,test-engineering,"
+                    .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,"
                             + "test-planning,epic-evidence,coordination,refresh,complete,wait")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()

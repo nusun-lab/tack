@@ -73,7 +73,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
-                    .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
+                    .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,complete,wait")
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
