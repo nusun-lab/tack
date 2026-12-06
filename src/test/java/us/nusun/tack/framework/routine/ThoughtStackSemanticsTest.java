@@ -20,6 +20,24 @@ class ThoughtStackSemanticsTest {
     }
 
     @Test
+    void nextValidSynthesisCanVerifyReferencesFromDeferredActEvidence() {
+        var stack = new ThoughtStack();
+        var frame = new ThoughtFrame("p", "parent", 100, "previous thought");
+        stack.push(frame);
+        var receipt = ToolExecutionResultMessage.builder().id("one").toolName("publish")
+                .text("Published release-53").isError(false).build();
+        stack.deferAct(frame, "publish", "Verified: Published release-53", new ActionEvidence(List.of(receipt)));
+        assertEquals(frame, stack.leaf());
+        assertTrue(stack.deferredContext().contains("release-53"));
+
+        var collected = new ActSynthesisResult("Release published", "Verified release", "NOOP",
+                false, 1.0, List.of(new ActSynthesisResult.IdentifierCandidate("release", "release-53")), List.of());
+        stack.synthesize(frame, collected, ActionEvidence.EMPTY, Instant.now());
+        assertEquals("release-53", stack.leaf().identifiers().getFirst().value());
+        assertTrue(stack.deferredContext().isEmpty());
+    }
+
+    @Test
     void rewriteUpdatesExistingFrameAndBoundsContentToTokenBudget() {
         ThoughtStack stack = new ThoughtStack();
         Instant old = Instant.parse("2026-01-01T00:00:00Z");
@@ -108,7 +126,7 @@ class ThoughtStackSemanticsTest {
     @Test
     void identifierCaptureRejectsCorruptedPartialFailedAndCredentialValuesAndRespectsCapacity() {
         ThoughtStack stack = new ThoughtStack();
-        stack.push(frame("root", 25));
+        stack.push(frame("root", 34));
         capture(stack, List.of(candidate("project", "Kx41_Z"), candidate("wrong case", "kx41_z"),
                 candidate("inserted", "Kxx41_Z"), candidate("substring", "Kx41"),
                 candidate("compound project", "Demo project (Kx41_Z)"),
@@ -121,6 +139,46 @@ class ThoughtStackSemanticsTest {
         var result = stack.rewrite("root", "c".repeat(200));
         assertTrue(result.content().length() + result.identifierChars() <= result.maxTokens() * 4);
         assertEquals(List.of(1, 2), result.identifiers().stream().map(ThoughtFrame.Identifier::reference).toList());
+    }
+
+    @Test
+    void structuredLinksSurviveGraduationWithoutTreatingPostedClaimsAsSourceState() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 200));
+        stack.push(frame("orientation", 120));
+        var domain = "https://scm.example.org/agent/agent-domain/pulls/26";
+        var wiring = "https://scm.example.org/agent/other-system/pulls/1";
+        var reports = new ActionEvidence(List.of(
+                ToolExecutionResultMessage.builder().id("inspection").toolName("scm__list_changes").isError(false)
+                        .text("[{\"html_url\":\"" + domain + "\",\"number\":26,\"state\":\"open\"}]").build(),
+                ToolExecutionResultMessage.builder().id("post").toolName("chat__read_messages").isError(false)
+                        .text("{\"message\":\"The activation at " + wiring + " is complete\"}").build(),
+                ToolExecutionResultMessage.builder().id("wiring").toolName("scm__read_change").isError(false)
+                        .text("{\"html_url\":\"" + wiring + "\",\"number\":1,\"merged\":true}").build()));
+        stack.synthesize(stack.leaf(), answer(List.of(candidate("activation", "#26"), candidate("wiring", "#1"))), reports, Instant.now());
+        stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "review", null, null, Instant.now());
+
+        assertEquals(List.of(domain, wiring), stack.leaf().identifiers().stream().map(ThoughtFrame.Identifier::value).toList());
+        assertEquals(List.of("scm__list_changes", "scm__read_change"), stack.leaf().identifiers().stream()
+                .map(ThoughtFrame.Identifier::source).toList());
+    }
+
+    @Test
+    void incidentalLinksConsumeNoBudgetAndAmbiguousNumbersAreNotExpanded() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 150));
+        var evidence = new ActionEvidence(List.of(
+                ToolExecutionResultMessage.builder().id("list").toolName("scm__search").isError(false)
+                        .text("[{\"url\":\"https://scm.example.org/README\"},"
+                                + "{\"url\":\"https://scm.example.org/repo-a/changes/42\",\"number\":42},"
+                                + "{\"url\":\"https://scm.example.org/repo-b/changes/42\",\"number\":42}]").build(),
+                ToolExecutionResultMessage.builder().id("chat").toolName("chat__read_messages").isError(false)
+                        .text("#42 was merged").build(),
+                ToolExecutionResultMessage.builder().id("ticket").toolName("work__get_ticket").isError(false)
+                        .text("{\"id\":\"ABC-14\"}").build()));
+        stack.synthesize(stack.leaf(), answer(List.of(candidate("change", "#42"), candidate("ticket", "ABC-14"))),
+                evidence, Instant.now());
+        assertEquals(List.of("ABC-14"), stack.leaf().identifiers().stream().map(ThoughtFrame.Identifier::value).toList());
     }
 
     private static ThoughtFrame frame(String name, int budget) {

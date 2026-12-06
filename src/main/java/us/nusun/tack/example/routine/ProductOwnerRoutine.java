@@ -17,6 +17,7 @@ import java.util.List;
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/product-owner";
 
+
     @Override
     public List<RoutineDefinition> routines() {
         return List.of(routine());
@@ -27,7 +28,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .name("Product Owner")
                 .main("Own epic product outcomes from definition through evidence-based acceptance.",
                         "direct:example-software-team-product-owner")
-                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-epic-work")
+                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-refine-epic")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
                 .subroutine("defect-triage", "Validate QA defects and decide product priority.",
@@ -48,30 +49,40 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         product questions with their source, affected Epic and conflicting requirements until decided there.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=450")
+                .to("direct:po-focus-project-setup")
                 .setProperty("decision.product-owner-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.product-owner-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:po-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value Product Owner focus.
                             - defect-triage: a QA-created planned defect needs product validation, Epic association,
                               priority, or rejection with clarified test intent.
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
-                            - epic-work: a specific existing Epic needs ownership, clarified Gherkin, priority or activation.
-                            - scope-gap: a named outcome required by the mission is demonstrably uncovered by existing Epics.
+                            - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
+                              lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
+                              Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
+                              executable or finished and downstream capacity supports delivery.
+                            - create-epic: the verified project has a required outcome without a Kaneo Epic.
+                            - project-setup: the latest scoped check found the mission project missing. Retry after a short
+                              delay and create the Epic in that same activity when the project becomes available.
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
-                            - coordination: another fresh product question needs a concise response.
+                            - coordination: a fresh product question needs a concise response, or a recorded product
+                              decision needs a handoff that will help a named teammate act sooner.
+                            - refresh: current evidence leaves a specific product decision open and a targeted read can settle it.
                             - complete: all required mission outcomes are represented by epic tasks, every
                               required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
                               defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
-                            Normally keep 2–3 Epics active. Wait when coverage is adequate and the only gaps are delivery or QA evidence.
+                            Own the Epic lifecycle. A chat announcement or request that someone else close an Epic leaves it open.
+                            Group acceptance cases for the same deliverable. Wait when product-ready Epics have reached
+                            to-do or later and the only remaining gaps are delivery or QA evidence.
                             """))
-                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,scope-gap,qa-feedback,viability,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap", "qa-feedback", "coordination"))
+                    .to("tack:decide?id=po-focus&lane=low-pass&choices=defect-triage,acceptance,refine-epic,create-epic,"
+                            + "project-setup,qa-feedback,viability,coordination,refresh,complete,wait")
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -79,53 +90,59 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .end()
                 .to("tack:thought-exit?name=po-root");
 
-        from("direct:po-orientation")
+        from("direct:po-focus-refresh")
                 .routeId("po-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check a small page of recent mission-channel messages for questions about intended behavior or
-                        conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
-                        relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it
-                        actually changed.
-                        Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
-                        Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
-                        Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
-                        existing matches. Incomplete inventory leaves coverage unknown. Report optional ideas separately.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, search once for
+                        the current Mission ID. When no project matches, work out acceptance criteria from the mission
+                        and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
+                        scoped query. An empty project is actionable, even while the collaboration channel is pending.
+                        Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. For a deployed
+                        Epic, read the linked Test results and QA evidence, including recorded execution output and the
+                        deployed revision. Check for unresolved defects and required review work. When a product decision
+                        is needed, read its thread and affected Epic. Return any missing evidence.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
-        from("direct:po-focus-epic-work")
-                .routeId("po-focus-epic-work")
+        from("direct:po-focus-refine-epic")
+                .routeId("po-focus-refine-epic")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Selected Epic, exact locator, Gherkin acceptance, priority, readiness and next product decision.
                         """))
                 .to("tack:thought-enter?name=po-epic-work-focus&maxTokens=500")
                 .to("direct:po-epic-definition")
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-epic-work-focus");
 
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. Promote product-ready
-                        planned Epics to to-do independently of delivery preparation. Activate within the shallow active
+                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
+                        filed Epic matches the mission and has no epic label, attach it with create_label (epic, #7c3aed)
+                        on the existing task, verify the label, and retain its ticket. For a label lookup that reports
+                        Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
+                        Check the known ticket or title even when an epic-filtered query is empty.
+                        Promote product-ready planned Epics to to-do independently of delivery preparation. Activate within the shallow active
                         set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
                         downstream capacity supports delivery.
                         Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
                         If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
                         """))
-                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.ID);
+                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
-        from("direct:po-focus-scope-gap")
-                .routeId("po-focus-scope-gap")
+        from("direct:po-focus-create-epic")
+                .routeId("po-focus-create-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify that the selected required mission outcome lacks coverage. Search likely existing Epic titles
-                        and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
-                        what needs checking. Create one Epic only for a verified gap in required behavior. Define observable
-                        Given/When/Then acceptance, create it planned, label it epic, and assign yourself before promoting
-                        product-ready work to to-do independently of delivery preparation. Leave optional enhancements out.
+                        Reuse the verified Kaneo project or make one scoped project search using the current Mission ID.
+                        If the project is absent, outline the most valuable acceptance criteria and return setup pending.
+                        Once verified, inspect its Epic coverage with a small filtered query and reuse overlapping or
+                        partially created work. Create one Epic for the highest-value required outcome lacking coverage. Define observable
+                        Given/When/Then acceptance and assign yourself. If product-ready, create it in to-do and attach the
+                        epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
+                        the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
+                        while repository provisioning, channel access and delivery staffing are pending.
+                        Leave optional enhancements out.
                         """))
-                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
         from("direct:po-focus-defect-triage")
                 .routeId("po-focus-defect-triage")
@@ -146,7 +163,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.
                         """))
                 .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-defect-triage-focus");
 
         from("direct:po-focus-acceptance")
@@ -158,7 +174,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-acceptance-focus&maxTokens=500")
                 .to("direct:po-epic-acceptance")
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-acceptance-focus");
 
         from("direct:po-epic-acceptance")
@@ -184,8 +199,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
                         Leave Story, test and interface changes to their owners. Escalate only unresolved mission-level intent.
                         """))
-                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID);
 
         from("direct:po-focus-viability")
                 .routeId("po-focus-viability")
@@ -216,8 +230,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-complete")
                 .setProperty("decision.product-owner-mission-complete.result", constant("yes"));
 
+        from("direct:po-focus-project-setup")
+                .routeId("po-focus-project-setup")
+                .delay(60000)
+                .to("direct:po-focus-create-epic");
+
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:po-focus-refresh");
     }
 }

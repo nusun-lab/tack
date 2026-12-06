@@ -3,10 +3,11 @@ package us.nusun.tack.framework.sandbox;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.ObjectMeta;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPhase;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStatus;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.data.ObjectMeta;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPhase;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStatus;
 import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunRequest;
 
@@ -20,6 +21,21 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PersonaSandboxManagerTest {
+
+    @Test
+    void skipsSandboxAdmissionForAPersonaWithoutShellAccess() {
+        FakeOpenShellClient openshell = new FakeOpenShellClient();
+        PersonaSandboxManager manager = new PersonaSandboxManager(openshell, null, null, "");
+        Mission mission = mission("mission-a");
+        Persona coordinator = Persona.builder("coordinator").withoutSandbox().build();
+        AgentRun run = run("run-1", mission, coordinator);
+
+        manager.ensureReady(mission, coordinator, run);
+
+        assertNull(run.sandboxName());
+        assertNull(manager.tool("existing", coordinator));
+        assertEquals(0, openshell.createCalls);
+    }
 
     @Test
     void reusesOneSandboxAcrossAgentRunsForTheSameMissionAndPersona() {
@@ -93,7 +109,7 @@ class PersonaSandboxManagerTest {
         }
 
         @Override
-        public void authorizeDeveloperPackages(String name) {
+        void authorizeSandboxEgress(Sandbox target, List<NetworkPolicyRule> rules, Endpoint git) {
         }
 
         @Override

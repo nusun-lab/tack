@@ -73,13 +73,14 @@ class TackComponentContractTest {
             String synthesis = llm.requests.get(1).prompt();
             int existingThought = synthesis.indexOf("### Existing thought");
             assertTrue(existingThought >= 0 && existingThought < synthesis.indexOf("### New observations"));
-            assertTrue(synthesis.contains("one plain-text paragraph with inline labels in `content`"));
+            assertTrue(synthesis.contains("one short paragraph in `content`"));
             assertTrue(synthesis.contains("It replaces the previous prose. The framework retains verified references separately"));
-            assertTrue(synthesis.contains("Current state, Open conditions"));
+            assertTrue(synthesis.contains("Current state and Open conditions"));
             assertTrue(synthesis.contains("Replace every retained value with its label"));
             assertTrue(synthesis.contains("Drop any old locator inventory"));
             assertTrue(synthesis.contains("even if old prose already mentions it"));
-            assertTrue(synthesis.contains("one bare value copied verbatim"));
+            assertTrue(synthesis.contains("Copy the complete canonical locator from the source tool result"));
+            assertTrue(synthesis.contains("A message or comment is evidence of what its author said"));
             assertTrue(synthesis.contains("drop the unverified copy"));
             assertTrue(synthesis.contains("Evaluate only the latest act"));
             assertFalse(llm.requests.get(1).prompt().contains("\"durableProgress\":true"));
@@ -121,47 +122,143 @@ class TackComponentContractTest {
     }
 
     @Test
-    void malformedMemoryRecoveryNeverRunsTheCompletedActionAgain() throws Exception {
+    void truncatedMemoryRecoveryNeverRunsTheCompletedPublicationAgain() throws Exception {
         for (boolean persistent : List.of(false, true)) {
-            var calls = new AtomicInteger();
-            ScriptedLlm llm = new ScriptedLlm(job -> {
-                if (job.passType() == LlmPassType.ACTION) {
-                    return "Verified: completed publication Once-37\nChanged: publish — new publication";
+            var attempts = new AtomicInteger();
+            var published = new ArrayList<String>();
+            var retained = new ThoughtFrame.Identifier(1, "existing release", "Release-24");
+            var llm = new ScriptedLlm(job -> switch (job.passType()) {
+                case ACTION -> {
+                    published.add("Once-37");
+                    yield "Verified: completed publication Once-37\nChanged: publish — new publication";
                 }
-                if (calls.getAndIncrement() == 0 || persistent) {
-                    return "{\"content\":\"" + "Qp8".repeat(2800);
-                }
-                return "{\"content\":\"publication working memory\"}";
+                case DECISION -> """
+                        {"result":"yes","confidence":0.9,"reason":"Publication evidence is available."}
+                        """;
+                case SYNTHESIS -> switch (attempts.getAndIncrement()) {
+                    case 0 -> "{\"content\":\"" + "Current state: published item. ".repeat(800);
+                    default -> persistent ? "{\"content\":\"still incomplete" : """
+                            {"content":"publication working memory","summary":"Published Once-37","outcome":"SUCCEEDED",
+                             "durableProgress":true,"confidence":0.9,
+                             "identifiers":[{"label":"publication","value":"Once-37"}],"invalidateIdentifiers":[]}
+                            """;
+                };
+                default -> throw new AssertionError("Unexpected pass " + job.passType());
             });
+            llm.provider = job -> job.passType() == LlmPassType.SYNTHESIS && (attempts.get() == 1 || persistent)
+                    ? new LlmJobResult.ProviderDiagnostics("LENGTH", 2007, 8192, 10199, null) : null;
+            llm.evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("pub-1")
+                    .toolName("publish").text("Created publication Once-37").isError(false).build()));
             ProjectionStore store = FrameworkFixtures.projectionStore();
             try (var context = context(store, llm)) {
                 context.addRoutes(new RouteBuilder() {
                     @Override
                     public void configure() {
-                        errorHandler(defaultErrorHandler().maximumRedeliveries(0).logExhausted(false));
                         from("direct:recover-memory")
                                 .setHeader(TackHeaders.PROMPT, constant("Publish once."))
-                                .to("tack:act?id=publish");
+                                .to("tack:act?id=publish")
+                                .setHeader(TackHeaders.PROMPT, constant("Has publication completed?"))
+                                .to("tack:decide?id=observe");
                     }
                 });
                 context.start();
                 Exchange seeded = seededExchange(context);
                 ThoughtStack stack = ThoughtStack.on(seeded);
-                stack.push(new ThoughtFrame("parent", "publish", 100, "previous valid thought"));
+                stack.push(new ThoughtFrame("p", "parent", "publish", 100, "previous valid thought",
+                        Instant.now(), List.of(retained)));
                 Exchange result = context.createProducerTemplate().send("direct:recover-memory", seeded);
-                assertEquals(List.of(LlmPassType.ACTION, LlmPassType.SYNTHESIS, LlmPassType.SYNTHESIS),
+                assertNull(result.getException());
+                assertEquals(List.of("Once-37"), published);
+                assertEquals(List.of(LlmPassType.ACTION, LlmPassType.SYNTHESIS, LlmPassType.SYNTHESIS, LlmPassType.DECISION),
                         llm.requests.stream().map(LlmJobEnvelope::passType).toList());
-                assertTrue(llm.requests.getLast().prompt().contains("completed publication Once-37"));
-                assertTrue(llm.requests.getLast().prompt().contains("prior response was malformed"));
-                assertEquals(persistent, result.isFailed());
+                assertTrue(llm.requests.get(2).prompt().contains("completed publication Once-37"));
+                assertTrue(llm.requests.get(2).prompt().contains("prior response was malformed"));
                 assertEquals(persistent ? "previous valid thought" : "publication working memory", stack.leaf().content());
+                assertEquals(retained, stack.leaf().identifiers().getFirst());
+                assertEquals(persistent ? "FAILED" : "SUCCEEDED", result.getProperty("act.publish.outcome"));
+                assertEquals(!persistent, result.getProperty("act.publish.durableProgress"));
                 var projection = store.get("run-1");
                 assertTrue(types(projection.timeline()).contains("MEMORY_UPDATE_RETRY"));
+                assertTrue(projection.timeline().stream().anyMatch(event ->
+                        event.toString().contains("finishReason=LENGTH") && event.toString().contains("outputTokens=8192")));
                 if (persistent) {
-                    assertTrue(projection.current().get("response").toString().contains("Once-37"));
-                    assertEquals("failure", projection.latestResult().get("type"));
+                    assertEquals(List.of(retained), stack.leaf().identifiers());
+                    assertTrue(types(projection.timeline()).contains("MEMORY_UPDATE_DEFERRED"));
+                    assertFalse(types(projection.timeline()).contains("THOUGHT_REWRITTEN"));
+                    var decision = llm.requests.getLast().prompt();
+                    assertTrue(decision.contains("Observations awaiting working-memory recovery"));
+                    assertTrue(decision.contains("Act publish already ran"));
+                    assertTrue(decision.contains("completed publication Once-37"));
+                } else {
+                    assertEquals("Once-37", stack.leaf().identifiers().getLast().value());
                 }
             }
+        }
+    }
+
+    @Test
+    void interruptedActionRetainsAnEarlierReceiptWithoutRepeatingTheAction() throws Exception {
+        String locator = "https://scm.example/supply/inventory/pulls/27";
+        var performed = new AtomicInteger();
+        var llm = new ScriptedLlm(job -> switch (job.passType()) {
+            case ACTION -> {
+                performed.incrementAndGet();
+                yield "The tool call budget stopped the action before a final report.";
+            }
+            case SYNTHESIS -> {
+                assertTrue(job.prompt().contains("publish: Created " + locator));
+                assertTrue(job.prompt().contains("publish: Accepted another request Ref-28"));
+                assertTrue(job.prompt().indexOf("publish: Created " + locator)
+                        < job.prompt().indexOf("publish: Accepted another request Ref-28"));
+                assertFalse(job.prompt().contains("erroneous receipt"));
+                assertTrue(job.prompt().contains("list: {\"status\":\"ready\",\"name\":\"inventory-provider\""));
+                assertTrue(job.prompt().contains("[excerpt]"));
+                assertTrue(job.prompt().contains("long response tail"));
+                yield """
+                        {"content":"The operation created a pull request","summary":"Investigate the generated pull request",
+                         "outcome":"PARTIAL","durableProgress":false,"confidence":0.9,
+                         "identifiers":[{"label":"generated pull request","value":"%s"}],"invalidateIdentifiers":[]}
+                        """.formatted(locator);
+            }
+            default -> throw new AssertionError("Unexpected pass " + job.passType());
+        });
+        llm.interruptedAction = true;
+        var receipts = new ArrayList<>(List.of(
+                ToolExecutionResultMessage.builder().id("created").toolName("publish")
+                        .text("Created " + locator).isError(false).build(),
+                ToolExecutionResultMessage.builder().id("later").toolName("publish")
+                        .text("Accepted another request Ref-28").isError(false).build(),
+                ToolExecutionResultMessage.builder().id("failed").toolName("publish")
+                        .text("erroneous receipt").isError(true).build(),
+                ToolExecutionResultMessage.builder().id("read").toolName("list")
+                        .text("{\"status\":\"ready\",\"name\":\"inventory-provider\",\"details\":\""
+                                + "repeated metadata ".repeat(85) + "long response tail\"}")
+                        .isError(false).build()));
+        for (int index = 0; index < 8; index++) {
+            receipts.add(ToolExecutionResultMessage.builder().id("poll-" + index).toolName("publish")
+                    .text("Later result " + index + ": " + "waiting for external confirmation ".repeat(6))
+                    .isError(false).build());
+        }
+        llm.evidence = new ActionEvidence(receipts);
+        try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
+            context.addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from("direct:interrupted-action")
+                            .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Keep the generated resource."))
+                            .to("tack:thought-enter?name=publication&maxTokens=250")
+                            .setHeader(TackHeaders.PROMPT, constant("Publish once."))
+                            .to("tack:act?id=publish");
+                }
+            });
+            context.start();
+            Exchange result = send(context, "direct:interrupted-action");
+            assertNull(result.getException());
+            assertEquals(1, performed.get());
+            assertEquals("PARTIAL", result.getProperty("act.publish.outcome"));
+            assertEquals(true, result.getProperty("act.publish.interrupted", Boolean.class));
+            assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
+            assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
         }
     }
 
@@ -335,8 +432,8 @@ class TackComponentContractTest {
                 consolidation++;
                 assertTrue(request.prompt().contains(locator));
                 assertTrue(request.prompt().contains("Start with the existing parent thought"));
-                assertTrue(request.prompt().contains("one plain-text paragraph with inline labels in `content`"));
-                assertTrue(request.prompt().contains("Current state, Open conditions"));
+                assertTrue(request.prompt().contains("one short paragraph in `content`"));
+                assertTrue(request.prompt().contains("Current state and Open conditions"));
                 assertTrue(request.prompt().contains("Keep relevant established facts unless new evidence warrants a correction"));
                 assertTrue(request.prompt().contains("omit internal thought identifiers"));
                 return "{\"content\":\"root memory after turn " + consolidation + " " + locator + "\"}";
@@ -460,6 +557,39 @@ class TackComponentContractTest {
     }
 
     @Test
+    void exhaustedConsolidationLeavesParentIntactAndExposesChildEvidence() throws Exception {
+        var llm = new ScriptedLlm(job -> job.passType() == LlmPassType.DECISION
+                ? "{\"result\":\"yes\",\"confidence\":1,\"reason\":\"Child evidence retained\"}"
+                : "{\"content\":\"truncated");
+        var store = FrameworkFixtures.projectionStore();
+        try (var context = context(store, llm)) {
+            context.addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from("direct:defer-exit").to("tack:thought-exit?name=child")
+                            .setHeader(TackHeaders.PROMPT, constant("Is the child evidence available?"))
+                            .to("tack:decide?id=observe");
+                }
+            });
+            context.start();
+            var seeded = seededExchange(context);
+            var stack = ThoughtStack.on(seeded);
+            var parent = new ThoughtFrame("p", "parent", 100, "previous valid parent");
+            var childId = new ThoughtFrame.Identifier(1, "completed transfer", "transfer-19");
+            stack.push(parent);
+            stack.push(new ThoughtFrame("c", "child", "verify transfer", 100, "Transfer completed",
+                    Instant.now(), List.of(childId)));
+            var result = context.createProducerTemplate().send("direct:defer-exit", seeded);
+            assertNull(result.getException());
+            assertEquals(List.of(parent), stack.frames());
+            assertEquals(List.of(LlmPassType.CONSOLIDATION, LlmPassType.CONSOLIDATION, LlmPassType.DECISION),
+                    llm.requests.stream().map(LlmJobEnvelope::passType).toList());
+            assertTrue(llm.requests.getLast().prompt().contains("completed transfer = transfer-19"));
+            assertTrue(llm.requests.getLast().prompt().contains("Transfer completed"));
+            assertFalse(types(store.get("run-1").thoughtHistory()).contains("THOUGHT_CONSOLIDATED"));
+        }
+    }
+
+    @Test
     void rootAndEmptyChildExitDoNotAttemptConsolidation() throws Exception {
         ProjectionStore store = FrameworkFixtures.projectionStore();
         ScriptedLlm llm = new ScriptedLlm(request -> {
@@ -541,7 +671,9 @@ class TackComponentContractTest {
                     if (job.passType() == LlmPassType.ACTION && llm.evidence != null) {
                         exchange.setProperty(ActionEvidence.PROPERTY, llm.evidence);
                     }
-                    exchange.getMessage().setBody(LlmJobResult.succeeded(job, "test-model", content, content, Instant.now()));
+                    String rawResponse = llm.interruptedAction && job.passType() == LlmPassType.ACTION ? null : content;
+                    exchange.getMessage().setBody(LlmJobResult.succeeded(job, "test-model", content, rawResponse,
+                            Instant.now(), llm.provider.apply(job)));
                 });
             }
         });
@@ -555,7 +687,9 @@ class TackComponentContractTest {
     private static final class ScriptedLlm {
         private final List<LlmJobEnvelope> requests = new ArrayList<>();
         private final Function<LlmJobEnvelope, String> response;
+        private Function<LlmJobEnvelope, LlmJobResult.ProviderDiagnostics> provider = job -> null;
         private boolean failConsolidation;
+        private boolean interruptedAction;
         private ActionEvidence evidence;
 
         private ScriptedLlm(Function<LlmJobEnvelope, String> response) {

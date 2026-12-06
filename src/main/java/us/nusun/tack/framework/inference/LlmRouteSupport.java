@@ -18,6 +18,7 @@ import org.jboss.logging.Logger;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.run.AgentRunProjectionManager;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @ApplicationScoped
@@ -37,6 +38,10 @@ public class LlmRouteSupport {
 
     public static final class MalformedStructuredOutputException extends LlmResponseException {
         public MalformedStructuredOutputException(String message, Throwable cause) { super(message, cause); }
+    }
+
+    static final class EmptyAgentResponseException extends LlmResponseException {
+        EmptyAgentResponseException(String message) { super(message); }
     }
 
     private final ObjectMapper objectMapper;
@@ -106,7 +111,9 @@ public class LlmRouteSupport {
             LOG.warnf("LLM execution rejected: %s reason=duplicate or no waiting owner", workerContext(exchange));
             return false;
         }
-        LOG.infof("LLM execution started: %s", workerContext(exchange));
+        Instant requestedAt = job.requestedAt();
+        Long queueMs = requestedAt == null ? null : Math.max(0, Duration.between(requestedAt, Instant.now()).toMillis());
+        LOG.infof("LLM execution started: %s queueMs=%s", workerContext(exchange), queueMs);
         return true;
     }
 
@@ -149,23 +156,23 @@ public class LlmRouteSupport {
         logTokens.print(logTokens.wrap(invocation.logLabel(), invocation.logColor(), "RESPONSE " + result.content()));
     }
 
-    public void requireAgentResponse(@Body String rawResponse, Exchange exchange) {
-        if (rawResponse == null || rawResponse.isBlank()) {
-            throw new LlmResponseException("LLM response failure: reason=empty-final-content " + agentResponseContext(exchange));
-        }
-    }
-
     public void validateResponseSchema(@Body LlmJobResult result, @ExchangeProperty("llmJob") LlmJobEnvelope job,
             Exchange exchange) throws Exception {
         if (result == null || result.status() != LlmJobStatus.SUCCEEDED || result.content() == null || result.content().isBlank()
                 || job == null || !job.hasResponseSchema()) {
             return;
         }
+        String diagnostics = agentResponseContext(exchange, result.provider());
+        if (result.provider() != null && "LENGTH".equals(result.provider().finishReason())) {
+            throw new MalformedStructuredOutputException(
+                    "LLM response failure: reason=truncated-structured-output " + diagnostics
+                            + " responseChars=" + result.content().length(), null);
+        }
         SchemaContract contract;
         try {
             contract = SchemaContract.resolve(exchange.getContext(), objectMapper, job.responseSchema());
         } catch (java.io.IOException | IllegalArgumentException failure) {
-            throw new LlmResponseException("Unable to resolve response schema " + agentResponseContext(exchange), failure);
+            throw new LlmResponseException("Unable to resolve response schema " + diagnostics, failure);
         }
         JsonNode response;
         try {
@@ -173,15 +180,13 @@ public class LlmRouteSupport {
         } catch (JsonProcessingException e) {
             throw new MalformedStructuredOutputException(
                     "LLM response failure: reason=malformed-structured-output "
-                            + agentResponseContext(exchange)
-                            + " responseChars=" + result.content().length()
-                            + " responseTail=" + responseTail(result.content()),
+                            + diagnostics + " responseChars=" + result.content().length(),
                     e);
         }
         try {
             contract.validate(response);
         } catch (IllegalArgumentException failure) {
-            throw new MalformedStructuredOutputException(failure.getMessage() + " " + agentResponseContext(exchange), failure);
+            throw new MalformedStructuredOutputException(failure.getMessage() + " " + diagnostics, failure);
         }
     }
 
@@ -190,7 +195,29 @@ public class LlmRouteSupport {
             @ExchangeProperty("llmJob") LlmJobEnvelope job,
             @ExchangeProperty("llmStartedAt") Instant startedAt,
             Exchange exchange) {
-        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt);
+        var diagnostics = providerDiagnostics(exchange);
+        if (rawResponse == null || rawResponse.isBlank()) {
+            String failure = "LLM response failure: reason=empty-final-content "
+                    + agentResponseContext(exchange, diagnostics);
+            ChatMemory memory = exchange.getProperty(ActionEvidence.RAW_MEMORY_PROPERTY, ChatMemory.class);
+            if (job.passType() != LlmPassType.ACTION || memory == null
+                    || ActionEvidence.from(memory.messages()).results().isEmpty()) {
+                throw new EmptyAgentResponseException(failure);
+            }
+            LOG.warnf("LLM action interrupted after successful tool calls: %s", failure);
+            return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), failure, null, startedAt, diagnostics);
+        }
+        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt,
+                diagnostics);
+    }
+
+    public LlmJobResult interruptedActionResult(
+            @Body String termination,
+            @ExchangeProperty("llmJob") LlmJobEnvelope job,
+            @ExchangeProperty("llmStartedAt") Instant startedAt,
+            Exchange exchange) {
+        return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), termination, null, startedAt,
+                providerDiagnostics(exchange));
     }
 
     public void verifySelectedRoutesAvailable(Exchange exchange) {
@@ -210,31 +237,26 @@ public class LlmRouteSupport {
         }
     }
 
-    private static String agentResponseContext(Exchange exchange) {
+    static LlmJobResult.ProviderDiagnostics providerDiagnostics(Exchange exchange) {
+        var message = exchange.getMessage();
+        return new LlmJobResult.ProviderDiagnostics(
+                message.getHeader("CamelLangChain4jAgentFinishReason", String.class),
+                message.getHeader("CamelLangChain4jAgentInputTokenCount", Integer.class),
+                message.getHeader("CamelLangChain4jAgentOutputTokenCount", Integer.class),
+                message.getHeader("CamelLangChain4jAgentTotalTokenCount", Integer.class),
+                exchange.getProperty(LlmCallDiagnostics.FINAL_SUMMARY, String.class));
+    }
+
+    private static String agentResponseContext(Exchange exchange, LlmJobResult.ProviderDiagnostics provider) {
         LlmExecutionContext invocation = LlmExecutionContext.on(exchange);
-        String diagnostics = exchange.getProperty(LlmCallDiagnostics.FINAL_SUMMARY, String.class);
         return (invocation == null ? "" : "jobId=" + invocation.jobId()
                 + " operation=" + invocation.primitive() + "/" + invocation.primitiveId()
                 + " lane=" + invocation.laneId() + " passType=" + invocation.passType())
-                + " finishReason=" + header(exchange, "CamelLangChain4jAgentFinishReason")
-                + " inputTokens=" + header(exchange, "CamelLangChain4jAgentInputTokenCount")
-                + " outputTokens=" + header(exchange, "CamelLangChain4jAgentOutputTokenCount")
-                + " totalTokens=" + header(exchange, "CamelLangChain4jAgentTotalTokenCount")
-                + (diagnostics == null ? "" : " " + diagnostics);
+                + (provider == null ? "" : " " + provider.describe());
     }
 
     private static String header(Exchange exchange, String name) {
         Object value = exchange.getMessage().getHeader(name);
         return value == null ? "unknown" : String.valueOf(value);
-    }
-
-    private static String responseTail(String content) {
-        if (content == null) {
-            return "<null>";
-        }
-        String compact = content.replaceAll("\\s+", " ").strip();
-        int max = 240;
-        String tail = compact.length() <= max ? compact : "..." + compact.substring(compact.length() - max);
-        return "'" + tail.replace("'", "\\'") + "'";
     }
 }

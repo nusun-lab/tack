@@ -79,7 +79,7 @@ class InFlightReplyManagerBoundaryTest {
         manager.register(job.jobId());
 
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.await(job.jobId(), 1));
-        manager.complete(new LlmJobResult(job.jobId(), LlmJobStatus.SUCCEEDED, job.laneId(), job.passType(), job.requester(), job.role(), "mock", "late", "late", job.requestedAt(), Instant.now(), Instant.now(), 0, null));
+        manager.complete(new LlmJobResult(job.jobId(), LlmJobStatus.SUCCEEDED, job.laneId(), job.passType(), job.requester(), job.role(), "mock", "late", "late", job.requestedAt(), Instant.now(), Instant.now(), 0, null, null, null));
 
         assertTrue(failure.getMessage().contains("Timed out waiting for LLM reply"));
         assertFalse(manager.claim(job.jobId()));

@@ -16,6 +16,7 @@ public class GiteaMcpServer {
         this.definition = McpServerDefinition.builder(ID)
                 .url(url)
                 .transportType("streamableHttp")
+                .protocolVersion("2026-07-28")
                 .authHeaderName("Authorization")
                 .authHeaderValueFormat("token %s")
                 .build();

@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public record ToolProfile(
         String id,
@@ -35,11 +36,17 @@ public record ToolProfile(
         }
     }
 
+    public String argumentRejection(String server, String tool, String arguments) {
+        var guard = policies.get(server).argumentGuards().get(tool);
+        return guard == null ? null : guard.apply(arguments);
+    }
+
     public record ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied,
-                               boolean allowAll) {
+                               boolean allowAll, Map<String, Function<String, String>> argumentGuards) {
         public ServerPolicy {
             allowed = Set.copyOf(allowed);
             denied = Set.copyOf(denied);
+            argumentGuards = Map.copyOf(argumentGuards);
         }
     }
 
@@ -105,6 +112,12 @@ public record ToolProfile(
             return this;
         }
 
+        /** Checks the original arguments and supplies a tool error when an operation must not be dispatched. */
+        public Builder rejectToolArguments(String server, String tool, Function<String, String> rejection) {
+            policy(server).argumentGuards.put(tool, rejection);
+            return this;
+        }
+
         public Builder promptGuidance(String promptGuidance) {
             this.promptGuidance = promptGuidance;
             return this;
@@ -120,10 +133,11 @@ public record ToolProfile(
             private McpServerDefinition connection;
             private final Set<String> allowed = new LinkedHashSet<>();
             private final Set<String> denied = new LinkedHashSet<>();
+            private final Map<String, Function<String, String>> argumentGuards = new LinkedHashMap<>();
             private boolean allowAll;
 
             private ServerPolicy build() {
-                return new ServerPolicy(connection, allowed, denied, allowAll);
+                return new ServerPolicy(connection, allowed, denied, allowAll, argumentGuards);
             }
         }
     }

@@ -29,14 +29,11 @@ public class SourceControlToolProfile implements ToolProfileProvider {
                         "get_repository_tree",
                         "get_dir_contents",
                         "get_file_contents",
-                        "list_branches",
-                        "list_commits",
-                        "get_commit",
+                        "branch_read",
+                        "commit_read",
                         "list_pull_requests",
                         "pull_request_read",
-                        "list_releases",
-                        "get_latest_release",
-                        "get_release")
+                        "release_read")
                 .promptGuidance(RepositoryWritingGuidance.DISCOVERY + """
                         Read the exact file, tree or PR needed. Gitea Actions are disabled.
                         """)

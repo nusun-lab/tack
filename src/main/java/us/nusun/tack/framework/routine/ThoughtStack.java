@@ -5,13 +5,23 @@ import us.nusun.tack.framework.inference.ActionEvidence;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 public class ThoughtStack {
     public static final String PROPERTY = "thoughtStack";
     private final List<ThoughtFrame> frames = new ArrayList<>();
+    private final Map<String, List<DeferredObservation>> deferred = new HashMap<>();
     private int nextReference = 1;
+
+    private static final int MAX_DEFERRED_PER_FRAME = 4;
+    private static final int MAX_DEFERRED_CHARS = 4_096;
+
+    private record DeferredObservation(String text, Predicate<String> verifies) {}
 
     private static final Pattern SECRET_LABEL = Pattern.compile(
             "(?i)token|secret|password|credential|cookie|bearer|api[ _-]?key|private[ _-]?key");
@@ -38,7 +48,9 @@ public class ThoughtStack {
         if (frames.isEmpty()) {
             throw new IllegalStateException("Cannot pop an empty ThoughtStack");
         }
-        return frames.remove(frames.size() - 1);
+        ThoughtFrame frame = frames.removeLast();
+        deferred.remove(frame.id());
+        return frame;
     }
 
     public List<ThoughtFrame> frames() {
@@ -75,32 +87,92 @@ public class ThoughtStack {
         throw new IllegalArgumentException("Unknown ThoughtFrame id: " + id);
     }
 
+    void deferAct(ThoughtFrame frame, String actId, String observations, ActionEvidence evidence) {
+        defer(frame, new DeferredObservation("Act " + actId + " already ran. Observations:\n" + observations,
+                evidence::containsLocator));
+    }
+
+    void deferConsolidation(ThoughtFrame parent, ThoughtFrame child) {
+        String references = String.join("\n", child.identifiers().stream().map(ThoughtFrame.Identifier::display).toList());
+        var observations = deferred.getOrDefault(child.id(), List.of());
+        for (var observation : observations) {
+            defer(parent, observation);
+        }
+        defer(parent, new DeferredObservation("Exited thought " + child.name() + " (consolidation deferred):\n"
+                + references + "\n" + child.content(),
+                value -> child.identifiers().stream().anyMatch(entry -> entry.value().equals(value))));
+        pop();
+    }
+
+    boolean hasDeferred(ThoughtFrame frame) {
+        return deferred.containsKey(frame.id());
+    }
+
+    String deferredContext() {
+        return String.join("\n\n", frames.stream().flatMap(frame -> deferred.getOrDefault(frame.id(), List.of()).stream())
+                .map(DeferredObservation::text).toList());
+    }
+
+    private void defer(ThoughtFrame frame, DeferredObservation observation) {
+        var observations = deferred.computeIfAbsent(frame.id(), ignored -> new ArrayList<>());
+        boolean overflow = observations.size() == MAX_DEFERRED_PER_FRAME;
+        if (overflow) {
+            observations.removeFirst();
+        }
+        observations.add(new DeferredObservation(
+                (overflow ? "Older unsynthesized observations omitted. Recheck uncertain external state.\n" : "")
+                        + clamp(observation.text(), MAX_DEFERRED_CHARS),
+                observation.verifies()));
+    }
+
     ThoughtFrame synthesize(ThoughtFrame leaf, ActSynthesisResult result, ActionEvidence evidence, Instant updatedAt) {
         var entries = surviving(leaf, result.invalidateIdentifiers());
         int excluded = leaf.identifiers().size() - entries.size();
         int rejected = 0;
         for (var candidate : orEmpty(result.identifiers())) {
-            if (candidate == null || candidate.label() == null || candidate.value() == null
-                    || !candidate.label().matches("[^\\p{Cntrl}]{1,80}") || candidate.label().isBlank()
-                    || SECRET_LABEL.matcher(candidate.label()).find() || SECRET_VALUE.matcher(candidate.value()).find()
-                    || !evidence.containsLocator(candidate.value())) {
+            if (candidate == null || !safeIdentifier(candidate.label(), candidate.value())) {
                 rejected++;
                 continue;
             }
-            var entry = new ThoughtFrame.Identifier(nextReference, candidate.label().strip(), candidate.value());
-            if (!contains(entries, entry)) {
-                if (fitsIdentifiers(leaf, entries, entry)) {
-                    entries.add(entry);
-                    nextReference++;
-                } else {
-                    rejected++;
-                }
+            var numbered = evidence.numberedLink(candidate.value());
+            String value = numbered.map(ActionEvidence.NumberedLink::value).orElse(candidate.value());
+            var source = numbered.map(ActionEvidence.NumberedLink::source).or(() -> evidence.locatorSource(value));
+            if (!safeIdentifier(candidate.label(), value) || (source.isEmpty()
+                    && deferred.getOrDefault(leaf.id(), List.of()).stream()
+                    .noneMatch(observation -> observation.verifies().test(value)))) {
+                rejected++;
+                continue;
+            }
+            if (entries.stream().noneMatch(entry -> entry.value().equals(value)
+                    && Objects.equals(entry.source(), source.orElse(null)))
+                    && !retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, candidate.label().strip(),
+                            value, source.orElse(null)))) {
+                rejected++;
             }
         }
         logIdentifiers(leaf, entries.size(), rejected, excluded);
         ThoughtFrame updated = updated(leaf, result.content(), entries, updatedAt);
         frames.set(frames.size() - 1, updated);
+        deferred.remove(leaf.id());
         return updated;
+    }
+
+    private static boolean safeIdentifier(String label, String value) {
+        return label != null && value != null && !label.isBlank()
+                && label.matches("[^\\p{Cntrl}]{1,80}") && value.length() <= 256
+                && !SECRET_LABEL.matcher(label).find() && !SECRET_VALUE.matcher(value).find();
+    }
+
+    private boolean retain(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier entry) {
+        if (contains(entries, entry)) {
+            return true;
+        }
+        if (!fitsIdentifiers(frame, entries, entry)) {
+            return false;
+        }
+        entries.add(entry);
+        nextReference++;
+        return true;
     }
 
     ThoughtFrame consolidate(ThoughtFrame parent, ThoughtFrame child, String content,
@@ -120,7 +192,10 @@ public class ThoughtStack {
         }
         ThoughtFrame updated = updated(parent, content, entries, updatedAt);
         frames.set(frames.size() - 2, updated);
-        frames.removeLast();
+        for (var observation : deferred.getOrDefault(child.id(), List.of())) {
+            defer(parent, observation);
+        }
+        pop();
         logIdentifiers(parent, entries.size(), rejected, excluded);
         return updated;
     }
@@ -136,7 +211,8 @@ public class ThoughtStack {
 
     private static boolean contains(List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
         return entries.stream().anyMatch(entry -> entry.label().equals(candidate.label())
-                && entry.value().equals(candidate.value()));
+                && entry.value().equals(candidate.value())
+                && Objects.equals(entry.source(), candidate.source()));
     }
 
     private static boolean fitsIdentifiers(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {

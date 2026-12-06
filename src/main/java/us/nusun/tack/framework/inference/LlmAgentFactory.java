@@ -17,8 +17,6 @@ import org.apache.camel.Exchange;
 import org.apache.camel.component.langchain4j.agent.api.Agent;
 import org.apache.camel.component.langchain4j.agent.api.AgentConfiguration;
 import org.apache.camel.component.langchain4j.agent.api.AgentFactory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithMemory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithoutMemory;
 import org.apache.camel.component.langchain4j.agent.api.CompositeToolProvider;
 import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
@@ -143,7 +141,8 @@ public class LlmAgentFactory {
         public DynamicAgentFactory(Map<String, LaneRuntime> lanes,
                                    McpClientFactory mcpClientFactory, ToolProfileRegistry toolProfiles, PersonaCatalog personas,
                                    TokenCountEstimator tokenCountEstimator, PersonaSandboxManager sandboxes,
-                                   MissionRosterService missionRoster, LlmRouteSupport routeSupport, ObjectMapper objectMapper) {
+                                   MissionRosterService missionRoster,
+                                   LlmRouteSupport routeSupport, ObjectMapper objectMapper) {
             this.lanes = Map.copyOf(lanes);
             this.mcpClientFactory = mcpClientFactory;
             this.toolProfiles = toolProfiles;
@@ -180,10 +179,17 @@ public class LlmAgentFactory {
                             if (initial) {
                                 routeSupport.logPrompt(job, exchange);
                             }
-                            if (responseFormat == null && diagnostics == null) {
+                            boolean memoryUpdate = passType == LlmPassType.SYNTHESIS
+                                    || passType == LlmPassType.CONSOLIDATION;
+                            if (responseFormat == null && diagnostics == null && !memoryUpdate) {
                                 return request;
                             }
                             var effectiveRequest = request.toBuilder();
+                            if (memoryUpdate) {
+                                int configured = request.maxOutputTokens() == null
+                                        ? settings.maxOutputTokens() : request.maxOutputTokens();
+                                effectiveRequest.maxOutputTokens(Math.min(configured, 2_048));
+                            }
                             if (responseFormat != null) {
                                 effectiveRequest.responseFormat(responseFormat);
                             }
@@ -199,15 +205,16 @@ public class LlmAgentFactory {
                 configuration.withHallucinatedToolNameStrategy(ToolErrorFeedback::unavailableTool)
                         .withToolArgumentsErrorHandler(ToolErrorFeedback::arguments)
                         .withToolExecutionErrorHandler(ToolErrorFeedback::execution);
-                if (settings.maxToolCalls() > 0) {
-                    configuration.withMaxToolCallingRoundTrips(settings.maxToolCalls() + 1);
+                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
+                int toolCallLimit = settings.maxToolCalls();
+                if (toolCallLimit > 0) {
+                    configuration.withMaxToolCallingRoundTrips(toolCallLimit + 1);
                 }
                 configuration.withChatMemoryProvider(id -> {
-                    var memory = ToolLoopGuardChatMemory.forPass(id, settings.maxToolCalls());
+                    var memory = ToolLoopGuardChatMemory.forPass(id, toolCallLimit);
                     exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
                     return memory;
                 });
-                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
                 String personaId = invocation.personaId();
                 if (blank(personaId)) {
                     throw new IllegalStateException("No personaId on exchange for tool-capable LLM pass");
@@ -236,9 +243,7 @@ public class LlmAgentFactory {
                     configuration.withCustomTools(customTools);
                 }
             }
-            Agent agent = diagnostics == null
-                    ? new AgentWithoutMemory(configuration)
-                    : new AgentWithMemory(configuration);
+            Agent agent = BoundPromptAgent.create(configuration);
             if (diagnostics == null) {
                 return agent;
             }

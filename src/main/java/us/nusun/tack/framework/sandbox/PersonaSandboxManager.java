@@ -1,18 +1,22 @@
 package us.nusun.tack.framework.sandbox;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkPolicyRule;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
 import us.nusun.tack.framework.run.AgentRun;
 
 import java.net.URI;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +33,7 @@ public class PersonaSandboxManager {
     private final String configuredGiteaUrl;
     private final Object giteaProfileLock = new Object();
     private volatile String installedGiteaProfileEndpoint;
+    @Inject Instance<SandboxNetworkAccess> networkAccess;
 
     public PersonaSandboxManager(
             OpenShellGrpcClient openshell,
@@ -48,11 +53,13 @@ public class PersonaSandboxManager {
         if (mission == null || persona == null || run == null) {
             throw new IllegalArgumentException("Mission, persona, and AgentRun are required for sandbox admission");
         }
-        run.sandboxName(provision(mission, persona, run));
+        if (persona.sandboxRequired()) {
+            run.sandboxName(provision(mission, persona, run));
+        }
     }
 
     public SandboxExecTool tool(String sandboxName, Persona persona) {
-        if (!openshell.enabled() || sandboxName == null || sandboxName.isBlank()) {
+        if (!openshell.enabled() || !persona.sandboxRequired() || sandboxName == null || sandboxName.isBlank()) {
             return null;
         }
         return new SandboxExecTool(openshell, sandboxName, persona, logTokens);
@@ -110,10 +117,16 @@ public class PersonaSandboxManager {
             LOG.infof("OpenShell sandbox ready %s elapsedMs=%d timeoutSeconds=%d %s",
                     context, elapsedMillis(stageStarted), timeout.toSeconds(), OpenShellGrpcClient.describe(sandbox));
 
-            stage = "developer package policy";
+            stage = "network policy";
             stageStarted = System.nanoTime();
             timeout = openshell.controlTimeout();
-            openshell.authorizeDeveloperPackages(sandboxName);
+            var rules = new ArrayList<NetworkPolicyRule>();
+            if (networkAccess != null) {
+                for (SandboxNetworkAccess policy : networkAccess) {
+                    rules.addAll(policy.rules());
+                }
+            }
+            openshell.authorizeSandboxEgress(sandbox, rules, endpoint);
 
             if (providerName != null) {
                 if (!sandbox.getSpec().getProvidersList().contains(providerName)) {
@@ -121,14 +134,10 @@ public class PersonaSandboxManager {
                     stageStarted = System.nanoTime();
                     openshell.attachProvider(sandboxName, providerName);
                 }
-                stage = "Git network policy";
-                stageStarted = System.nanoTime();
-                openshell.authorizeGit(sandboxName, endpoint);
-
                 stage = "Git identity and credentials";
                 stageStarted = System.nanoTime();
                 timeout = openshell.execTimeout();
-                configureGitIdentity(sandboxName, persona, gitea);
+                configureGitIdentity(sandboxName, persona, gitea, URI.create(giteaUrl));
             }
             stage = "Java 21 Maven environment";
             stageStarted = System.nanoTime();
@@ -144,6 +153,9 @@ public class PersonaSandboxManager {
                     + (stage.equals("readiness") ? "" : OpenShellGrpcClient.describe(sandbox) + " ")
                     + e.getMessage();
             LOG.warn(message);
+            if (e instanceof SandboxAdmissionDeferredException) {
+                throw new SandboxAdmissionDeferredException(message, e);
+            }
             throw new IllegalStateException(message, e);
         }
     }
@@ -166,14 +178,22 @@ public class PersonaSandboxManager {
         }
     }
 
-    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity) {
+    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity, URI gitea) {
         String handle = identity.handle();
         String email = firstNonBlank(persona.email(), handle + "@tack.local");
         String helper = "!f() { if [ \"$1\" = get ]; then echo \"username=" + shellSafe(handle)
                 + "\"; echo \"password=$GITEA_TOKEN\"; fi; }; f";
+        String scheme = gitea.getScheme().toLowerCase(Locale.ROOT);
+        if (!"https".equals(scheme) && !"http".equals(scheme)) {
+            throw new IllegalArgumentException("Gitea credentials require HTTP or HTTPS");
+        }
+        String origin = scheme + "://" + gitea.getHost() + (gitea.getPort() > 0 ? ":" + gitea.getPort() : "");
         String command = "git config --global user.name '" + shellSafe(handle) + "'"
                 + " && git config --global user.email '" + shellSafe(email) + "'"
-                + " && git config --global credential.helper '" + shellSafe(helper) + "'";
+                + " && git config --global --replace-all credential.helper ''"
+                + " && git config --global --replace-all 'credential." + shellSafe(origin)
+                + ".helper' '" + shellSafe(helper) + "'"
+                + " && git config --global 'http." + shellSafe(origin) + ".followRedirects' false";
         OpenShellGrpcClient.SandboxExecResult result = openshell.exec(sandboxName, command, "/sandbox");
         if (result.exitCode() != 0) {
             throw new IllegalStateException("Unable to configure git identity in sandbox " + sandboxName + " exit=" + result.exitCode() + ": " + result.stderr());

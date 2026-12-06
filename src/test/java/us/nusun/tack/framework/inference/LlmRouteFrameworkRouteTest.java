@@ -149,7 +149,15 @@ class LlmRouteFrameworkRouteTest {
             LlmJobEnvelope queued = exchange.getProperty("llmJob", LlmJobEnvelope.class);
             if (queued != null && "low-pass".equals(queued.laneId()) && queued.passType() == LlmPassType.SYNTHESIS) {
                 String truncated = "{\"result\":\"cut off";
-                replies.complete(LlmJobResult.succeeded(queued, "test-model", truncated, truncated, Instant.now()));
+                var result = LlmJobResult.succeeded(queued, "test-model", truncated, truncated, Instant.now(),
+                        new LlmJobResult.ProviderDiagnostics("LENGTH", 2007, 8192, 10199, null));
+                // The producer and consumer use a JSON result envelope.
+                var mapper = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
+                try {
+                    replies.complete(mapper.readValue(mapper.writeValueAsBytes(result), LlmJobResult.class));
+                } catch (java.io.IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
             }
         });
 
@@ -166,11 +174,14 @@ class LlmRouteFrameworkRouteTest {
 
             await(() -> kafka.sentTopics().contains("llm.dead-letter"));
             String deadLetterJson = kafka.sentTo("llm.dead-letter").getFirst().getIn().getBody(String.class);
-            assertTrue(deadLetterJson.contains("reason=malformed-structured-output"));
+            assertTrue(deadLetterJson.contains("reason=truncated-structured-output"));
             assertTrue(deadLetterJson.contains("lane=low-pass"));
             assertTrue(deadLetterJson.contains("passType=SYNTHESIS"));
             assertTrue(deadLetterJson.contains("responseChars=18"));
-            assertTrue(deadLetterJson.contains("responseTail"));
+            assertTrue(deadLetterJson.contains("finishReason=LENGTH"));
+            assertTrue(deadLetterJson.contains("inputTokens=2007"));
+            assertTrue(deadLetterJson.contains("outputTokens=8192"));
+            assertTrue(deadLetterJson.contains("totalTokens=10199"));
         } finally {
             camelErrorHandler.setLevel(previousLevel);
         }
@@ -246,6 +257,26 @@ class LlmRouteFrameworkRouteTest {
             var wire = kafka.sentTo("test.llm.replies.low").getFirst().getIn().getBody(String.class);
             assertFalse(wire.contains("Exact-Id-2948"));
             assertFalse(wire.contains("Guessed-Id-2948"));
+        }
+    }
+
+    @Test
+    void workerRecoversAnEmptyActionReportWithSuccessfulToolEvidence() throws Exception {
+        var replies = new InFlightReplyManager();
+        var kafka = new StubKafkaComponent();
+        try (var context = context(replies, kafka, fakeAgentFactory(null))) {
+            context.start();
+            var queued = FrameworkFixtures.queuedJob(new LlmJobEnvelope(null, "low-pass", LlmPassType.ACTION,
+                    "test", "test", 0, "Inspect", null, null, Map.of(), null));
+            replies.register(queued.jobId());
+            emitWorkerRequest(kafka, TestJson.write(queued), () -> {});
+
+            var reply = replies.awaitReply(queued.jobId(), 100);
+            assertTrue(reply.result().actionInterrupted());
+            assertTrue(reply.result().content().contains("reason=empty-final-content"));
+            assertTrue(reply.evidence().containsLocator("Exact-Id-2948"));
+            assertFalse(reply.evidence().containsLocator("Guessed-Id-2948"));
+            assertTrue(kafka.sentTo("llm.dead-letter").isEmpty());
         }
     }
 
@@ -374,6 +405,10 @@ class LlmRouteFrameworkRouteTest {
     }
 
     private static AgentFactory fakeAgentFactory() {
+        return fakeAgentFactory("{\"result\":\"worker-ok\"}");
+    }
+
+    private static AgentFactory fakeAgentFactory(String content) {
         return new AgentFactory() {
             private CamelContext camelContext;
 
@@ -388,7 +423,7 @@ class LlmRouteFrameworkRouteTest {
                     exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
                 }
                 return (aiAgentBody, toolProvider) -> Result.<String>builder()
-                        .content("{\"result\":\"worker-ok\"}")
+                        .content(content)
                         .build();
             }
 

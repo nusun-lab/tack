@@ -2,7 +2,10 @@ package us.nusun.tack.framework.inference;
 
 import org.apache.camel.CamelExecutionException;
 import org.apache.camel.Exchange;
+import org.apache.camel.builder.AdviceWith;
 import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,6 +94,47 @@ class LlmQueueLifecycleTest {
         assertTrue(workerUri.contains("maxPollRecords=1"));
         assertTrue(workerUri.contains("autoCommitEnable=false"));
         assertTrue(workerUri.contains("allowManualCommit=true"));
+    }
+
+    @Test
+    void jobKeyedLaneStartsTwoRequestsFromOnePartitionBeforeEitherFinishes() throws Exception {
+        var registry = new InferenceLaneRegistry(List.of(InferenceLaneDefinition.builder("high-pass")
+                .requestTopic("test.llm.requests.high").responseTopic("test.llm.replies.high")
+                .parallelism(2).partitionKeyStrategy(PartitionKeyStrategy.JOB).build()));
+        var replies = new InFlightReplyManager();
+        var commits = new AtomicInteger();
+        var started = new CountDownLatch(2);
+        var release = new CountDownLatch(1);
+
+        try (var context = TestCamelContexts.quiet()) {
+            context.addRoutes(route(context, replies, registry));
+            var testedRoutes = List.of("llm-worker-high-pass", "llm-lane-pool-high-pass");
+            context.removeRouteDefinitions(context.getRouteDefinitions().stream()
+                    .filter(definition -> !testedRoutes.contains(definition.getRouteId())).toList());
+            AdviceWith.adviceWith(context, "llm-worker-high-pass", advice -> advice.replaceFromWith("direct:test-ingress"));
+            AdviceWith.adviceWith(context, "llm-lane-pool-high-pass", advice -> {
+                advice.weaveByToUri("direct:execute-claimed-llm-job").replace().process(exchange -> {
+                    assertEquals(0, exchange.getMessage().getHeader(KafkaConstants.PARTITION));
+                    started.countDown();
+                    assertTrue(release.await(5, TimeUnit.SECONDS));
+                });
+                advice.weaveByToUri("direct:publish-llm-result-high-pass").remove();
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                KafkaManualCommit commit = commits::incrementAndGet;
+                var headers = Map.<String, Object>of(KafkaConstants.MANUAL_COMMIT, commit, KafkaConstants.PARTITION, 0);
+                for (int i = 0; i < 2; i++) {
+                    var job = queuedJob(UUID.randomUUID(), "high-pass", LlmPassType.ACTION, Map.of());
+                    replies.register(job.jobId());
+                    producer.sendBodyAndHeaders("direct:test-ingress", TestJson.write(job), headers);
+                }
+                assertTrue(started.await(3, TimeUnit.SECONDS), "both jobs should start despite sharing a partition");
+                assertEquals(2, commits.get());
+            } finally {
+                release.countDown();
+            }
+        }
     }
 
     @Test
