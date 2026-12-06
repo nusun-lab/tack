@@ -61,8 +61,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
                               lifecycle change. Choose this for a product-ready Epic still in planned. Move it to to-do so
                               delivery can start, even while repositories or staffing are pending.
-                            - create-epic: a required mission outcome is uncovered by Kaneo Epics. When the verified project has
-                              no Epic tasks, choose create-epic. An outline in thought or chat is not a Kaneo Epic.
+                            - create-epic: the verified project has a required outcome without a Kaneo Epic.
+                            - project-setup: the latest scoped check found the mission project missing. Retry after a short
+                              delay and create the Epic in that same activity when the project becomes available.
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
@@ -79,7 +80,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             to-do or later and the only remaining gaps are delivery or QA evidence.
                             """))
                     .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,refine-epic,create-epic,"
-                            + "qa-feedback,viability,coordination,refresh,complete,wait")
+                            + "project-setup,qa-feedback,viability,coordination,refresh,complete,wait")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
@@ -226,6 +227,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-complete")
                 .routeId("po-focus-complete")
                 .setProperty("decision.product-owner-mission-complete.result", constant("yes"));
+
+        from("direct:po-focus-project-setup")
+                .routeId("po-focus-project-setup")
+                .delay(60000)
+                .to("direct:po-focus-create-epic");
 
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
