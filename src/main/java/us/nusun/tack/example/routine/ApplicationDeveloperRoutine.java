@@ -49,12 +49,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Choose the highest-priority actionable focus from current evidence.
                             - missing-basics: the verified project, Kaneo identity, or repository for a ready assigned task is missing and someone can resolve it.
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
-                            - implementation: advance assigned to-do or in-progress work, including repairs already reopened after
-                              review. Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
+                            - implementation: advance assigned to-do or in-progress work, including reopened repairs.
+                              For a behavior change, choose this only when the provider Component and its repository are known.
+                              Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
                             - coordination: a fresh inbound question needs your judgment.
-                            - refresh: a specific task, PR or inbound report needs a fresh check before you can choose work.
+                            - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: nothing else is actionable, including when provisioning is still in progress or a blocker has been reported.
                             Orientation reads evidence. Verify source access during implementation when a task is ready.
@@ -144,9 +145,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Reuse the verified mission project and Kaneo identity. Use whoami only when the identity is unknown.
                         Read the assigned queue with a filtered task query. If it has no actionable work and there is no
                         known inbound handoff to check, report that and finish. A merged Defect awaiting QA is a handoff
-                        until concrete retest evidence requires more repair. For a ready Story or Defect, verify its label
-                        and read the exact linked PR or owning repository when needed to choose work. Return the relevant
-                        locators. The implementation focus opens the checkout with its sandbox and source-write tools.
+                        until concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
+                        If the provider is unknown, confirm the Component's System and, for contract-driven work, its
+                        providesApis in the Developer Hub catalog. Keep the Component ref and annotated repository together.
+                        An API entity and a Gitea name match only identify candidates for further discovery. When there is
+                        no provider yet, record pending provisioning. The implementation focus supplies source-write tools.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
@@ -193,8 +196,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        and Gitea owner/repo pairs. Keep the selected ticket and title paired with parent outcome and
-                        concrete criteria, plus technical question, branch/head/PR, validation, blockers and feedback.
+                        and the provider Component ref paired with its annotated Gitea owner/repo. Keep the selected ticket
+                        and title paired with the parent outcome and concrete criteria. Keep the technical question,
+                        branch/head/PR, validation, blockers and feedback.
                         """))
                 .to("tack:thought-enter?name=application-developer-routine&maxTokens=500");
 
@@ -278,8 +282,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
                         Keep roughly 2–3 independent active coding units where available.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
-                        concrete task acceptance criteria, owning source repository and validation target. Use the native
-                        repository map or a focused repository search to distinguish a behavior provider from its contract.
+                        concrete task acceptance criteria, the owning provider Component and its repository, and validation
+                        target. If the provider for behavior work is unverified, return to orientation before claiming it.
                         Verify incoming prerequisites
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
@@ -351,8 +355,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .setHeader(TackHeaders.PROMPT, constant("""
                                         Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Open the verified implementation repository and confirm its main baseline and git origin.
-                                        If the checkout contains only the contract or configuration, report that mismatch and return.
+                                        Open the verified implementation repository. Confirm its git origin and that
+                                        catalog-info.yaml on origin/main declares the expected Component before editing.
+                                        Report a mismatch and return to orientation so the provider can be resolved.
                                         Use git status and git diff to recover work after a tool-pass limit.
                                         Preserve any useful scratch changes elsewhere and port them into the verified provider checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
