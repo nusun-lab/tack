@@ -297,7 +297,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         on integration is not actionable implementation, but it does not make another assigned to-do
                         ineligible. Answer no only when no actionable in-progress or eligible assigned to-do source unit exists.
                         """))
-                .to("tack:decide?id=developer-has-work")
+                .to("tack:decide?id=developer-has-work&lane=low-pass")
                 .to("tack:thought-exit?name=dev-selection");
 
         from("direct:dev-implementation-loop")
@@ -326,7 +326,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - blocked: the task context is missing or conflicting, including an unknown source owner or
                               an implementation task aimed at the contract repository.
                             """))
-                    .to("tack:decide?id=developer-work-kind&choices=source,investigation,blocked")
+                    .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,blocked")
                     .choice()
                         .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                             .choice()
