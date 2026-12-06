@@ -97,7 +97,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
                         - platform: establish the System and publish its authored API contract. Use this focus while
-                          publication is unverified and there is an advance to make or a check due.
+                          publication is unverified and there is an advance to make or a check due. An accepted
+                          System request with no observed activation PR calls for a scoped repository check.
                         - provider: provision a Component for a verified published contract, or finish its pending
                           wiring. Provisioning is complete when its implementation repo and merged wiring are verified.
                           A running starter returning 501 is expected before application engineering.
@@ -131,7 +132,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Start by refreshing any pending publication receipt in the API's build namespace. Use the exact
                         PipelineRun when known. Record a 403 as a denied read and keep namespace and build state unknown
-                        until a fresh authorized read. During other provisioning work, start from the System and generated PRs.
+                        until a fresh authorized read. For pending System activation, check the generated PR in the
+                        Domain repository. For pending API or Component wiring, check the System repository.
                         Once the provider is established, start with open PRs in the affected repositories. A Gitea combined
                         status of pending with zero checks means no check has been recorded. Report the exact PR for
                         integration review, where applicable requirements are verified.
@@ -172,7 +174,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         In Domain %s, advance one unresolved prerequisite from current evidence. Start from this product's
                         verified System. If none is known, choose a name that describes the product and look up that exact
                         System. If absent, fetch system-golden-path metadata, submit it in the admitted Domain, and retain
-                        the receipt before starting contract work. Follow generated PRs in the repositories they link.
+                        the receipt. After acceptance, check the Domain repository once for the generated System
+                        activation PR. The exact Domain catalog entity with verbose=true exposes domain-org and domain-repo
+                        under contract-first-idp.github.io/. Review its changes and merge when safe. If it is absent,
+                        return the receipt and checked repository. Follow generated PRs in the repositories they link.
                         Before submitting a template, fetch metadata by its exact catalog name: system-golden-path
                         or openapi-specification-golden-path. Use that schema for retries.
                         If a step needs more guidance, read %s. If TechDocs is unavailable, query that catalog entity
@@ -180,8 +185,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring starts initial publication of the
-                        existing source after GitOps reconciliation. When a native task or PipelineRun is still pending,
-                        return its receipt and latest status immediately. The Architect wait focus handles pacing.
+                        existing source after GitOps reconciliation. An execution receipt confirms submission.
+                        When a current native observation shows that publication is still pending, return the receipt
+                        and observed status. The Architect wait focus handles pacing.
                         Change source when a verified quality failure affects the published contract's source revision.
                         Use the API's catalog annotation contract-first-idp.github.io/build-namespace for tekton.dev/v1
                         reads. Query the exact API name and kind with verbose=true for the annotation. For older API records,
