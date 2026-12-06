@@ -81,8 +81,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
-                        system/component owner/repo pairs. Distinguish a published contract, an implementation
-                        repository, and a deployed provider. Preserve ticket scope, PRs, and unfinished work.
+                        system/component owner/repo pairs. Keep each PipelineRun paired with its observed build namespace
+                        and preserve the published contract SHA. Keep implementation and deployment evidence, ticket scope,
+                        PRs, and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=450")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
@@ -182,10 +183,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         existing source after GitOps reconciliation. When a native task or PipelineRun is still pending,
                         return its receipt and latest status immediately. The Architect wait focus handles pacing.
                         Change source when a verified quality failure affects the published contract's source revision.
-                        Use the API catalog build-namespace annotation or the System name plus the Domain build
-                        namespace suffix for tekton.dev/v1 reads. A denied read establishes only lack of access at that
-                        time. Retain the receipt and refresh later. Use the failed TaskRun and the owning repository's
-                        quality rules to repair a validation error.
+                        Use the API's catalog annotation contract-first-idp.github.io/build-namespace for tekton.dev/v1
+                        reads. Query the exact API name and kind with verbose=true for the annotation. For older API records,
+                        derive the namespace from the verified System name and Domain build suffix. Retain the namespace
+                        and exact PipelineRun together for the next pass. Record an access denial
+                        against that namespace and refresh later. Use the failed TaskRun and owning quality rules to repair
+                        a validation error.
                         %s
                         Use the sandbox for contract authoring and validation. Once publication succeeds, return the
                         Registry coordinates, published SHA, and source references. The provider focus handles Component provisioning.
