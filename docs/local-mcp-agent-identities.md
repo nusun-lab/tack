@@ -53,7 +53,7 @@ Use the [example environment file](local-agent-identities.env.example) for a git
 
 Gitea uses `Authorization: token`. Other example MCP connections use bearer authentication. Each configured endpoint verifies its own credentials. Use the corresponding persona token variable in the table. For a platform that needs Maven arguments or JVM options to reach its internal registry, set the [OpenShell environment settings](openshell-sandboxes.md#configuration) to the deployment's approved values.
 
-The CF-IDP profiles use the tool names from Gitea MCP 1.13. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
+The CF-IDP profiles use the tool names from Gitea MCP 1.13. The example pins that server to MCP `2026-07-28` so transient outages cannot trigger LangChain4j's legacy protocol fallback during reconnect. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
 
 ## Bundled inference lanes
 
