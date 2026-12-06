@@ -68,6 +68,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
                             Use this roster for actual coverage. Choose staffing when an uncovered responsibility can
                             make useful progress, including parallel preparation for a later delivery milestone.
+                            An authored interface and agreed acceptance criteria let QA prepare coverage while the
+                            Developer is implementing. Staff that work when those inputs are ready.
                             Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")

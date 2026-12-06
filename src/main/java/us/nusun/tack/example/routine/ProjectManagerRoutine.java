@@ -75,8 +75,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
                             Choose the highest-value focus for the current mission.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
-                            - onboarding: a teammate joined after the last membership check or has reported missing access.
-                              Use confirmed invitations as evidence of membership.
+                            - onboarding: an active teammate is absent from the verified channel membership or reports
+                              missing access. Prioritize this when that teammate has a handoff to make or receive.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
@@ -132,7 +132,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs, roster parity and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
+                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        Current active team:
+                        ${header.pmRoster}
+
                         Make the private Kaneo project in Tack Software Team usable first. Search for the exact Mission ID
                         and reuse only a project whose description contains it. When creating a project, choose a short
                         unused slug and immediately record the Mission ID in its description with update_project.
@@ -140,9 +144,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
                         name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
                         Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
-                        Invite missing active teammates and post one kickoff linking the project. Verify default
+                        Invite missing teammates from the active roster above and post one kickoff linking the project. Verify default
                         project columns after sharing the locator. Architect owns repository setup.
                         """))
+                .removeHeader("pmRoster")
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
 
@@ -242,6 +247,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
                         and need to be exercised together. Use the Architect's golden path for platform provisioning.
+                        The provider pipeline handles routine deployment. Track deployed behavior with the implementation
+                        Stories and QA evidence. Create separate work when a concrete platform defect needs repair.
                         Create each Story planned with its story label and one subtask relation from the Epic. Describe the
                         behavior. If the repository is unknown, look up the System's Component in Developer Hub before
                         recording a repository. If the Component is pending, leave the repository undecided and reconcile
