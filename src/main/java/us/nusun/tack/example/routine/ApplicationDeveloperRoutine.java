@@ -47,9 +47,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus from current evidence.
-                            - missing-basics: a known assigned Story or Defect is blocked by a verified access or setup
-                              problem you can ask its owner to resolve. Wait while onboarding is pending or no assignment
-                              is known. Check for new evidence before sending another handoff for a reported blocker.
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the provider Component and its repository are verified.
@@ -57,28 +54,19 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
-                            - coordination: a fresh inbound question needs your judgment.
+                            - coordination: a fresh inbound question needs your judgment, or a currently verified failure
+                              on assigned work needs a handoff to its owner.
                             - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: nothing else is actionable, including when provisioning is still in progress or a blocker has been reported.
                             Orientation reads evidence. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "missing-basics,reconcile,integration,implementation,coordination,refresh,complete,wait")
+                            + "reconcile,integration,implementation,coordination,refresh,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
                 .to("direct:dev-application-developer-root-exit");
-
-        from("direct:dev-focus-missing-basics")
-                .routeId("dev-focus-missing-basics")
-                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Focused missing-foundation response: communicate only when a concrete access/basic or Architect-
-                        established repository baseline is actually unavailable.
-                        """))
-                .to("tack:thought-enter?name=dev-missing-basics-focus&maxTokens=250")
-                .to("direct:dev-missing-basics-closeout")
-                .to("tack:thought-exit?name=dev-missing-basics-focus");
 
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
