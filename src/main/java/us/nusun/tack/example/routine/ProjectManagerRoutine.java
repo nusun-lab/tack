@@ -59,7 +59,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("example-software-team-project-manager")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Durable flow anchors: exact Kaneo workspace and mission project IDs/slug, default lifecycle, Mattermost
-                        team/channel IDs and active-roster parity, Gitea system/component owner/repo pairs and project-basics, active/ready Epics,
+                        team/channel IDs and active-roster parity, provider Component refs paired with annotated Gitea
+                        repositories, separate System and API contract locators, project basics, and active/ready Epics,
                         implementation/test queues, defects, dependencies, PR consequences, blockers, and handoffs. PM's
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
                         """))
@@ -113,6 +114,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Pair each ready Epic with its actual assigned executable Story, or identify the first missing one.
                         Verify the Story label, assignee and status on the board. Treat chat requests as leads and
                         take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
+                        For a ready behavior Story with unknown ownership, pair the System's catalog Component ref
+                        with its annotated repository. Match providesApis for contract-driven work. An API entity identifies
+                        the contract source.
                         Report one concrete delivery or onboarding target. When the active roster has changed,
                         verify the new teammates in the current channel before assuming they have access.
                         """ + engineeringIdentities))
@@ -236,11 +240,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
-                        Create or refine missing Stories around behavior that can be exercised through its provider.
-                        Include enabling implementation in its first consuming Story unless it must land independently.
-                        If the owning repository is unverified, record the gap and repair the locator once established.
-                        Create each Story planned with its story label and one subtask relation from the Epic. Record repository
-                        and implementation intent in its description. Add incoming blocks relations only for real prerequisites.
+                        Plan independently usable behavior in the scaffolded provider. Group operations that share state
+                        and need to be exercised together. Use the Architect's golden path for platform provisioning.
+                        Create each Story planned with its story label and one subtask relation from the Epic. Describe the
+                        behavior and record the repository only when the Component ownership is verified. If the Component
+                        is pending, leave the repository undecided and reconcile the existing Story once it is verified.
+                        Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
                         technical/topology question, prepare a bounded investigation Story naming the source boundaries, affected
                         tasks, exact question and expected findings. Route unresolved product intent to PO.
