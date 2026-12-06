@@ -307,7 +307,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-integration-focus&maxTokens=550")
                 .to("direct:architect-integration-focus")
-                .to("direct:architect-awareness")
+                .filter(or(exchangeProperty("architectIntegrationIterations").isGreaterThan(1),
+                        exchangeProperty("act.architect-integration-batch.outcome").isNotEqualTo("NOOP")))
+                    .to("direct:architect-awareness")
+                .end()
                 .to("tack:thought-exit?name=architect-integration-focus");
 
         from("direct:architect-integration-focus")
@@ -354,12 +357,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         immediately safe candidate remains or the tool budget is reached.
                         """))
                 .to("tack:act?id=architect-integration-batch&toolProfile=" + IntegrationToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Did the batch leave a current PR with a concrete source-level conflict or small integration patch
-                        that Architect can safely repair without a product/QA judgment? Answer yes only when the batch
-                        preserved an exact owner/repo/PR locator and concrete recovery evidence.
-                        """))
-                .to("tack:decide?id=architect-needs-conflict-recovery")
+                .filter(exchangeProperty("act.architect-integration-batch.outcome").isNotEqualTo("NOOP"))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Did the batch leave a current PR with a concrete source-level conflict or small integration patch
+                            that Architect can safely repair without a product/QA judgment? Answer yes only when the batch
+                            preserved an exact owner/repo/PR locator and concrete recovery evidence.
+                            """))
+                    .to("tack:decide?id=architect-needs-conflict-recovery")
+                .end()
                 .choice()
                     .when(exchangeProperty("decision.architect-needs-conflict-recovery.result").isEqualTo("yes"))
                         .setHeader(TackHeaders.PROMPT, constant("""
