@@ -47,7 +47,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus from current evidence.
-                            - missing-basics: the verified project, Kaneo identity, or repository for a ready assigned task is missing and someone can resolve it.
+                            - missing-basics: a known assigned Story or Defect is blocked by a verified access or setup
+                              problem you can ask its owner to resolve. Wait while onboarding is pending or no assignment
+                              is known. Check for new evidence before sending another handoff for a reported blocker.
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
                             - implementation: advance assigned to-do or in-progress work, including reopened repairs.
                               For a behavior change, choose this only when the provider Component and its repository are known.
