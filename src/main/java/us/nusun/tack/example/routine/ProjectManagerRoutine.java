@@ -159,8 +159,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         ${header.pmRoster}
 
                         Compare these contacts with get_channel_members for the verified private mission channel.
-                        Resolve and add only missing teammates. Keep the current channel ID and the verified member
-                        handles for the next decision.
+                        Resolve and add only missing teammates. Keep the channel ID and verified member handles.
+                        If the last Epic check was empty, refresh the verified Kaneo project with a small to-do task query
+                        and check returned Epic labels before reporting whether delivery work can start.
                         """))
                 .removeHeader("pmRoster")
                 .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID);

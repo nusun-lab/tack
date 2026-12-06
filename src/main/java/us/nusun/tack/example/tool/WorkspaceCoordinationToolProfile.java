@@ -33,6 +33,7 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "list_workspace_members",
                         "search",
                         "get_project",
+                        "list_tasks",
                         "create_project",
                         "update_project",
                         "list_project_columns")
