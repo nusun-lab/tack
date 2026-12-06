@@ -89,6 +89,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - wait: none of the other actions is useful now.
                             Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
                             failed write. An empty Epic queue calls for Product Owner scope before Story planning.
+                            Use the lifecycle columns verified in Kaneo. The PM owns Story planning, assignment and
+                            promotion. The Product Owner owns Epic status. Send staffing gaps to the Director.
                             Prioritize actionable defects and existing executable work. Plan from a ready Epic while
                             onboarding proceeds unless its missing access blocks a specific handoff.
                             """))

@@ -68,8 +68,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               executable test units.
                             - epic-evidence: one active Epic's implementation/test work is sufficiently settled to publish
                               a current acceptance-evidence summary for PO.
-                            - coordination: send a specific finding or respond to a fresh question that helps another role act.
+                            - coordination: send a new verified finding or answer a fresh question that helps another role act.
                             - refresh: a known project, Test, PR or runtime fact may have changed and needs a targeted read.
+                              Check the current Kaneo project when an earlier pass found no Epic. Refresh before repeating
+                              a blocker reported during onboarding.
                             - complete: every required product Epic is accepted and done, no QA test engineering/evidence remains,
                               no repaired defect awaits retest, and no unresolved QA finding remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
