@@ -59,8 +59,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
-                              lifecycle change. Move product-ready planned Epics to to-do. Activate a to-do Epic when
-                              its first Story is executable or finished and downstream capacity supports delivery.
+                              lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
+                              Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
+                              executable or finished and downstream capacity supports delivery.
                             - create-epic: the verified project has a required outcome without a Kaneo Epic.
                             - project-setup: the latest scoped check found the mission project missing. Retry after a short
                               delay and create the Epic in that same activity when the project becomes available.
@@ -117,8 +118,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
                         filed Epic matches the mission and has no epic label, attach it with create_label (epic, #7c3aed)
-                        on the existing task, verify the label, and retain its ticket. An empty queue filtered by epic does
-                        not rule out a partially filed Epic. Check its exact ticket or search for its known title.
+                        on the existing task, verify the label, and retain its ticket. For a label lookup that reports
+                        Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
+                        Check the known ticket or title even when an epic-filtered query is empty.
                         Promote product-ready planned Epics to to-do independently of delivery preparation. Activate within the shallow active
                         set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
                         downstream capacity supports delivery.
