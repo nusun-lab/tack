@@ -179,16 +179,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path and its own API repository own the contract. API wiring starts initial publication of the
-                        existing source after GitOps reconciliation. If a generated PR, Scaffolder task or PipelineRun
-                        needs time, end this activity with the receipt, last check, and next useful check. A source
-                        change is warranted by a diagnosed failure against the authored contract's protected SHA.
+                        existing source after GitOps reconciliation. When a native task or PipelineRun is still pending,
+                        return its receipt and latest status immediately. The Architect wait focus handles pacing.
+                        Change source when a verified quality failure affects the published contract's source revision.
                         Use the API catalog build-namespace annotation or the System name plus the Domain build
                         namespace suffix for tekton.dev/v1 reads. A denied read establishes only lack of access at that
                         time. Retain the receipt and refresh later. Use the failed TaskRun and the owning repository's
-                        quality rules to repair a validation error. Keep the Registry coordinates and published SHA for the provider.
+                        quality rules to repair a validation error.
                         %s
-                        Use the sandbox here for native publication checks and contract authoring in the API repository.
-                        Keep the canonical entity, repository, and PR references. Use native golden paths for provisioning.
+                        Use the sandbox for contract authoring and validation. Once publication succeeds, return the
+                        Registry coordinates, published SHA, and source references. The provider focus handles Component provisioning.
                         """.formatted(domain, platformDocumentation, contractPreflight)))
                 .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
