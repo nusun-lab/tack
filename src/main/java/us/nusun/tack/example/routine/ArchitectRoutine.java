@@ -123,7 +123,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
                         """))
-                .to("tack:decide?id=architect-focus&choices=platform,provider,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .to("tack:decide?id=architect-focus&lane=low-pass&choices="
+                        + "platform,provider,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
@@ -132,9 +133,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Start by refreshing any pending publication receipt in the API's build namespace. Use the exact
-                        PipelineRun when known. Record a 403 as a denied read and keep namespace and build state unknown
-                        until a fresh authorized read. For pending System activation, check the generated PR in the
+                        For pending API publication, read the PipelineRun in the API's verified build namespace.
+                        Use its TaskRun for a missing source revision. Return the publication status and evidence
+                        after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
+                        the exact namespace for the next check. For pending System activation, check the generated PR in the
                         Domain repository. For pending API or Component wiring, check the System repository.
                         Once the provider is established, start with open PRs in the affected repositories. A Gitea combined
                         status of pending with zero checks means no check has been recorded. Report the exact PR for
