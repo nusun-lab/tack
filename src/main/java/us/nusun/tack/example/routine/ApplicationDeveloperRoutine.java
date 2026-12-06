@@ -42,24 +42,25 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:example-software-team-application-developer")
                 .routeId("example-software-team-application-developer")
                 .to("direct:dev-application-developer-root-enter")
+                .to("direct:dev-orientation")
                 .setProperty("decision.application-developer-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:dev-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose the highest-priority actionable focus.
-                            - missing-basics: the verified mission project, authenticated Kaneo user, or required repository baseline is unavailable.
+                            Choose the highest-priority actionable focus from current evidence.
+                            - missing-basics: the verified project, Kaneo identity, or repository for a ready assigned task is missing and someone can resolve it.
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
                             - implementation: advance assigned to-do or in-progress work, including repairs already reopened after
                               review. Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
                             - coordination: a fresh inbound question needs your judgment.
+                            - refresh: a specific task, PR or inbound report needs a fresh check before you can choose work.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
-                            - wait: nothing else is actionable. Prefer fresh evidence over earlier wait conclusions.
+                            - wait: nothing else is actionable, including when provisioning is still in progress or a blocker has been reported.
                             Orientation reads evidence. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "missing-basics,reconcile,integration,implementation,coordination,complete,wait")
+                            + "missing-basics,reconcile,integration,implementation,coordination,refresh,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -130,18 +131,22 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:dev-orientation");
+
+        from("direct:dev-focus-refresh")
+                .routeId("dev-focus-refresh")
+                .to("direct:dev-orientation");
 
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse or verify the mission project and your Kaneo user via whoami. Start with your assigned queue
-                        and inspect tasks in to-do, in-progress and in-review. Verify attached story/defect labels. Check
-                        exact linked PRs when needed to distinguish reconciliation, new review feedback, and active coding.
-                        A merged Defect awaiting QA is a handoff until concrete retest evidence requires more repair.
-                        Check recent targeted chat for actionable technical questions or feedback, including disputed Done Stories.
-                        Once an actionable source task and its owning repository are verified, return those locators and
-                        finish. The implementation focus opens the checkout with its sandbox and source-write tools.
+                        Reuse the verified mission project and Kaneo identity. Use whoami only when the identity is unknown.
+                        Read the assigned queue with a filtered task query. If it has no actionable work and there is no
+                        known inbound handoff to check, report that and finish. A merged Defect awaiting QA is a handoff
+                        until concrete retest evidence requires more repair. For a ready Story or Defect, verify its label
+                        and read the exact linked PR or owning repository when needed to choose work. Return the relevant
+                        locators. The implementation focus opens the checkout with its sandbox and source-write tools.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
