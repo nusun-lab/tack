@@ -59,8 +59,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
                               acceptance decision.
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
-                              lifecycle change. Choose this for a product-ready Epic still in planned. Move it to to-do so
-                              delivery can start, even while repositories or staffing are pending.
+                              lifecycle change. Move product-ready planned Epics to to-do. Activate a to-do Epic when
+                              its first Story is executable or finished and downstream capacity supports delivery.
                             - create-epic: the verified project has a required outcome without a Kaneo Epic.
                             - project-setup: the latest scoped check found the mission project missing. Retry after a short
                               delay and create the Epic in that same activity when the project becomes available.
