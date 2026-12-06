@@ -159,7 +159,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         activity can verify current runtime and source, execute behavior checks, or author missing
                         automation. Answer yes when either execution or useful authoring can proceed.
                         """))
-                .to("tack:decide?id=qa-has-test-work")
+                .to("tack:decide?id=qa-has-test-work&lane=low-pass")
                 .filter(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
                     .to("direct:qa-test-behavior")
                 .end();
