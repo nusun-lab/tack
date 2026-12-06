@@ -11,6 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String OBSERVATION_ID = "workspace-observation";
+    public static final String DEVELOPER_ASSIGNMENTS_ID = "developer-assignment-reads";
 
     private final KaneoMcpServer kaneo;
     private final GiteaMcpServer gitea;
@@ -34,7 +35,20 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build());
+        return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(), developerAssignments());
+    }
+
+    private ToolProfile developerAssignments() {
+        return developerHub.addCatalogRead(ToolProfile.builder(DEVELOPER_ASSIGNMENTS_ID))
+                .mcpServer(kaneo.definition())
+                .mcpServer(gitea.definition())
+                .mcpServer(mattermost.definition())
+                .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search", "get_project", "list_tasks",
+                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
+                .allowTools(GiteaMcpServer.ID, "get_file_contents", "pull_request_read")
+                .allowTools(MattermostMcpServer.ID, "get_thread", "get_channel_messages")
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS)
+                .build();
     }
 
     private ToolProfile.Builder readonly(String id) {

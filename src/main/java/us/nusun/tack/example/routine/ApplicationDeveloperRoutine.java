@@ -144,17 +144,18 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse the verified mission project and Kaneo identity. Use whoami only when the identity is unknown.
-                        Read the assigned queue with a filtered task query. If it has no actionable work and there is no
-                        known inbound handoff to check, report that and finish. A merged Defect awaiting QA is a handoff
-                        until concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
+                        Reuse the verified mission project and Kaneo identity. Use whoami with {} if identity is unknown.
+                        Read list_tasks with the verified projectId and your assigneeId. If the assigned queue has no
+                        actionable work, return its result and the exact locators. Check a known inbound handoff only
+                        by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
+                        concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
                         For a ready work item that names a repository, check its catalog-info.yaml for the Component,
                         System and provided API. For a known Component ref, query its exact kind and name with verbose=true
                         to get its relationships and annotated repository. If provisioning is pending, record it.
                         Return as soon as the task and ownership are verified. Inspect the contract and implementation
                         files during the source-write activity.
                         """))
-                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ASSIGNMENTS_ID);
 
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
