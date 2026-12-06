@@ -95,10 +95,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
-                        - platform: advance System, API or Component provisioning, publish the interface contract, or
-                          integrate a generated wiring PR. When the provider repo and published API version are verified,
-                          its generated wiring is merged, and the build is enabled, provisioning is complete. Starter
-                          behavior belongs to the implementation Story. A running provider returning 501 is expected before delivery.
+                        - platform: establish the System and publish its authored API contract. Use this focus while
+                          publication is unverified and there is an advance to make or a check due.
+                        - provider: provision a Component for a verified published contract, or finish its pending
+                          wiring. Provisioning is complete when its implementation repo and merged wiring are verified.
+                          A running starter returning 501 is expected before application engineering.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -112,14 +113,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - complete: every required product Epic is accepted and done, the repository model is established, no
                           ARCH-assigned engineering or integration remains, and no architecture blocker remains.
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
-                        Choose platform when an authored API's publication is unverified or a requested provider still
-                        needs its Component scaffold. Treat publication and Microcks import as interface milestones.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         If the product interface already exists in source, diagnose publication before authoring anew.
+                        When a pending GitOps change has just been checked, choose another useful focus or wait.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
                         """))
-                .to("tack:decide?id=architect-focus&choices=platform,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                .to("tack:decide?id=architect-focus&choices=platform,provider,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
@@ -170,36 +170,41 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         verified System. If none is known, choose a name that describes the product and look up that exact
                         System. If absent, fetch system-golden-path metadata, submit it in the admitted Domain, and retain
                         the receipt before starting contract work. Follow generated PRs in the repositories they link.
-                        Before submitting a template, fetch metadata by its exact catalog name: system-golden-path,
-                        openapi-specification-golden-path, or component-golden-path. Use that schema for retries.
+                        Before submitting a template, fetch metadata by its exact catalog name: system-golden-path
+                        or openapi-specification-golden-path. Use that schema for retries.
                         If a step needs more guidance, read %s. If TechDocs is unavailable, query that catalog entity
                         for the documentation links in metadata.links and use the linked Gitea repository and path.
                         Use the configured native Developer Hub and Gitea identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
-                        path and its own API repository own the contract. API wiring enables publication. If an authored
-                        API repository exists, start with the protected branch's current SHA and its exact Registry
-                        version. Use a failed PipelineRun to diagnose that SHA only. An earlier failure can predate a fix.
-                        If it was not published, inspect the PipelineRun and failed TaskRun using tekton.dev/v1. Use
-                        the API catalog's build-namespace annotation or derive it from the System name and the Domain
-                        build environment's namespace suffix. Repair using the recorded diagnostics and the owning
-                        API repository's quality rules.
+                        path and its own API repository own the contract. API wiring starts initial publication of the
+                        existing source after GitOps reconciliation. If a generated PR, Scaffolder task or PipelineRun
+                        needs time, end this activity with the receipt, last check, and next useful check. A source
+                        change is warranted by a diagnosed failure against the authored contract's protected SHA.
+                        Use the API catalog build-namespace annotation or the System name plus the Domain build
+                        namespace suffix for tekton.dev/v1 reads. Use the failed TaskRun and the owning repository's
+                        quality rules to repair a validation error. Keep the Registry coordinates and exact published SHA
+                        for the provider activity.
                         %s
-                        For a service that needs an implementation, verify the published contract version, then use the
-                        native Component golden path if the provider is missing. Review its generated wiring PR and verify
-                        the implementation repository before handing it to engineering. Deployed QA requires the provider's
-                        live application endpoint.
-                        When a Scaffolder task, PipelineRun or rollout needs time, return the exact receipt and next
-                        check. Check it in a later activity. End provisioning once the provider repo, published API
-                        version and merged Component wiring are verified. Engineering can then start in the provider
-                        while the starter builds. Share new references only in a channel whose purpose matches this
-                        Mission ID. If unavailable, keep the handoff in thought.
                         Use the sandbox here for native publication checks and contract authoring in the API repository.
-                        Leave provider implementation and its tests to assigned engineering work. If provisioning or
-                        publication fails, diagnose the failing stage and record its evidence. Do not create replacement
-                        repositories, handwire delivery, or substitute a locally written contract for a published one.
-                        Choose meaningful names and preserve the canonical entity, repository, PR and version references.
+                        Keep the canonical entity, repository, and PR references. Use native golden paths for provisioning.
                         """.formatted(domain, platformDocumentation, contractPreflight)))
                 .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
+
+        from("direct:architect-focus-provider")
+                .routeId("architect-focus-provider")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Start from the verified published API and System. If a Component or generated wiring PR already
+                        exists, use its receipt and continue there. Otherwise fetch component-golden-path metadata by
+                        exact name. Submit the native Quarkus Camel provider with componentName, description, systemRef,
+                        implementationProfile="quarkus-camel-openapi", implementsApi=true, apiRef, and the exact
+                        published SHA or release as providedApiVersion. Check the schema before retrying an error.
+                        Review generated wiring in the System repository. Once merged, verify the implementation repo
+                        and hand it off with the pinned API version. Engineering can begin while the starter builds.
+                        Share references only in the channel whose purpose matches this Mission ID, or retain them in
+                        thought. If the next step needs a Scaffolder task or build to finish, end this activity with the
+                        exact receipt and next check. Leave provider implementation and tests to assigned engineering.
+                        """))
+                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
