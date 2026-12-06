@@ -88,8 +88,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Refresh one fact that can change the next QA action. Start from the known Test and exact links in
-                        working memory. For a deployment wait, read the Component's current Deployment and Route. If
-                        those coordinates are missing, use the known Component or committed System wiring to find them.
+                        working memory. For a deployment wait, use the Component's catalog annotation
+                        contract-first-idp.github.io/build-namespace as namespace and backstage.io/kubernetes-id as the
+                        Deployment and Route name. Supply the namespace explicitly on each observer call.
                         Record the observed image, readiness, route and time. For a review or repair wait, check the
                         referenced PR or Defect. If no Test is known, use the verified project to find one ready Epic
                         and its acceptance criteria for Test planning. Report the observation or the specific missing fact
