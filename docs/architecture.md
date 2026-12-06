@@ -71,7 +71,7 @@ When a request exceeds the effective budget, Tack replaces payloads one at a tim
 
 Tack also detects repeated completed tool executions, including cycles up to length five, and checks the call budget before executing more tools.
 
-When these controls interrupt a pass, the Act carries a bounded set of observations from completed tool calls into synthesis. The route can inspect `act.<id>.interrupted`. Prior tool effects can survive the interrupted pass.
+When these controls interrupt a pass, the Act carries a bounded set of observations from completed tool calls into synthesis. The Act uses the same recovery when a provider returns an empty final report after successful tool calls. The route can inspect `act.<id>.interrupted`. Prior tool effects can survive the interrupted pass.
 
 Thoughts retain selected resource references separately from working prose. Tack verifies newly proposed values against observed tool results, can expand a unique numbered structured link, and preserves its source tool when known. A reference establishes where Tack saw a value. Verify the resource's current state with its owning service. References and prose share the thought budget, and consolidation retains eligible child references that fit.
 

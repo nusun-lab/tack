@@ -22,7 +22,7 @@ public record LlmJobResult(
         ProviderDiagnostics provider,
         FailureKind failureKind
 ) {
-    /** An action guard stopped the pass before a final provider response was available. */
+    /** The action can proceed to synthesis using completed tool results without a final report. */
     public boolean actionInterrupted() {
         return status == LlmJobStatus.SUCCEEDED && passType == LlmPassType.ACTION && rawResponse == null;
     }

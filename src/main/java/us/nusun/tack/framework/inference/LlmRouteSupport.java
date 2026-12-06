@@ -156,13 +156,6 @@ public class LlmRouteSupport {
         logTokens.print(logTokens.wrap(invocation.logLabel(), invocation.logColor(), "RESPONSE " + result.content()));
     }
 
-    public void requireAgentResponse(@Body String rawResponse, Exchange exchange) {
-        if (rawResponse == null || rawResponse.isBlank()) {
-            throw new EmptyAgentResponseException("LLM response failure: reason=empty-final-content "
-                    + agentResponseContext(exchange, providerDiagnostics(exchange)));
-        }
-    }
-
     public void validateResponseSchema(@Body LlmJobResult result, @ExchangeProperty("llmJob") LlmJobEnvelope job,
             Exchange exchange) throws Exception {
         if (result == null || result.status() != LlmJobStatus.SUCCEEDED || result.content() == null || result.content().isBlank()
@@ -202,8 +195,20 @@ public class LlmRouteSupport {
             @ExchangeProperty("llmJob") LlmJobEnvelope job,
             @ExchangeProperty("llmStartedAt") Instant startedAt,
             Exchange exchange) {
+        var diagnostics = providerDiagnostics(exchange);
+        if (rawResponse == null || rawResponse.isBlank()) {
+            String failure = "LLM response failure: reason=empty-final-content "
+                    + agentResponseContext(exchange, diagnostics);
+            ChatMemory memory = exchange.getProperty(ActionEvidence.RAW_MEMORY_PROPERTY, ChatMemory.class);
+            if (job.passType() != LlmPassType.ACTION || memory == null
+                    || ActionEvidence.from(memory.messages()).results().isEmpty()) {
+                throw new EmptyAgentResponseException(failure);
+            }
+            LOG.warnf("LLM action interrupted after successful tool calls: %s", failure);
+            return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), failure, null, startedAt, diagnostics);
+        }
         return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt,
-                providerDiagnostics(exchange));
+                diagnostics);
     }
 
     public LlmJobResult interruptedActionResult(

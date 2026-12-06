@@ -97,7 +97,6 @@ public class LlmRoute extends RouteBuilder {
                                 + "outputTokens=${header.CamelLangChain4jAgentOutputTokenCount} "
                                 + "totalTokens=${header.CamelLangChain4jAgentTotalTokenCount}"
                 )
-                .bean(routeSupport, "requireAgentResponse")
                 .setBody(method(routeSupport, "succeededResult"));
 
         from("direct:execute-claimed-llm-job")

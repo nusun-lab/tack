@@ -261,6 +261,26 @@ class LlmRouteFrameworkRouteTest {
     }
 
     @Test
+    void workerRecoversAnEmptyActionReportWithSuccessfulToolEvidence() throws Exception {
+        var replies = new InFlightReplyManager();
+        var kafka = new StubKafkaComponent();
+        try (var context = context(replies, kafka, fakeAgentFactory(null))) {
+            context.start();
+            var queued = FrameworkFixtures.queuedJob(new LlmJobEnvelope(null, "low-pass", LlmPassType.ACTION,
+                    "test", "test", 0, "Inspect", null, null, Map.of(), null));
+            replies.register(queued.jobId());
+            emitWorkerRequest(kafka, TestJson.write(queued), () -> {});
+
+            var reply = replies.awaitReply(queued.jobId(), 100);
+            assertTrue(reply.result().actionInterrupted());
+            assertTrue(reply.result().content().contains("reason=empty-final-content"));
+            assertTrue(reply.evidence().containsLocator("Exact-Id-2948"));
+            assertFalse(reply.evidence().containsLocator("Guessed-Id-2948"));
+            assertTrue(kafka.sentTo("llm.dead-letter").isEmpty());
+        }
+    }
+
+    @Test
     void failedOffsetCommitCannotClaimOrExecuteTheJob() throws Exception {
         InFlightReplyManager replies = new InFlightReplyManager();
         StubKafkaComponent kafka = new StubKafkaComponent();
@@ -385,6 +405,10 @@ class LlmRouteFrameworkRouteTest {
     }
 
     private static AgentFactory fakeAgentFactory() {
+        return fakeAgentFactory("{\"result\":\"worker-ok\"}");
+    }
+
+    private static AgentFactory fakeAgentFactory(String content) {
         return new AgentFactory() {
             private CamelContext camelContext;
 
@@ -399,7 +423,7 @@ class LlmRouteFrameworkRouteTest {
                     exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
                 }
                 return (aiAgentBody, toolProvider) -> Result.<String>builder()
-                        .content("{\"result\":\"worker-ok\"}")
+                        .content(content)
                         .build();
             }
 
