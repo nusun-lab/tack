@@ -161,15 +161,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:decide?id=qa-has-test-work")
                 .filter(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
-                        .to("direct:qa-test-behavior")
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Record the exact deployed revision, expected and actual results on each Test exercised by the
-                                latest run even when a source contribution is blocked. Record the automation's owner/repo/PR
-                                or exact publication blocker separately. Move a Test with a required open PR to in-review.
-                                Done requires the expected evidence and any required integrated automation. Leave Epic
-                                lifecycle with PO.
-                                """))
-                        .to("tack:act?id=qa-test-evidence-update&toolProfile=" + QualityManagementToolProfile.ID)
+                    .to("direct:qa-test-behavior")
                 .end();
 
         from("direct:qa-test-behavior")
@@ -180,19 +172,20 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         lacks the source-revision annotation, match its digest to the successful PipelineRun for that commit.
                         A ready older image leaves that revision pending. When ready, run the documented checks or exercise
                         the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
-                        Report the revision, Route, commands, HTTP status and exact expected and actual results.
-                        For an isolation or no-side-effects claim, compare affected and unaffected state before and after.
+                        Comment on the selected Test while the execution output is in view. Copy the observed revision,
+                        Route, request method and path, HTTP status, and expected and actual results for each case. Compare
+                        affected and unaffected state for isolation checks. Record any unavailable checks and their prerequisite.
 
-                        For a local System, follow its documented runtime and report the revision and actual checks. Stop any
-                        runtime you start. Keep local results separate from deployed evidence. Leave work open if the current
-                        required revision cannot be exercised and record the exact prerequisite.
+                        For a local System, follow its documented runtime, record its revision and checks, and stop any
+                        runtime you start. Keep local results separate from deployed evidence.
 
-                        Author or revise required automation when the check is missing or inadequate. Use the Component
-                        repository for its behavior tests and the System repository for genuine cross-component checks.
-                        Resume the existing QA branch and keep live checks opt-in for normal builds. Publish validated
-                        automation and identify any remaining unproven behavior.
+                        Reuse integrated automation that covers the behavior. Add required coverage when it is missing.
+                        Single-Component automation belongs in the Component. Genuine cross-component checks belong in
+                        the System. Keep live tests opt-in for normal builds. Record the automation source or open PR.
+                        Move the Test to done when its behavioral checks pass and its required automation is integrated.
+                        Move it to in-review when a required PR is open. The Product Owner owns Epic acceptance.
                         """))
-                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.ID);
+                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")

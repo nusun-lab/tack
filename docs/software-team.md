@@ -41,7 +41,7 @@ PM plans Story coverage and dependencies for ready and active Epics, including d
 
 DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. Gitea is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`. After verified merge and validation, the assigned engineer completes a Story. A merged Defect returns to `in-progress` for QA retest, and QA closes it after passing evidence.
 
-QA maintains a separate executable Test queue and can author automation as soon as an Epic is product-ready. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. PO accepts an Epic only after its required work and Gherkin evidence are complete.
+QA maintains a separate executable Test queue and can author automation as soon as an Epic is product-ready. QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. PO accepts an Epic only after its required work and Gherkin evidence are complete.
 
 The platform establishes repository roles through its golden paths:
 
@@ -88,7 +88,8 @@ Gitea issue tracking, labels, milestones, and time tracking are intentionally ex
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
 | `source-control` | Read-only Gitea source discovery and evidence |
 | `source-control-write` | DEV source writes in Architect-established component repositories |
-| `quality-source-control-write` | QA source writes and executed behavior checks in the owning System or Component |
+| `quality-source-control-write` | QA source writes and defect retesting |
+| `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
 | `project-documentation` | PM documentation writes to `docs/project-basics.md` in the system repository |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
 | `integration` | ARCH pull-request inspection and integration under Gitea permissions |
