@@ -257,13 +257,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
-                        and need to be exercised together. Use the Architect's golden path for platform provisioning.
-                        The provider pipeline handles routine deployment. Track deployed behavior with the implementation
-                        Stories and QA evidence. Create separate work when a concrete platform defect needs repair.
+                        and need to be exercised together. Track the Architect's System, API publication, Component and
+                        automated deployment with their native platform receipts. Use Stories for product behavior and
+                        repairs of verified platform failures. Track deployed behavior with the Story and QA evidence.
                         Create each Story planned with its story label and one subtask relation from the Epic. Describe the
-                        behavior. If the repository is unknown, look up the System's Component in Developer Hub before
-                        recording a repository. If the Component is pending, leave the repository undecided and reconcile
-                        the existing Story once it is verified.
+                        behavior. Use the verified API's spec.system or the Architect's System ref when ownership is unknown.
+                        Query that System with verbose=true and follow hasPart to the Component that provides the API.
+                        Record the Component's annotated repository when verified. Keep ownership undecided while it is pending.
                         Add incoming blocks relations only for real prerequisites.
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
                         technical/topology question, prepare a bounded investigation Story naming the source boundaries, affected
