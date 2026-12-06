@@ -49,7 +49,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         product questions with their source, affected Epic and conflicting requirements until decided there.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=450")
-                .to("direct:po-focus-create-epic")
+                .to("direct:po-focus-project-setup")
                 .setProperty("decision.product-owner-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.product-owner-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
