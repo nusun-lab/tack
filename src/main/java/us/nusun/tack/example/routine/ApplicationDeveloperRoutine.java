@@ -51,8 +51,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               problem you can ask its owner to resolve. Wait while onboarding is pending or no assignment
                               is known. Check for new evidence before sending another handoff for a reported blocker.
                             - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
-                            - implementation: advance assigned to-do or in-progress work, including reopened repairs.
-                              For a behavior change, choose this only when the provider Component and its repository are known.
+                            - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
+                              For a behavior change, choose this when the provider Component and its repository are verified.
+                              An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
                             - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
@@ -148,7 +149,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Read list_tasks with the verified projectId and your assigneeId. If the assigned queue has no
                         actionable work, return its result and the exact locators. Check a known inbound handoff only
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
-                        concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
+                        concrete retest evidence requires more repair. For an assigned to-do Story or Defect, verify its
+                        label and prerequisites. Report it as ready to claim when those and repository ownership are
+                        verified. Work selection claims it through Kaneo before source work.
                         For a ready work item that names a repository, check its catalog-info.yaml for the Component,
                         System and provided API. For a known Component ref, query its exact kind and name with verbose=true
                         to get its relationships and annotated repository. When ownership is missing, use the verified API's
