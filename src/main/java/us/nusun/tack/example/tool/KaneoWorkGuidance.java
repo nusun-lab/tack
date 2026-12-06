@@ -4,8 +4,9 @@ final class KaneoWorkGuidance {
     private KaneoWorkGuidance() {}
 
     static final String PROJECT = """
-            Reuse the verified project locator. For discovery in Tack Software Team, use search with type=projects,
-            the workspace ID, and the exact Mission ID from context as q. Verify that ID in the project description.
+            Reuse the verified project locator. If the Tack Software Team workspace ID is unknown, use list_workspaces.
+            For project discovery use search with workspaceId (required), type=projects, and the exact Mission ID as q.
+            Verify that mission ID in the project description.
             A similar project title alone does not establish a match. If no project matches, report setup pending.
             """;
 
