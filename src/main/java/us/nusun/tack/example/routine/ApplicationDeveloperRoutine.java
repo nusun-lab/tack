@@ -151,7 +151,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         concrete retest evidence requires more repair. For a ready Story or Defect, verify its label.
                         For a ready work item that names a repository, check its catalog-info.yaml for the Component,
                         System and provided API. For a known Component ref, query its exact kind and name with verbose=true
-                        to get its relationships and annotated repository. If provisioning is pending, record it.
+                        to get its relationships and annotated repository. When ownership is missing, use the verified API's
+                        spec.system or the Architect's System ref. Query that exact System with verbose=true and follow the
+                        hasPart Component relation. Report a verified owner to PM for a planned Story.
                         Return as soon as the task and ownership are verified. Inspect the contract and implementation
                         files during the source-write activity.
                         """))
