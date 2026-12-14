@@ -223,6 +223,40 @@ class SandboxAdmissionTest {
     }
 
     @Test
+    void confirmedStorageFailureDefersAdmissionBeforeProviderPublication() throws Exception {
+        for (boolean existing : List.of(false, true)) {
+            Gateway gateway = new Gateway();
+            if (existing) {
+                gateway.provider = Provider.getDefaultInstance();
+            }
+            try (var fixture = new Fixture(gateway, 10)) {
+                gateway.providerFailure = Status.UNAVAILABLE.withDescription(
+                        "credential storage failed before provider publication");
+                assertInstanceOf(SandboxAdmissionDeferredException.class, fixture.admit(false).getException());
+                assertTrue(fixture.store.runs().isEmpty());
+                assertTrue(fixture.kafka.sentTopics().isEmpty());
+                assertEquals(0, gateway.creates.get());
+
+                gateway.providerFailure = null;
+                assertNull(fixture.admit(false).getException());
+                assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
+            }
+        }
+    }
+
+    @Test
+    void unknownProviderWriteOutcomeIsNeverTreatedAsSafeDeferral() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.provider = Provider.getDefaultInstance();
+        gateway.providerFailure = Status.UNAVAILABLE.withDescription("connection closed");
+        try (var fixture = new Fixture(gateway, 10)) {
+            var failure = assertInstanceOf(IllegalStateException.class, fixture.admit(false).getException());
+            assertFalse(failure instanceof SandboxAdmissionDeferredException);
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+        }
+    }
+
+    @Test
     void githubUsesItsOwnCredentialAndIgnoresTheTaskRepositoryHost() throws Exception {
         Gateway gateway = new Gateway();
         gateway.gitHost = "github.com";
@@ -407,6 +441,7 @@ class SandboxAdmissionTest {
         private String gitHost = "git.example";
         private volatile String gitCommand;
         private volatile Provider provider;
+        private volatile Status providerFailure;
         private volatile boolean gatePreparation;
         private volatile boolean holdReadiness;
         private boolean keepReadyWatchOpen;
@@ -509,12 +544,20 @@ class SandboxAdmissionTest {
         @Override
         public void createProvider(CreateProviderRequest request, StreamObserver<ProviderResponse> response) {
             providerCreations.incrementAndGet();
+            if (providerFailure != null) {
+                response.onError(providerFailure.asRuntimeException());
+                return;
+            }
             provider = request.getProvider();
             send(response, ProviderResponse.newBuilder().setProvider(provider).build());
         }
 
         @Override
         public void updateProvider(UpdateProviderRequest request, StreamObserver<ProviderResponse> response) {
+            if (providerFailure != null) {
+                response.onError(providerFailure.asRuntimeException());
+                return;
+            }
             provider = request.getProvider();
             send(response, ProviderResponse.newBuilder().setProvider(provider).build());
         }

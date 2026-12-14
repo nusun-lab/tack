@@ -420,7 +420,7 @@ public class OpenShellGrpcClient {
                         .setWorkspaceScope(WORKSPACE_SCOPE)
                         .build());
             } catch (StatusRuntimeException e) {
-                throw failure("update provider " + name, e);
+                throw providerFailure("update provider " + name, e);
             }
         } else {
             provider = Provider.newBuilder()
@@ -436,11 +436,22 @@ public class OpenShellGrpcClient {
                         .build());
             } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() != Status.Code.ALREADY_EXISTS) {
-                    throw failure("create provider " + name, e);
+                    throw providerFailure("create provider " + name, e);
                 }
             }
         }
         return name;
+    }
+
+    private static IllegalStateException providerFailure(String operation, StatusRuntimeException failure) {
+        // Only this gateway response confirms that the mutation stopped before publication.
+        Status status = failure.getStatus();
+        if (status.getCode() == Status.Code.UNAVAILABLE
+                && "credential storage failed before provider publication".equals(status.getDescription())) {
+            return new SandboxAdmissionDeferredException("OpenShell deferred " + operation
+                    + " before provider publication", failure);
+        }
+        return failure(operation, failure);
     }
 
     public void attachProvider(String sandboxName, String providerName) {
