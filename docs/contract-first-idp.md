@@ -78,6 +78,26 @@ HTTP 202 means the initial Director run was accepted. Staffing and delivery cont
 
 A scaffolder receipt, green pipeline, HTTP health check, or merged source PR establishes only its own milestone. To demonstrate end-to-end delivery, retain the contract version, source and deployment revisions, executed Test evidence, and the Product Owner's acceptance record.
 
+## Check response media types with Camel JSON binding
+
+A handler can set the correct response header and still send `application/json` over HTTP.
+When the pinned operation specifies another JSON media type, assert the actual HTTP
+`Content-Type` in a Quarkus test. If the JSON data format overwrites it, configure the
+generated provider's REST binding to preserve the explicit header.
+
+```java
+restConfiguration().bindingMode(RestBindingMode.json)
+    .dataFormatProperty("contentTypeHeader", "false")
+    .bindingPackageScan("your.provider.package");
+```
+
+Keep the generated package name and OpenAPI binding. Set `Exchange.CONTENT_TYPE` in the
+operation handler to the type for that response status. For example, a contract might
+declare `application/hal+json` for a successful read and `application/problem+json` for
+errors. Return a structured value for Camel to serialize once. Test both success and
+error bodies, then repeat the assertions at the deployed Route. This is an application
+setting. Leave the template and its mock defaults intact.
+
 ## Recover interrupted work
 
 If admission or execution fails, retain the workspace view, failing stage, and native references. Reconcile the current state in Kaneo, Mattermost, the source host, Developer Hub, Tekton, Apicurio, and the deployed runtime before attempting the next action. A process restart loses active workflow state. A new Director submission can be given an explicit recovery goal pointing to existing records. To reuse an existing persona sandbox, preserve its mission ID and verify the gateway and workspace volume before submitting against a fresh Tack process. Use [sandbox recovery](openshell-sandboxes.md#lifecycle-and-reset) for stopped environments.

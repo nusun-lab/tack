@@ -368,7 +368,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         each assigned operation in the Component using the exact published operationId.
                                         Replace any placeholder for that operation. Test status, response Content-Type, body and
                                         state changes over HTTP. Match each declared media type, including application/hal+json
-                                        when specified. Verify the actual response header after Camel binding. When the request
+                                        when specified. Verify the actual response header after Camel binding. If JSON binding
+                                        overwrites an explicit Exchange.CONTENT_TYPE, test restConfiguration() with
+                                        .dataFormatProperty("contentTypeHeader", "false") and set the declared header for each
+                                        response. Check error paths too. When the request
                                         schema sets additionalProperties to false, reject unknown fields before storing data.
                                         Test an extra field as well as a missing required field.
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
