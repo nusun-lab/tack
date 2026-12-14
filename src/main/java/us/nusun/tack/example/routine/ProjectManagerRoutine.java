@@ -260,7 +260,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
                         and need to be exercised together. Track the Architect's System, API publication, Component and
                         automated deployment with their native platform receipts. Use Stories for product behavior and
-                        repairs of verified platform failures. Track deployed behavior with the Story and QA evidence.
+                        repairs of verified platform failures. Keep contract authoring, review and publication with
+                        ARCH. Verify existing work before assigning a repair. DEV owns provider behavior. Keep test
+                        execution in QA's Tests and acceptance on the PO's Epic. Avoid duplicate handoff Stories.
                         Create each Story planned with its story label and one subtask relation from the Epic. Describe the
                         behavior. Use the verified API's spec.system or the Architect's System ref when ownership is unknown.
                         Query that System with verbose=true and follow hasPart to the Component that provides the API.

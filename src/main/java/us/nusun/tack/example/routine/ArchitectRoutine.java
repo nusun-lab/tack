@@ -7,6 +7,7 @@ import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
+import us.nusun.tack.example.tool.RepositoryWritingGuidance;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
@@ -34,12 +35,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
             @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
         this.domain = domain;
         this.platformDocumentation = platformDocumentation;
-        this.contractPreflight = spectralRulesUrl.isBlank() ? "" : """
-                Before submitting a new or repaired contract, download the configured ruleset in OpenShell with
-                curl -fsS '%s' -o /sandbox/cf-idp-ruleset.yaml
-                Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml on the
-                exact proposed document. Use the rule messages and exit status to verify the change.
-                """.formatted(spectralRulesUrl).stripTrailing();
+        this.contractPreflight = RepositoryWritingGuidance.contractPreflight(spectralRulesUrl);
     }
 
     @Override
@@ -189,8 +185,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the configured native Developer Hub and SCM identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path creates the API repository. Author specification.yaml with PO-approved behavior, unique
-                        operationIds, request/response schemas, status codes and errors. Upload the document using
-                        specificationFile when supported. Otherwise create the draft, then submit a reviewed API PR.
+                        operationIds, request/response schemas, status codes and errors. When the mission requires
+                        review and merge before publication, create the draft without specificationFile and submit
+                        the document through an API PR. Otherwise use specificationFile if supported.
                         Inspect main. Hold the System API wiring PR until the authored contract is merged and verified.
                         Empty paths are a draft. Merging the wiring starts initial publication. A scaffold receipt alone
                         cannot prove publication. Keep System and API names short enough for the webhook DNS label.

@@ -43,6 +43,10 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         - Before each merge, compare the current PR diff and validation against the linked task or
                           the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
+                          For a specification.yaml change require successful CF-IDP Spectral validation of this head.
+                          If missing or failed, return the exact PR and required check for the author to address.
+                          A generic OpenAPI validator cannot establish example validity. Hold API wiring while the
+                          contract is a draft or its required review is pending.
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest

@@ -20,12 +20,16 @@ class ScmMcpServerTest {
         assertFalse(read.allowsTool("github", "create_pull_request"));
         var kaneo = new KaneoMcpServer("https://kaneo.example/mcp");
         var observation = new OpenShiftObservationToolProfile("https://observer.example/mcp", Optional.empty());
-        var developer = new SourceControlWriteToolProfile(scm, kaneo, observation).toolProfiles().getFirst();
+        var rules = "https://example.org/rules.yaml";
+        var developer = new SourceControlWriteToolProfile(scm, kaneo, observation, rules).toolProfiles().getFirst();
+        assertTrue(developer.promptGuidance().contains(rules));
+        assertTrue(developer.promptGuidance().contains("spectral-cli"));
         assertTrue(developer.allowsTool("github", "create_pull_request"));
         assertTrue(developer.allowsTool("github", "fork_repository"));
         assertFalse(developer.allowsTool("github", "merge_pull_request"));
         assertFalse(developer.allowsTool("github", "create_repository"));
         var merge = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
+        assertTrue(merge.promptGuidance().contains("Spectral validation of this head"));
         assertTrue(merge.allowsTool("github", "merge_pull_request"));
         assertFalse(merge.allowsTool("github", "push_files"));
         assertTrue(merge.allowsTool("github", "pull_request_read"));
