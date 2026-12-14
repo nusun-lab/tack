@@ -365,7 +365,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. Apply actual CI and approval requirements and let the repository host
+                        and applicable repository requirements. For provider code check tests against the pinned
+                        contract, including response media types and closed request schemas. Return gaps to the author.
+                        Apply actual CI and approval requirements and let the repository host
                         enforce repository policy.
                         If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.

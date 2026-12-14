@@ -174,7 +174,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         lacks the source-revision annotation, match the ready Pod image ID to IMAGE_DIGEST and
                         clone COMMIT from the same successful build. A mock, sample response or 501 fails acceptance.
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected
-                        writes leave prior state unchanged. Compare actual status and body with the pinned contract.
+                        writes leave prior state unchanged. Compare actual status, response Content-Type and body
+                        with the pinned contract for each status. Record the exact media type. If the request schema
+                        sets additionalProperties to false, try a valid request with one extra field and verify its
+                        rejection. Report a contract mismatch even when the requested happy path works.
                         A ready older image leaves that revision pending. When ready, run the documented checks or exercise
                         the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
                         Comment on the selected Test while the execution output is in view. Copy the observed revision,

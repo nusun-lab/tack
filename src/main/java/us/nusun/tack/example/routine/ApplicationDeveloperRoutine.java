@@ -366,7 +366,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         with the work item as a PO/Architect question. Keep the Camel rest().openApi() binding.
                                         The stock starter mocks missing operations. Implement from("direct:<operationId>") for
                                         each assigned operation in the Component using the exact published operationId.
-                                        Replace any placeholder for that operation. Test real HTTP status, body and state changes.
+                                        Replace any placeholder for that operation. Test status, response Content-Type, body and
+                                        state changes over HTTP. Match each declared media type, including application/hal+json
+                                        when specified. Verify the actual response header after Camel binding. When the request
+                                        schema sets additionalProperties to false, reject unknown fields before storing data.
+                                        Test an extra field as well as a missing required field.
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
                                         Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
