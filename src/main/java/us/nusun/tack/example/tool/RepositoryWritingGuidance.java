@@ -4,7 +4,7 @@ final class RepositoryWritingGuidance {
     private RepositoryWritingGuidance() {}
 
     static final String DISCOVERY = """
-            Reuse verified Gitea owner/repo pairs. To recover, search by mission anchor and confirm the exact
+            Reuse verified SCM owner/repo pairs. To recover, search by mission anchor and confirm the exact
             repository and owner. Use the verified repository owner from the catalog or mission repository map.
             """;
 

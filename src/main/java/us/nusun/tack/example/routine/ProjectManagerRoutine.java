@@ -59,7 +59,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("example-software-team-project-manager")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Durable flow anchors: exact Kaneo workspace and mission project IDs/slug, default lifecycle, Mattermost
-                        team/channel IDs and active-roster parity, provider Component refs paired with annotated Gitea
+                        team/channel IDs and active-roster parity, provider Component refs paired with annotated SCM
                         repositories, separate System and API contract locators, project basics, and active/ready Epics,
                         implementation/test queues, defects, dependencies, PR consequences, blockers, and handoffs. PM's
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
@@ -185,7 +185,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:thought-enter?name=pm-project-basics-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read the system README and architecture docs. Maintain only docs/project-basics.md as compact mission
-                        navigation with the mission anchor, verified Kaneo project, Mattermost channel, Gitea repository map,
+                        navigation with the mission anchor, verified Kaneo project, Mattermost channel, SCM repository map,
                         and role responsibilities. Reuse the docs branch/PR and leave integration to Architect.
                         """))
                 .to("tack:act?id=pm-project-basics&toolProfile=" + ProjectDocumentationToolProfile.ID)
@@ -289,7 +289,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         routine act sooner. For a selected PR mismatch, link the exact PR and ticket, state expected
                         versus changed behavior, and ask its owner and Architect to correct, re-scope, or hold it.
                         Chat is awareness only: acknowledgments, approval phrases, "green" signals,
-                        and handoff messages never gate Kaneo lifecycle or Gitea integration. Missing channel access is
+                        and handoff messages never gate Kaneo lifecycle or SCM integration. Missing channel access is
                         onboarding work, not a reason to use a DM. Avoid generic status.
                         """))
                 .to("tack:act?id=pm-awareness&toolProfile=" + TeamChatToolProfile.ID);

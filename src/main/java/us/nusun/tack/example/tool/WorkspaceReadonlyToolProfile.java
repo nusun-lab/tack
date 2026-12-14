@@ -14,7 +14,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String DEVELOPER_ASSIGNMENTS_ID = "developer-assignment-reads";
 
     private final KaneoMcpServer kaneo;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
     private final MattermostMcpServer mattermost;
     private final OpenShiftObservationToolProfile observations;
     private final DeveloperHubToolProfile developerHub;
@@ -22,12 +22,12 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Inject
     public WorkspaceReadonlyToolProfile(
             KaneoMcpServer kaneo,
-            GiteaMcpServer gitea,
+            ScmMcpServer scm,
             MattermostMcpServer mattermost,
             OpenShiftObservationToolProfile observations,
             DeveloperHubToolProfile developerHub) {
         this.kaneo = kaneo;
-        this.gitea = gitea;
+        this.scm = scm;
         this.mattermost = mattermost;
         this.observations = observations;
         this.developerHub = developerHub;
@@ -41,11 +41,11 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     private ToolProfile developerAssignments() {
         return developerHub.addCatalogRead(ToolProfile.builder(DEVELOPER_ASSIGNMENTS_ID))
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search", "get_project", "list_tasks",
                         "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
-                .allowTools(GiteaMcpServer.ID, "get_file_contents", "pull_request_read")
+                .allowTools(scm.id(), "get_file_contents", "pull_request_read")
                 .allowTools(MattermostMcpServer.ID, "get_thread", "get_channel_messages")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS)
                 .build();
@@ -54,7 +54,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     private ToolProfile.Builder readonly(String id) {
         return developerHub.addReads(ToolProfile.builder(id))
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
@@ -69,16 +69,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_task_relations",
                         "list_task_comments",
                         "list_task_activity")
-                .allowTools(GiteaMcpServer.ID,
-                        "get_me",
-                        "search_repos",
-                        "get_repository_tree",
-                        "get_dir_contents",
-                        "get_file_contents",
-                        "branch_read",
-                        "commit_read",
-                        "list_pull_requests",
-                        "pull_request_read")
+                .allowTools(scm.id(), scm.repositoryReads())
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",

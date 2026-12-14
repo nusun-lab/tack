@@ -223,6 +223,22 @@ class SandboxAdmissionTest {
     }
 
     @Test
+    void githubUsesItsOwnCredentialAndIgnoresTheTaskRepositoryHost() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.gitHost = "github.com";
+        try (var fixture = new Fixture(gateway, 4, "github")) {
+            assertNull(fixture.admit(true).getException());
+            assertEquals("tack-github", gateway.provider.getType());
+            assertEquals(Set.of("GITHUB_TOKEN"), gateway.provider.getCredentialsMap().keySet());
+            assertTrue(gateway.rules.contains("tack-github"));
+            assertTrue(gateway.gitCommand.contains("credential.https://github.com.helper"));
+            assertTrue(gateway.gitCommand.contains("$GITHUB_TOKEN"));
+            assertFalse(gateway.gitCommand.contains("git.example"));
+            assertFalse(gateway.gitCommand.contains("test-token"));
+        }
+    }
+
+    @Test
     void readinessTimeoutAcrossReconnectRetainsSandboxForRetry() throws Exception {
         Gateway gateway = new Gateway();
         gateway.holdReadiness = true;
@@ -293,12 +309,16 @@ class SandboxAdmissionTest {
         private final Mission mission = new Mission("sandbox-test", "Build", List.of(), "active", Instant.now());
 
         private Fixture(Gateway gateway, long provisionSeconds) throws Exception {
+            this(gateway, provisionSeconds, "gitea");
+        }
+
+        private Fixture(Gateway gateway, long provisionSeconds, String platform) throws Exception {
             server = ServerBuilder.forPort(0).addService(gateway).build().start();
             channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext().build();
             openshell = new OpenShellGrpcClient(true, 4, provisionSeconds, 4, "test-image");
             FrameworkFixtures.set(openshell, "stub", OpenShellGrpc.newBlockingStub(channel));
 
-            var developer = Persona.builder("developer").name("Developer").identity("gitea", "test-token", "dev").build();
+            var developer = Persona.builder("developer").name("Developer").identity(platform, "test-token", "dev").build();
             var personas = new PersonaCatalog(List.of(developer));
             var routines = new RoutineCatalog(List.of(AgentRunRouteTestSupport.routine(
                     FrameworkFixtures.ROUTINE_A, "direct:fixture-routine")));
@@ -384,6 +404,8 @@ class SandboxAdmissionTest {
         private final CountDownLatch watchCancelled = new CountDownLatch(1);
         private final Set<String> rules = ConcurrentHashMap.newKeySet();
         private volatile Sandbox sandbox;
+        private String gitHost = "git.example";
+        private volatile String gitCommand;
         private volatile Provider provider;
         private volatile boolean gatePreparation;
         private volatile boolean holdReadiness;
@@ -472,7 +494,7 @@ class SandboxAdmissionTest {
         @Override
         public void getProviderProfile(GetProviderProfileRequest request, StreamObserver<ProviderProfileResponse> response) {
             send(response, ProviderProfileResponse.newBuilder().setProfile(ProviderProfile.newBuilder()
-                    .addEndpoints(NetworkEndpoint.newBuilder().setHost("git.example").setPort(443))).build());
+                    .addEndpoints(NetworkEndpoint.newBuilder().setHost(gitHost).setPort(443))).build());
         }
 
         @Override
@@ -560,6 +582,7 @@ class SandboxAdmissionTest {
                 send(response, ExecSandboxEvent.newBuilder().setExit(ExecSandboxExit.getDefaultInstance()).build());
                 return;
             }
+            gitCommand = request.getCommand(2);
             gitExecutions.incrementAndGet();
             if (gatePreparation) {
                 git.block();

@@ -12,20 +12,20 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public static final String ID = "engineering-work";
 
     private final KaneoMcpServer kaneo;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public EngineeringWorkToolProfile(
-            KaneoMcpServer kaneo, GiteaMcpServer gitea) {
+            KaneoMcpServer kaneo, ScmMcpServer scm) {
         this.kaneo = kaneo;
-        this.gitea = gitea;
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -38,7 +38,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                         "list_task_comments",
                         "update_task_status",
                         "create_task_comment")
-                .allowTools(GiteaMcpServer.ID, "search_repos", "list_pull_requests", "pull_request_read")
+                .allowTools(scm.id(), scm.pullRequestReads())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
                         + RepositoryWritingGuidance.DISCOVERY)
                 .build());

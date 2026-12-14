@@ -11,31 +11,21 @@ import java.util.List;
 public class SourceControlToolProfile implements ToolProfileProvider {
     public static final String ID = "source-control";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public SourceControlToolProfile(
-            GiteaMcpServer gitea) {
-        this.gitea = gitea;
+            ScmMcpServer scm) {
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
-                .mcpServer(gitea.definition())
-                .allowTools(GiteaMcpServer.ID,
-                        "get_me",
-                        "search_repos",
-                        "get_repository_tree",
-                        "get_dir_contents",
-                        "get_file_contents",
-                        "branch_read",
-                        "commit_read",
-                        "list_pull_requests",
-                        "pull_request_read",
-                        "release_read")
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.sourceReads())
                 .promptGuidance(RepositoryWritingGuidance.DISCOVERY + """
-                        Read the exact file, tree or PR needed. Gitea Actions are disabled.
+                        Read the exact file, tree or PR needed. Use the configured build system for CI evidence.
                         """)
                 .build());
     }

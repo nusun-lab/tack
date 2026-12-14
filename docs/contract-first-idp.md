@@ -2,7 +2,23 @@
 
 [Software-team setup](local-mcp-agent-identities.md) · [Roles and workflow](software-team.md) · [Authority and verification](cf-idp-native-authority.md)
 
-This application uses Tack to coordinate a Director-led software team on a Contract-First Internal Developer Platform. Configure Developer Hub, Gitea, Kaneo, Mattermost, OpenShift observation, and OpenShell before submitting a mission. For a small exercise without these services, use the [Tack authoring tutorial](authoring.md#write-your-first-routine).
+This application uses Tack to coordinate a Director-led software team on a Contract-First Internal Developer Platform. Configure Developer Hub, GitHub or Gitea, Kaneo, Mattermost, OpenShift observation, and OpenShell before submitting a mission. For a small exercise without these services, use the [Tack authoring tutorial](authoring.md#write-your-first-routine).
+
+## Check the installation
+
+Use the [CF-IDP workshop bootstrap](https://github.com/contract-first-idp/platform-components/tree/v1.1.0)
+and the templates and charts it pins. Verify the Domain, Argo CD synchronization, Developer Hub
+catalog and a working default scaffold before involving agents. The v1.1.0 workshop uses templates
+v1.0.0 and charts v1.0.3. The separate [team services](local-mcp-agent-identities.md) include
+the source MCP endpoint, six identities, work tracking, chat, observation and sandbox access.
+Choose the GitHub example settings for stock CF-IDP. The lab's Gitea and signed delivery settings
+are site-specific. Configure only one Tack instance and one gateway.
+
+Verify the sandbox can run Java 21 and Maven, reach the approved registry and ruleset, and access
+the application Route with TLS verification. Require a workspace write token when exposing Tack.
+Confirm the application can read the selected Domain and the Architect can submit golden paths.
+Use a distinct, short System and Component name, as the generated webhook DNS label is limited to
+63 characters. Do not start a second mission while the first still owns the workspace.
 
 ## Start Tack
 
@@ -55,13 +71,13 @@ HTTP 202 means the initial Director run was accepted. Staffing and delivery cont
 
 1. **Staff and coordinate.** The Director staffs unmet responsibilities from the roster. The Project Manager establishes a Kaneo project and private Mattermost channel and grants access as roles start. Product definition and architecture preparation can proceed in parallel.
 2. **Establish the System.** The Architect gets the exact System golden path inputs from Developer Hub, submits in the configured Domain, and reviews the generated activation PR in its owning repository. Keep the native entity, repository and PR references.
-3. **Author and publish the contract.** Use the OpenAPI Specification golden path and its API repository. For Git-based authoring, leave the optional upload empty when the selected template offers it. Validate the contract with the platform's published rules, integrate through the protected source branch and the required generated wiring PR, and verify the exact published Apicurio version. Match Tekton evidence to the relevant source SHA.
-4. **Scaffold and implement the provider.** Run the Component golden path with the published contract coordinates. Verify generated wiring and the actual provider repository before handing off implementation. For the lab's Quarkus JVM path, use the generated Maven lifecycle and Camel operation routes. Author application code and its tests in the provider repository. Keep the OpenAPI contract in its API repository.
-5. **Integrate, deploy, and verify.** Review source changes in native Gitea and let the configured platform build and deployment workflows run. Observe the exact Deployment, image and admitted HTTPS Route through OpenShift MCP. QA runs product behavior on that endpoint from OpenShell with certificate verification enabled. Record the source or pipeline revision, observed endpoint, input, expected and actual behavior, and result.
+3. **Author and publish the contract.** Use the OpenAPI Specification golden path and its API repository. For Git-based authoring, leave the optional upload empty when the selected template offers it. Validate the contract with the platform's published rules, integrate through the protected source branch and the required generated wiring PR, and verify the exact published Apicurio version. Merge the authored specification before merging its System activation PR. Verify the clone TaskRun `COMMIT` against the artifact version and content in Apicurio. Record validation and Microcks import results.
+4. **Scaffold and implement the provider.** Run the Component golden path with the published contract coordinates. Verify generated wiring and the actual provider repository before handing off implementation. For Quarkus Camel, preserve the generated Maven retrieval and REST binding. The starter mocks unimplemented operations. Add routes for the exact published `direct:<operationId>` endpoints in the generated Component. Author application code and its tests in the provider repository. Keep the OpenAPI contract in its API repository.
+5. **Integrate, deploy, and verify.** Review source changes on the selected source host and let the configured platform build and deployment workflows run. Observe the exact Deployment, image and admitted HTTPS Route through OpenShift MCP. QA verifies the running Pod digest against the build, then tests the Route from OpenShell with TLS verification. Register a unique code, retrieve it, reject a duplicate without changing the record and check an unknown code. Reject sample data and 501 responses as acceptance evidence. Record the source or pipeline revision, observed endpoint, input, expected and actual behavior, and result.
 6. **Accept the outcome.** The Product Owner accepts the required Epics in Kaneo based on current QA evidence. The Director checks the accepted outcomes and remaining blockers before completing its run.
 
 A scaffolder receipt, green pipeline, HTTP health check, or merged source PR establishes only its own milestone. To demonstrate end-to-end delivery, retain the contract version, source and deployment revisions, executed Test evidence, and the Product Owner's acceptance record.
 
 ## Recover interrupted work
 
-If admission or execution fails, retain the workspace view, failing stage, and native references. Reconcile the current state in Kaneo, Mattermost, Gitea, Developer Hub, Tekton, Apicurio, and the deployed runtime before attempting the next action. A process restart loses active workflow state. A new Director submission can be given an explicit recovery goal pointing to existing records. To reuse an existing persona sandbox, preserve its mission ID and verify the gateway and workspace volume before submitting against a fresh Tack process. Use [sandbox recovery](openshell-sandboxes.md#lifecycle-and-reset) for stopped environments.
+If admission or execution fails, retain the workspace view, failing stage, and native references. Reconcile the current state in Kaneo, Mattermost, the source host, Developer Hub, Tekton, Apicurio, and the deployed runtime before attempting the next action. A process restart loses active workflow state. A new Director submission can be given an explicit recovery goal pointing to existing records. To reuse an existing persona sandbox, preserve its mission ID and verify the gateway and workspace volume before submitting against a fresh Tack process. Use [sandbox recovery](openshell-sandboxes.md#lifecycle-and-reset) for stopped environments.

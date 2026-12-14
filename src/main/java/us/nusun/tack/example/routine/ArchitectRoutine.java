@@ -80,7 +80,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
+                        Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and SCM
                         system/component owner/repo pairs. Keep each PipelineRun paired with its observed build namespace
                         and preserve the published contract SHA. Keep implementation and deployment evidence, ticket scope,
                         PRs, and unfinished work.
@@ -101,8 +101,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           System request with no observed activation PR calls for a scoped repository check.
                         - provider: provision a Component for a verified published contract, or finish its pending
                           wiring. Provisioning is complete when its implementation repo and merged wiring are verified.
-                          Use this while a published API still needs a provider for product behavior. A running starter
-                          returning 501 is expected before application engineering.
+                          Use this while a published API still needs a provider for product behavior. The stock Camel
+                          starter serves mocks. A successful sample response proves only scaffolding.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
@@ -138,7 +138,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
                         the exact namespace for the next check. For pending System activation, check the generated PR in the
                         Domain repository. For pending API or Component wiring, check the System repository.
-                        Once the provider is established, start with open PRs in the affected repositories. A Gitea combined
+                        Once the provider is established, start with open PRs in the affected repositories. A combined
                         status of pending with zero checks means no check has been recorded. Report the exact PR for
                         integration review, where applicable requirements are verified.
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
@@ -185,23 +185,27 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Before submitting a template, fetch metadata by its exact catalog name: system-golden-path
                         or openapi-specification-golden-path. Use that schema for retries.
                         If a step needs more guidance, read %s. If TechDocs is unavailable, query that catalog entity
-                        for the documentation links in metadata.links and use the linked Gitea repository and path.
-                        Use the configured native Developer Hub and Gitea identities for platform operations.
+                        for the documentation links in metadata.links and use the linked SCM repository and path.
+                        Use the configured native Developer Hub and SCM identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
-                        path and its own API repository own the contract. API wiring starts initial publication of the
-                        existing source after GitOps reconciliation. An execution receipt confirms submission.
+                        path creates the API repository. Author specification.yaml with PO-approved behavior, unique
+                        operationIds, request/response schemas, status codes and errors. Upload the document using
+                        specificationFile when supported. Otherwise create the draft, then submit a reviewed API PR.
+                        Inspect main. Hold the System API wiring PR until the authored contract is merged and verified.
+                        Empty paths are a draft. Merging the wiring starts initial publication. A scaffold receipt alone
+                        cannot prove publication. Keep System and API names short enough for the webhook DNS label.
                         When a current native observation shows that publication is still pending, return the receipt
                         and observed status. The Architect wait focus handles pacing.
                         Change source when a verified quality failure affects the published contract's source revision.
-                        Use the API's catalog annotation contract-first-idp.github.io/build-namespace for tekton.dev/v1
-                        reads. Query the exact API name and kind with verbose=true for the annotation. For older API records,
-                        derive the namespace from the verified System name and Domain build suffix. Retain the namespace
+                        For tekton.dev/v1 reads use the System name plus the Domain build environment namespaceSuffix.
+                        Confirm against the catalog build-namespace annotation if present. Retain the namespace
                         and exact PipelineRun together for the next pass. Record an access denial
                         against that namespace and refresh later. Use the failed TaskRun and owning quality rules to repair
                         a validation error.
                         %s
-                        Use the sandbox for contract authoring and validation. Once publication succeeds, return the
-                        Registry coordinates, published SHA, and source references. The provider focus handles Component provisioning.
+                        Confirm a successful API PipelineRun including validation, publication and Microcks import.
+                        Use the clone TaskRun COMMIT as the Registry version. Confirm the matching artifact and
+                        authored paths in Apicurio before provisioning. Retain group, artifact, SHA and source PR.
                         """.formatted(domain, platformDocumentation, contractPreflight)))
                 .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
 
@@ -214,7 +218,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         from the product. Check that exact Component name in the default catalog namespace before
                         submission. Submit the native Quarkus Camel provider with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi", implementsApi=true, apiRef, and the exact
-                        published SHA or release as providedApiVersion. Check the schema before retrying an error.
+                        published SHA as providedApiVersion, quarkusBuildTarget="jvm" and consumedApis=[] unless
+                        a dependency is required. Check the installed schema before submission. Never use latest for
+                        a provided contract. Verify the combined webhook label el-<component>-<namespace> fits 63 characters.
                         After template acceptance, check once for the generated Component wiring PR in the System
                         repository. Review and merge the wiring when safe. The API PipelineRun establishes the contract
                         version. Track provider readiness using its own wiring and starter build. Once wiring is merged,
@@ -229,7 +235,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one ARCH-assigned Story or Defect using its exact Gitea PR. Leave an open PR awaiting
+                        Reconcile one ARCH-assigned Story or Defect using its exact SCM PR. Leave an open PR awaiting
                         merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
                         to in-progress. Before closing a Story after merge, read its current acceptance criteria and match
                         each to integrated behavior and relevant checks. Keep or return incomplete Stories to in-progress
@@ -313,7 +319,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """.formatted(contractPreflight)))
                 .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the exact branch/head and Gitea PR state. Compare the diff and checks that actually ran with
+                        Check the exact branch/head and SCM PR state. Compare the diff and checks that actually ran with
                         the selected ticket's criteria, naming any mismatch or remaining gap.
                         """))
                 .to("tack:act?id=architect-validation-step&toolProfile=" + SourceControlToolProfile.ID);
@@ -321,7 +327,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Drain the current integration queue. Preserve exact selected Gitea owner/repo/PR, linked Kaneo
+                        Drain the current integration queue. Preserve exact selected SCM owner/repo/PR, linked Kaneo
                         work, head/base, mergeability, validation evidence, and any concrete blocker across selection,
                         conflict recovery, and final merge. Exact locators are the most important memory in this scope.
                         """))
@@ -362,7 +368,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. Apply actual CI and approval requirements and let Gitea
+                        and applicable repository requirements. Apply actual CI and approval requirements and let the repository host
                         enforce repository policy.
                         If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.

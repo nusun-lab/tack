@@ -12,14 +12,14 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String ID = "quality-source-control-write";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
     private final KaneoMcpServer kaneo;
     private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public QualitySourceControlWriteToolProfile(
-            GiteaMcpServer gitea, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
-        this.gitea = gitea;
+            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
+        this.scm = scm;
         this.kaneo = kaneo;
         this.observations = observations;
     }
@@ -36,17 +36,13 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
 
     private ToolProfile.Builder sourceControl(String id) {
         return observations.addTo(ToolProfile.builder(id))
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(GiteaMcpServer.ID,
-                        "pull_request_write", "repo_write",
-                        "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "branch_read", "commit_read",
-                        "list_pull_requests", "pull_request_read")
+                .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Keep QA source changes in the component repository for a generated CF-IDP System.
-                        If Gitea denies a contribution branch push, use repo_write with method fork and the upstream
-                        owner and repo, or reuse your existing fork. Push the same
+                        If a contribution branch push is denied, reuse your existing fork or request a fork
+                        of the verified upstream repository with the available fork tool. Push the same
                         branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.
                         Report any denied fork or PR alongside the actual behavioral result for the Test record.
                         """);

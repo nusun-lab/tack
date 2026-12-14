@@ -13,14 +13,14 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
     public static final String SANDBOX_SERVER = "sandbox";
     public static final String SANDBOX_EXEC = "sandbox_exec";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
     private final KaneoMcpServer kaneo;
     private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public ArchitectSourceControlWriteToolProfile(
-            GiteaMcpServer gitea, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
-        this.gitea = gitea;
+            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
+        this.scm = scm;
         this.kaneo = kaneo;
         this.observations = observations;
     }
@@ -28,21 +28,11 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(observations.addTo(ToolProfile.builder(ID))
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool(SANDBOX_SERVER, SANDBOX_EXEC)
-                .allowTools(GiteaMcpServer.ID,
-                        "pull_request_write",
-                        "get_me",
-                        "search_repos",
-                        "get_repository_tree",
-                        "get_dir_contents",
-                        "get_file_contents",
-                        "branch_read",
-                        "commit_read",
-                        "list_pull_requests",
-                        "pull_request_read")
+                .allowTools(scm.id(), scm.authoringTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Use the exact repository reference from the catalog or golden-path output. Make source
                         repairs through the existing repository's PR workflow. A missing scaffold or delivery

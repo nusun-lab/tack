@@ -90,9 +90,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Refresh one fact that can change the next QA action. Start from the known Test and exact links in
-                        working memory. For a deployment wait, use the Component's catalog annotation
-                        contract-first-idp.github.io/build-namespace as namespace and backstage.io/kubernetes-id as the
-                        Deployment and Route name. Supply the namespace explicitly on each observer call.
+                        working memory. Resolve the deployment namespace from the System name and Domain environment
+                        namespaceSuffix. Confirm against build-namespace if present. Use backstage.io/kubernetes-id
+                        to locate the Deployment and Route. Supply the namespace explicitly on each observer call.
                         Record the observed image, readiness, route and time. For a review or repair wait, check the
                         referenced PR or Defect. If no Test is known, use the verified project to find one ready Epic
                         and its acceptance criteria for Test planning. Report the observation or the specific missing fact
@@ -122,12 +122,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-review")
                 .routeId("qa-focus-test-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        One Test integration handoff: exact Test and Gitea PR, verified head/base and merge,
+                        One Test integration handoff: exact Test and SCM PR, verified head/base and merge,
                         integrated automation and required behavioral execution still outstanding.
                         """))
                 .to("tack:thought-enter?name=qa-test-review-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned test-labeled Test using its exact Gitea PR. Leave an open required
+                        Reconcile one assigned test-labeled Test using its exact SCM PR. Leave an open required
                         test-code PR in-review while waiting for integration. After verified integration, resume
                         in-progress when behavior still needs execution. Concrete source feedback or unmerged closure
                         also returns it to in-progress for revision. Move to done only when required automation is
@@ -171,7 +171,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Prove the selected Test behavior against current integrated source. For CF-IDP, use OpenShift MCP
                         to verify the ready Deployment, image digest, source revision and admitted Route. If the Deployment
-                        lacks the source-revision annotation, match its digest to the successful PipelineRun for that commit.
+                        lacks the source-revision annotation, match the ready Pod image ID to IMAGE_DIGEST and
+                        clone COMMIT from the same successful build. A mock, sample response or 501 fails acceptance.
+                        For stateful operations use unique inputs, read back the resulting data, and verify rejected
+                        writes leave prior state unchanged. Compare actual status and body with the pinned contract.
                         A ready older image leaves that revision pending. When ready, run the documented checks or exercise
                         the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
                         Comment on the selected Test while the execution output is in view. Copy the observed revision,

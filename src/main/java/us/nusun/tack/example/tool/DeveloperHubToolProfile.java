@@ -21,15 +21,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
     private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
     private final McpServerDefinition server;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
     private final OpenShiftObservationToolProfile observations;
     private final MattermostMcpServer mattermost;
     private final ObjectMapper mapper;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
-                                   GiteaMcpServer gitea, OpenShiftObservationToolProfile observations,
+                                   ScmMcpServer scm, OpenShiftObservationToolProfile observations,
                                    MattermostMcpServer mattermost, ObjectMapper mapper) {
-        this.gitea = gitea;
+        this.scm = scm;
         this.observations = observations;
         this.mattermost = mattermost;
         this.mapper = mapper;
@@ -40,11 +40,10 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
                 observations.addTo(addReads(ToolProfile.builder(GOLDEN_PATHS)))
-                        .mcpServer(gitea.definition())
-                        .allowTool(GiteaMcpServer.ID, "pull_request_write")
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.mergeTools())
                         .mcpServer(mattermost.definition())
-                        .allowTools(GiteaMcpServer.ID, "get_file_contents", "branch_read",
-                                "list_pull_requests", "pull_request_read")
+                        .allowTools(scm.id(), scm.provisioningReads())
                         .allowTools(MattermostMcpServer.ID, "list_teams", "get_channel_by_name", "post_message")
                         .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                         .allowTool("sandbox", "sandbox_exec")

@@ -182,7 +182,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Accept the selected in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
                         Read subtask relations and the recorded product disposition. Deferred nonblocking Defects may remain
-                        planned. Merge evidence, unrelated passes, and failed or blocked retests leave behavior unproven.
+                        planned. Require deployed request and response evidence on the integrated build for service behavior.
+                        A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
                         If evidence is insufficient, leave the Epic
                         in-progress and record the exact gap. Otherwise record acceptance evidence and move it to done.
                         """))

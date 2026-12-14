@@ -11,14 +11,14 @@ import java.util.List;
 public class SourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "source-control-write";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
     private final OpenShiftObservationToolProfile observations;
     private final KaneoMcpServer kaneo;
 
     @Inject
     public SourceControlWriteToolProfile(
-            GiteaMcpServer gitea, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
-        this.gitea = gitea;
+            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
+        this.scm = scm;
         this.observations = observations;
         this.kaneo = kaneo;
     }
@@ -26,15 +26,11 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(observations.addTo(ToolProfile.builder(ID))
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .mcpServer(kaneo.definition())
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(GiteaMcpServer.ID,
-                        "pull_request_write",
-                        "get_me", "search_repos", "repo_write", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "branch_read", "commit_read",
-                        "list_pull_requests", "pull_request_read")
+                .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Advance the selected task in its existing component repository.
                         """)

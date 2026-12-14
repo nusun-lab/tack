@@ -12,11 +12,11 @@ When enabled, Tack prepares required persona sandboxes synchronously for both in
 
 An Act can call `sandbox_exec` when its persona has a prepared sandbox and its tool profile allows logical server `sandbox` and tool `sandbox_exec`. Use the sandbox for repository checkout, source changes, builds, tests, and pushes.
 
-## Gitea identity
+## Git identity
 
-When a persona has a Gitea external identity, Tack creates or updates an OpenShell provider for that persona, attaches it to the sandbox, and configures Git identity and credential handling in the sandbox.
+When a persona has a configured source identity, Tack creates or updates an OpenShell provider for that persona, attaches it to the sandbox, and configures Git identity and credential handling in the sandbox.
 
-When a Git identity and endpoint are available, Tack registers the provider and limits the credential helper to that HTTP(S) origin. Git redirects are disabled for that origin. Set `GITEA_URL` explicitly or supply `repositoryUrl` in the AgentRun input for endpoint derivation.
+When a Git identity and endpoint are available, Tack registers the provider and limits the credential helper to that HTTP(S) origin. Git redirects are disabled for that origin. GitHub mode binds the Git helper and provider to `https://github.com` and uses `GITHUB_TOKEN`. In Gitea mode set `GITEA_URL` explicitly or supply `repositoryUrl` in the AgentRun input for endpoint derivation.
 
 ## Network policy
 
@@ -97,7 +97,7 @@ The selected `ToolProfile` must explicitly allow `sandbox/sandbox_exec`. Read-on
 
 ### Git authentication fails
 
-Confirm the persona has a Gitea identity token and handle, the repository URL points at the expected Gitea instance, and `GITEA_URL` is correct when fallback discovery is required. Provider attachment prepares sandbox Git credentials; ordinary Git then performs clone, fetch, commit, and push operations.
+Confirm the persona has the configured source identity and the repository uses the expected host. For Gitea check that `GITEA_URL` is correct when fallback discovery is required. Provider attachment prepares sandbox Git credentials; ordinary Git then performs clone, fetch, commit, and push operations.
 
 ### Package installation cannot reach a registry
 

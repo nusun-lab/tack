@@ -25,14 +25,13 @@ import java.util.Map;
 @ApplicationScoped
 public class PersonaSandboxManager {
     private static final Logger LOG = Logger.getLogger(PersonaSandboxManager.class);
-    private static final String GITEA_PROFILE_ID = "tack-gitea";
 
     private final OpenShellGrpcClient openshell;
     private final OpenShellLifecycleClient lifecycle;
     private final LogTokens logTokens;
     private final String configuredGiteaUrl;
-    private final Object giteaProfileLock = new Object();
-    private volatile String installedGiteaProfileEndpoint;
+    private final Object gitProfileLock = new Object();
+    private volatile String installedGitProfileEndpoint;
     @Inject Instance<SandboxNetworkAccess> networkAccess;
 
     public PersonaSandboxManager(
@@ -86,16 +85,19 @@ public class PersonaSandboxManager {
         Sandbox sandbox = null;
         try {
             sandbox = openshell.getSandbox(sandboxName).orElse(null);
-            ExternalIdentity gitea = persona.identityFor("gitea");
-            String giteaUrl = firstNonBlank(configuredGiteaUrl, repositoryBaseUrl(repositoryUrl(run)));
+            ExternalIdentity github = persona.identityFor("github");
+            ExternalIdentity git = github != null ? github : persona.identityFor("gitea");
+            String gitUrl = github != null ? "https://github.com"
+                    : firstNonBlank(configuredGiteaUrl, repositoryBaseUrl(repositoryUrl(run)));
             String providerName = null;
             OpenShellGrpcClient.Endpoint endpoint = null;
-            if (gitea != null && !blank(gitea.token()) && !blank(gitea.handle()) && !blank(giteaUrl)) {
-                stage = "Gitea provider setup";
+            if (git != null && !blank(git.token()) && !blank(git.handle()) && !blank(gitUrl)) {
+                stage = "Git provider setup";
                 stageStarted = System.nanoTime();
-                endpoint = endpoint(giteaUrl);
-                ensureGiteaProfile(endpoint);
-                providerName = openshell.ensureProvider(providerName(persona), GITEA_PROFILE_ID, gitea.token());
+                endpoint = endpoint(gitUrl);
+                String profile = "tack-" + git.platform();
+                ensureGitProfile(profile, endpoint);
+                providerName = openshell.ensureProvider(providerName(profile, persona), profile, git.token());
             }
 
             if (sandbox == null) {
@@ -130,14 +132,14 @@ public class PersonaSandboxManager {
 
             if (providerName != null) {
                 if (!sandbox.getSpec().getProvidersList().contains(providerName)) {
-                    stage = "Gitea provider attachment";
+                    stage = "Git provider attachment";
                     stageStarted = System.nanoTime();
                     openshell.attachProvider(sandboxName, providerName);
                 }
                 stage = "Git identity and credentials";
                 stageStarted = System.nanoTime();
                 timeout = openshell.execTimeout();
-                configureGitIdentity(sandboxName, persona, gitea, URI.create(giteaUrl));
+                configureGitIdentity(sandboxName, persona, git, URI.create(gitUrl));
             }
             stage = "Java 21 Maven environment";
             stageStarted = System.nanoTime();
@@ -164,30 +166,31 @@ public class PersonaSandboxManager {
         return Duration.ofNanos(System.nanoTime() - started).toMillis();
     }
 
-    private void ensureGiteaProfile(OpenShellGrpcClient.Endpoint endpoint) {
-        String endpointKey = endpoint.host() + ":" + endpoint.port();
-        if (endpointKey.equals(installedGiteaProfileEndpoint)) {
+    private void ensureGitProfile(String profile, OpenShellGrpcClient.Endpoint endpoint) {
+        String endpointKey = profile + ":" + endpoint.host() + ":" + endpoint.port();
+        if (endpointKey.equals(installedGitProfileEndpoint)) {
             return;
         }
-        synchronized (giteaProfileLock) {
-            if (endpointKey.equals(installedGiteaProfileEndpoint)) {
+        synchronized (gitProfileLock) {
+            if (endpointKey.equals(installedGitProfileEndpoint)) {
                 return;
             }
-            openshell.ensureProviderProfile(GITEA_PROFILE_ID, endpoint);
-            installedGiteaProfileEndpoint = endpointKey;
+            openshell.ensureProviderProfile(profile, endpoint);
+            installedGitProfileEndpoint = endpointKey;
         }
     }
 
-    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity, URI gitea) {
+    private void configureGitIdentity(String sandboxName, Persona persona, ExternalIdentity identity, URI remote) {
         String handle = identity.handle();
         String email = firstNonBlank(persona.email(), handle + "@tack.local");
+        String variable = OpenShellGrpcClient.gitTokenVariable("tack-" + identity.platform());
         String helper = "!f() { if [ \"$1\" = get ]; then echo \"username=" + shellSafe(handle)
-                + "\"; echo \"password=$GITEA_TOKEN\"; fi; }; f";
-        String scheme = gitea.getScheme().toLowerCase(Locale.ROOT);
+                + "\"; echo \"password=$" + variable + "\"; fi; }; f";
+        String scheme = remote.getScheme().toLowerCase(Locale.ROOT);
         if (!"https".equals(scheme) && !"http".equals(scheme)) {
-            throw new IllegalArgumentException("Gitea credentials require HTTP or HTTPS");
+            throw new IllegalArgumentException("Git credentials require HTTP or HTTPS");
         }
-        String origin = scheme + "://" + gitea.getHost() + (gitea.getPort() > 0 ? ":" + gitea.getPort() : "");
+        String origin = scheme + "://" + remote.getHost() + (remote.getPort() > 0 ? ":" + remote.getPort() : "");
         String command = "git config --global user.name '" + shellSafe(handle) + "'"
                 + " && git config --global user.email '" + shellSafe(email) + "'"
                 + " && git config --global --replace-all credential.helper ''"
@@ -200,8 +203,8 @@ public class PersonaSandboxManager {
         }
     }
 
-    private static String providerName(Persona persona) {
-        return "tack-gitea-" + labelValue(persona.id()) + "-" + shortHash(persona.id());
+    private static String providerName(String profile, Persona persona) {
+        return profile + "-" + labelValue(persona.id()) + "-" + shortHash(persona.id());
     }
 
     private static String repositoryUrl(AgentRun run) {
@@ -229,7 +232,7 @@ public class PersonaSandboxManager {
     private static OpenShellGrpcClient.Endpoint endpoint(String url) {
         URI uri = URI.create(url);
         if (uri.getHost() == null) {
-            throw new IllegalArgumentException("Gitea URL must contain a host: " + url);
+            throw new IllegalArgumentException("Git URL must contain a host: " + url);
         }
         int port = uri.getPort() > 0 ? uri.getPort() : ("http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443);
         return new OpenShellGrpcClient.Endpoint(uri.getHost(), port);

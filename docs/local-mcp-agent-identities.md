@@ -10,12 +10,30 @@ The example uses separate persona identities. Provision the shared services and 
 | --- | --- |
 | Kaneo | A native Streamable HTTP MCP endpoint and a dedicated workspace named `Tack Software Team`. Grant the six users access to existing and future mission projects. |
 | Mattermost | A Streamable HTTP MCP endpoint and a team accessible to the six accounts. Let the Project Manager create private channels, resolve teammates and grant access. |
-| Gitea | A Streamable HTTP MCP endpoint and the source organization configured for your CF-IDP Domain, `agent-workspace` in the lab. Grant repository and protected-branch access for each role, including the Architect's integration rights and the contributors' branch or fork workflow. |
+| GitHub or Gitea | Use the organization named by the Domain catalog annotations. Verify repository permissions, contributor branches or forks and Architect merge rights under branch protection. |
 | Developer Hub | A native MCP endpoint that exposes catalog, TechDocs, and the System, OpenAPI Specification, and Component golden paths for the assigned Domain. Give the Architect template submission and appropriate task/output access. Give other personas the catalog and documentation access needed by their profiles. |
 | OpenShift observation | A native MCP observation endpoint with effective read access to the configured build and application environments. The Architect and QA use the deployment, pipeline and Route evidence. Use the endpoint's supported MCP version when an explicit override is needed. |
 | OpenShell | A reachable 0.1.9 gateway and a Java 21/Maven sandbox image. The PM, Architect, Developer and QA use sandboxes. The Director and Product Owner opt out. [OpenShell configuration](openshell-sandboxes.md#configuration) |
 
 The permissions for Tekton builds, Apicurio publication, GitOps reconciliation and runtime deployment belong to the platform. Verify the installed golden paths and their generated outputs before running the example.
+
+## Select the source host
+
+Set `SOFTWARE_TEAM_SCM=github` for a GitHub.com Domain. Configure `GITHUB_MCP_URL` with the
+[GitHub MCP server](https://github.com/github/github-mcp-server) endpoint approved for your organization.
+The sample uses its hosted endpoint. Each account needs its own `<NAME>_GITHUB_HANDLE` and
+`<NAME>_GITHUB_TOKEN` for MCP and HTTPS Git. Confirm the endpoint and access policies before
+supplying credentials. Never put credentials in the mission, a clone URL or a tool argument.
+
+Verify that the server exposes identity, repository, Git and pull request tools. As each persona,
+confirm `get_me` and read the Domain repository. Check that contributors can push a feature branch or
+use `fork_repository` and `create_pull_request`. The Architect needs access to review the exact diff,
+checks and current head using `pull_request_read` and to use `merge_pull_request` when permitted.
+The platform GitHub App still handles scaffolding. Keep persona credentials separate from that app.
+
+Existing deployments default to `SOFTWARE_TEAM_SCM=gitea`. Configure `GITEA_MCP_URL`, `GITEA_URL`
+and the Gitea tokens for this mode. Only the selected source host is registered. Switch modes only
+with an empty workspace and no active sandboxes. Never point a source token at the other server.
 
 ## Accounts
 
@@ -43,7 +61,7 @@ Use the [example environment file](local-agent-identities.env.example) for a git
 | `OPENSHIFT_MCP_PROTOCOL_VERSION` | Optional protocol version for the configured observer |
 | `GITEA_URL` | HTTP(S) origin used for sandbox Git credentials |
 | `PERSONA_<NAME>_EMAIL` | Persona's configured email |
-| `<NAME>_KANEO_TOKEN`, `<NAME>_MATTERMOST_TOKEN`, `<NAME>_GITEA_TOKEN` | Credentials for the native persona connections |
+| `<NAME>_KANEO_TOKEN`, `<NAME>_MATTERMOST_TOKEN`, `<NAME>_GITEA_TOKEN` | Credentials for work, chat and the optional Gitea connection |
 | `<NAME>_DEVELOPER_HUB_MCP_TOKEN`, `<NAME>_OPENSHIFT_MCP_TOKEN` | Credentials for each persona that uses the portal or the observer |
 | `SOFTWARE_TEAM_PLATFORM_DOMAIN`, `SOFTWARE_TEAM_PLATFORM_DOCUMENTATION` | Domain reference and the platform guide the Architect should consult |
 | `SOFTWARE_TEAM_SPECTRAL_RULES_URL` | Published HTTPS ruleset used for local contract preflight |
@@ -53,7 +71,7 @@ Use the [example environment file](local-agent-identities.env.example) for a git
 
 Gitea uses `Authorization: token`. Other example MCP connections use bearer authentication. Each configured endpoint verifies its own credentials. Use the corresponding persona token variable in the table. For a platform that needs Maven arguments or JVM options to reach its internal registry, set the [OpenShell environment settings](openshell-sandboxes.md#configuration) to the deployment's approved values.
 
-The CF-IDP profiles use the tool names from Gitea MCP 1.13. The example pins that server to MCP `2026-07-28` so transient outages cannot trigger LangChain4j's legacy protocol fallback during reconnect. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
+Gitea mode uses the tool names from Gitea MCP 1.13. The example pins that server to MCP `2026-07-28` so transient outages cannot trigger LangChain4j's legacy protocol fallback during reconnect. Configure the server's `--tools` option with the upstream `fork_repo` alias so it publishes `repo_write` with only the `fork` method. Gitea continues to enforce repository permissions for each persona's token.
 
 The example also pins Kaneo to MCP `2026-07-28`, which Kaneo 2.50 supports. Both connections recover from transient errors using their configured protocol.
 

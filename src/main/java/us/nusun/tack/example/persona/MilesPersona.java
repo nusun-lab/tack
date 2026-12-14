@@ -1,6 +1,7 @@
 package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.example.tool.ScmMcpServer;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
@@ -14,8 +15,10 @@ public class MilesPersona implements PersonaProvider {
     public static final String ID = "software-team/miles";
 
     private final PersonaAccounts.Account account;
+    private final ScmMcpServer scm;
 
-    public MilesPersona(PersonaAccounts accounts) {
+    public MilesPersona(PersonaAccounts accounts, ScmMcpServer scm) {
+        this.scm = scm;
         this.account = accounts.accounts().get("miles");
     }
 
@@ -37,7 +40,7 @@ public class MilesPersona implements PersonaProvider {
                 .label("DEV")
                 .color("38;2;106;169;255")
                 .identity("mattermost", account.token("mattermost"), "@app-developer-agent")
-                .identity("gitea", account.token("gitea"), "application-developer-agent")
+                .identity(scm.id(), account.token(scm.id()), scm.handle(account, "application-developer-agent"))
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
                 .identity(DeveloperHubToolProfile.SERVER, account.token(DeveloperHubToolProfile.SERVER), account.email().orElse(""))
                 .identity(OpenShiftObservationToolProfile.SERVER, account.token(OpenShiftObservationToolProfile.SERVER), "tack-miles")

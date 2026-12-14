@@ -324,6 +324,14 @@ public class OpenShellGrpcClient {
                 stderr.toString(StandardCharsets.UTF_8));
     }
 
+    static String gitTokenVariable(String profileId) {
+        return switch (profileId) {
+            case "tack-github" -> "GITHUB_TOKEN";
+            case "tack-gitea" -> "GITEA_TOKEN";
+            default -> throw new IllegalArgumentException("Unsupported Git provider profile");
+        };
+    }
+
     public void ensureProviderProfile(String profileId, Endpoint endpoint) {
         try {
             ProviderProfile existing = controlStub().getProviderProfile(GetProviderProfileRequest.newBuilder()
@@ -340,13 +348,13 @@ public class OpenShellGrpcClient {
 
         ProviderProfile profile = ProviderProfile.newBuilder()
                 .setId(profileId)
-                .setDisplayName("Tack Gitea")
-                .setDescription("Gitea source control identity supplied by a Tack persona")
+                .setDisplayName(profileId)
+                .setDescription("Git source control identity supplied by a Tack persona")
                 .setCategory(ProviderProfileCategory.PROVIDER_PROFILE_CATEGORY_SOURCE_CONTROL)
                 .addCredentials(ProviderProfileCredential.newBuilder()
                         .setName("token")
-                        .setDescription("Gitea access token")
-                        .addEnvVars("GITEA_TOKEN")
+                        .setDescription("Git access token")
+                        .addEnvVars(gitTokenVariable(profileId))
                         .setRequired(true)
                         .setAuthStyle("basic")
                         .build())
@@ -404,7 +412,7 @@ public class OpenShellGrpcClient {
             provider = existing.toBuilder()
                     .setType(profileId)
                     .setProfileWorkspace(WORKSPACE)
-                    .putCredentials("GITEA_TOKEN", token)
+                    .putCredentials(gitTokenVariable(profileId), token)
                     .build();
             try {
                 controlStub().updateProvider(UpdateProviderRequest.newBuilder()
@@ -419,7 +427,7 @@ public class OpenShellGrpcClient {
                     .setMetadata(ObjectMeta.newBuilder().setName(name).setWorkspace(WORKSPACE).build())
                     .setType(profileId)
                     .setProfileWorkspace(WORKSPACE)
-                    .putCredentials("GITEA_TOKEN", token)
+                    .putCredentials(gitTokenVariable(profileId), token)
                     .build();
             try {
                 controlStub().createProvider(CreateProviderRequest.newBuilder()
@@ -475,7 +483,7 @@ public class OpenShellGrpcClient {
 
     private static NetworkPolicyRule gitRule(Endpoint endpoint) {
         return NetworkPolicyRule.newBuilder()
-                .setName("tack-gitea")
+                .setName("github.com".equals(endpoint.host()) ? "tack-github" : "tack-gitea")
                 .addEndpoints(NetworkEndpoint.newBuilder()
                         .setHost(endpoint.host())
                         .setPort(endpoint.port())

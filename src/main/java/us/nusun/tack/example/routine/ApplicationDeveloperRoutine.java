@@ -71,14 +71,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned Story or Defect using its exact linked Gitea PR and fresh evidence.
+                        Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
                         Before closing a Story, read its current acceptance criteria and match each to evidence from the
                         integrated change and checks. If any criterion is missing or unproven, keep or return it to
                         in-progress and record the gap. Move a merged Defect back to in-progress for QA retest and
                         record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
-                        to implementation on the next cycle. A missing write tool here is not a Gitea denial.
+                        to implementation on the next cycle. A missing write tool here is not a SCM denial.
                         """))
                 .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .to("direct:dev-work-closeout-no-source");
@@ -97,7 +97,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-focus-integration")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Integrate one safe current-mission PR only after a fresh explicit Architect handoff or when
-                        Architect is unavailable. Fresh Gitea evidence must show it is open, targets the intended base,
+                        Architect is unavailable. Fresh SCM evidence must show it is open, targets the intended base,
                         is mergeable/non-conflicted, sufficiently validated, and has no unresolved product/QA concern.
                         Architect remains the primary integration owner; this is fallback help, not a reciprocal gate.
                         Never require Director approval, QA "green",
@@ -193,7 +193,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        and the provider Component ref paired with its annotated Gitea owner/repo. Keep the selected ticket
+                        and the provider Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
                         and title paired with the parent outcome and concrete criteria. Keep the technical question,
                         branch/head/PR, validation, blockers and feedback.
                         """))
@@ -261,7 +261,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         ACTUAL implementation/access failure, technical finding, validation limitation, or named
                         question would help PM/PO/ARCH/QA/Director act sooner; otherwise answer one fresh technical question. Do
                         not ask PM to re-announce an assignment already represented by Kaneo to-do + assignee. Link
-                        authoritative Kaneo/Gitea evidence when useful. Do not volunteer
+                        authoritative Kaneo/SCM evidence when useful. Do not volunteer
                         for unassigned work or repeat generic status.
                         """))
                 .to("tack:act?id=dev-team-chat-sync&toolProfile=" + TeamChatToolProfile.ID);
@@ -363,8 +363,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
                                         Run ordinary Maven goals and flags in the scoped checkout. Treat a contradiction
-                                        with the work item as a PO/Architect question. Use the generated Camel OpenAPI operation
-                                        routes and keep the Apicurio download bound to Maven initialize. If the download fails,
+                                        with the work item as a PO/Architect question. Keep the Camel rest().openApi() binding.
+                                        The stock starter mocks missing operations. Implement from("direct:<operationId>") for
+                                        each assigned operation in the Component using the exact published operationId.
+                                        Replace any placeholder for that operation. Test real HTTP status, body and state changes.
+                                        Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
                                         Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
                                         commit, push and create/update one PR. If validation fails, preserve the checkout and record the

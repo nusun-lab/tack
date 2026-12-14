@@ -1,6 +1,7 @@
 package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.example.tool.ScmMcpServer;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
@@ -14,9 +15,11 @@ public class AveryPersona implements PersonaProvider {
     public static final String ID = "software-team/avery";
 
     private final PersonaAccounts.Account account;
+    private final ScmMcpServer scm;
 
 
-    public AveryPersona(PersonaAccounts accounts) {
+    public AveryPersona(PersonaAccounts accounts, ScmMcpServer scm) {
+        this.scm = scm;
         this.account = accounts.accounts().get("avery");
     }
 
@@ -39,7 +42,7 @@ public class AveryPersona implements PersonaProvider {
                 .label("ARCH")
                 .color("38;2;255;123;172")
                 .identity("mattermost", account.token("mattermost"), "@architect-agent")
-                .identity("gitea", account.token("gitea"), "architect-agent")
+                .identity(scm.id(), account.token(scm.id()), scm.handle(account, "architect-agent"))
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
                 .identity(DeveloperHubToolProfile.SERVER, account.token(DeveloperHubToolProfile.SERVER), account.email().orElse(""))
                 .identity(OpenShiftObservationToolProfile.SERVER, account.token(OpenShiftObservationToolProfile.SERVER), "tack-avery")
