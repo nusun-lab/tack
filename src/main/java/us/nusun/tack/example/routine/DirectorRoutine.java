@@ -61,6 +61,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
                             Choose exactly one highest-value Director focus.
                             - staffing: an active or imminent delivery responsibility lacks an owner on the roster.
+                              A Developer or QA PR awaiting integration with no active Architect requires staffing now.
+                              Reactivate the Architect even if its provisioning run completed. PO, PM and QA lack
+                              merge tools. Waiting for their response cannot cover the missing integration role.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -123,7 +126,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         useful work immediately before those preparing for later milestones.
                         Account for running and completed teammates. Select whole-mission routines.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
-                        ID in reactivateAfter. Leave it unset for ordinary staffing.
+                        ID in reactivateAfter. Leave it unset for ordinary staffing. For pending Developer or QA
+                        PRs, select the Architect's whole-mission routine when no Architect is active. Use the
+                        latest completed Architect run ID from this mission history for reactivation.
                         Return {"agentRuns":[]} when no start is useful.
                         """))
                 .removeHeader("directorRoster")

@@ -110,8 +110,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - implementation: an assigned architecture Story or Defect is actionable in its verified owning
                           repository. Application behavior belongs to the Developer in the provider Component.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
-                        - complete: every required product Epic is accepted and done, the repository model is established, no
-                          ARCH-assigned engineering or integration remains, and no architecture blocker remains.
+                        - complete: require the Product Owner's recorded acceptance of every required Epic and
+                          closure of assigned work. While a provider Story or QA work is pending, stay available
+                          to integrate their PRs. An empty PR list after provisioning calls for wait.
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         If the product interface already exists in source, diagnose publication before authoring anew.
@@ -189,8 +190,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         review and merge before publication, create the draft without specificationFile and submit
                         the document through an API PR. Otherwise use specificationFile if supported.
                         Inspect main. Hold the System API wiring PR until the authored contract is merged and verified.
-                        Empty paths are a draft. Merging the wiring starts initial publication. A scaffold receipt alone
-                        cannot prove publication. Keep System and API names short enough for the webhook DNS label.
+                        Empty paths are a draft. For initial API review use the PR head's local Spectral result.
+                        When the status is pending with zero checks, verify actual required branch rules.
+                        The publication PipelineRun can only start after the System wiring merges. Keep System
+                        and API names short enough for the webhook DNS label.
                         When a current native observation shows that publication is still pending, return the receipt
                         and observed status. The Architect wait focus handles pacing.
                         Change source when a verified quality failure affects the published contract's source revision.
@@ -209,7 +212,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Start from the verified published API and System. Reuse a Component only when its catalog
+                        Before submitting a new provider, require a successful publication PipelineRun and a
+                        matching Apicurio download by clone COMMIT. A source SHA alone cannot prove publication.
+                        If either receipt is missing, return to platform without submitting the Component.
+                        Reuse a Component only when its catalog
                         relationship identifies this System and API. Reuse existing wiring for that Component.
                         Otherwise fetch component-golden-path metadata by exact name and choose a short name derived
                         from the product. Check that exact Component name in the default catalog namespace before
