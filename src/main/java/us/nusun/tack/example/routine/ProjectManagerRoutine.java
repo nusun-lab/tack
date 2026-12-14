@@ -86,8 +86,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
                             - planning: the repository map is established and an existing Product Owner Epic needs Story
                               coverage, reconciliation after a recorded PO decision, or a technical investigation.
-                            - documentation: system-repo docs/project-basics.md is missing or stale.
+                            - documentation: the mission requires a project guide and it is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
+                              Route contract PR review to DEV on the Epic and provider review and all merges to ARCH.
+                              If a reviewer is missing ask the Director to staff that role.
                             - refresh: one project, work, or membership fact needs a targeted read before a decision.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
                             - wait: none of the other actions is useful now.
@@ -257,6 +259,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
+                        A pending provider keeps behavior planned. Avoid placeholder provisioning Stories.
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
                         and need to be exercised together. Track the Architect's System, API publication, Component and
                         automated deployment with their native platform receipts. Use Stories for product behavior and

@@ -63,9 +63,10 @@ public class ScmMcpServer {
         return new String[]{github() ? "search_repositories" : "search_repos", "list_pull_requests", "pull_request_read"};
     }
 
-    String[] provisioningReads() {
-        return new String[]{"get_file_contents", github() ? "list_branches" : "branch_read",
+    String[] provisioningTools() {
+        String[] reads = {"get_file_contents", github() ? "list_branches" : "branch_read",
                 "list_pull_requests", "pull_request_read"};
+        return github() ? plus(reads, "create_pull_request", "update_pull_request") : reads;
     }
 
     String[] deliveryReads() {

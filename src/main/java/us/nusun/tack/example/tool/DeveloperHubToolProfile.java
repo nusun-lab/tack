@@ -15,6 +15,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
+    public static final String PROVIDER = "developer-hub-provider";
 
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
@@ -25,10 +26,12 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private final OpenShiftObservationToolProfile observations;
     private final MattermostMcpServer mattermost;
     private final ObjectMapper mapper;
+    private final KaneoMcpServer kaneo;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
                                    ScmMcpServer scm, OpenShiftObservationToolProfile observations,
-                                   MattermostMcpServer mattermost, ObjectMapper mapper) {
+                                   MattermostMcpServer mattermost, ObjectMapper mapper, KaneoMcpServer kaneo) {
+        this.kaneo = kaneo;
         this.scm = scm;
         this.observations = observations;
         this.mattermost = mattermost;
@@ -39,27 +42,52 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
-                observations.addTo(addReads(ToolProfile.builder(GOLDEN_PATHS)))
-                        .mcpServer(scm.definition())
-                        .allowTools(scm.id(), scm.mergeTools())
-                        .mcpServer(mattermost.definition())
-                        .allowTools(scm.id(), scm.provisioningReads())
-                        .allowTools(MattermostMcpServer.ID, "list_teams", "get_channel_by_name", "post_message")
-                        .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
-                        .allowTool("sandbox", "sandbox_exec")
-                        .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, this::credentialsRejection)
-                        .build());
+                provisioning(GOLDEN_PATHS), provisioning(PROVIDER));
     }
 
-    private String credentialsRejection(String arguments) {
+    private ToolProfile provisioning(String id) {
+        return observations.addTo(addReads(ToolProfile.builder(id)))
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.provisioningTools())
+                .allowTools(scm.id(), scm.mergeTools())
+                .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks", "get_task", "list_task_comments")
+                .mcpServer(mattermost.definition())
+                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_by_name", "post_message")
+                .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
+                .allowTool("sandbox", "sandbox_exec")
+                .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
+                .build();
+    }
+
+    private String templateRejection(String id, String arguments) {
         try {
             var request = mapper.readTree(arguments);
             if (request == null || !request.isObject()) {
                 return "Supply a native scaffolder request object.";
             }
-            return request.has("secrets")
-                    ? "Use the platform's configured credentials. Caller-supplied scaffolder secrets are disabled."
-                    : null;
+            if (request.has("secrets")) {
+                return "Use the platform's configured credentials. Caller-supplied scaffolder secrets are disabled.";
+            }
+            String ref = request.path("templateRef").asText();
+            String template = ref.substring(ref.lastIndexOf('/') + 1);
+            if (PROVIDER.equals(id)) {
+                if (!"component-golden-path".equals(template)) {
+                    return "Use the platform focus for System and API provisioning.";
+                }
+                var values = request.path("values");
+                if (!values.path("implementsApi").asBoolean()
+                        || !values.path("providedApiVersion").asText().matches("[0-9a-f]{40}")) {
+                    return "Use implementsApi=true and the full verified publication clone COMMIT.";
+                }
+            } else if ("openapi-specification-golden-path".equals(template)) {
+                if (request.path("values").hasNonNull("specificationFile")) {
+                    return "Create the draft without specificationFile. Submit the contract through a reviewed API PR.";
+                }
+            } else if (!"system-golden-path".equals(template)) {
+                return "For a Component, verify publication and the registry download, then choose provider.";
+            }
+            return null;
         } catch (JsonProcessingException | IllegalArgumentException invalid) {
             return "Supply a native scaffolder request object.";
         }

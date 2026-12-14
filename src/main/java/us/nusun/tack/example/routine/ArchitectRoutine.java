@@ -15,6 +15,8 @@ import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
@@ -25,14 +27,17 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
 
+    private final AgentRunStore runs;
     private final String domain;
     private final String platformDocumentation;
     private final String contractPreflight;
 
     public ArchitectRoutine(
+            AgentRunStore runs,
             @ConfigProperty(name = "agent.software-team.platform-domain") String domain,
             @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation,
             @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
+        this.runs = runs;
         this.domain = domain;
         this.platformDocumentation = platformDocumentation;
         this.contractPreflight = RepositoryWritingGuidance.contractPreflight(spectralRulesUrl);
@@ -60,6 +65,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
                 .build();
+    }
+
+    // Keep the integration owner available while the product owner is still assessing delivery.
+    static boolean productOwnerActive(AgentRunStore runs, String missionId) {
+        return runs.runsByMission(missionId).stream().anyMatch(run ->
+                ProductOwnerRoutine.ID.equals(run.routineId()) && run.subroutineId() == null
+                        && AgentRunStore.isActiveStatus(run.status()));
     }
 
     @Override
@@ -104,8 +116,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
                           shows a completed Story still lacks required behavior.
                         - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
-                          needs a small integration adjustment. Architect owns and drains the whole integration queue,
-                          including Architect-authored PRs. When delivery prerequisites are ready, safe integration work
+                          needs a small integration adjustment. Own all merges. For your API PR require DEV's
+                          independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
                           outranks new architecture implementation.
                         - implementation: an assigned architecture Story or Defect is actionable in its verified owning
                           repository. Application behavior belongs to the Developer in the provider Component.
@@ -130,6 +142,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        For a pending API PR check the Epic for the Developer's review of that PR head.
                         For pending API publication, read the PipelineRun in the API's verified build namespace.
                         Use its TaskRun for a missing source revision. Return the publication status and evidence
                         after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
@@ -186,9 +199,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the configured native Developer Hub and SCM identities for platform operations.
                         Review generated activation or wiring PRs in their actual repositories. The OpenAPI golden
                         path creates the API repository. Author specification.yaml with PO-approved behavior, unique
-                        operationIds, request/response schemas, status codes and errors. When the mission requires
-                        review and merge before publication, create the draft without specificationFile and submit
-                        the document through an API PR. Otherwise use specificationFile if supported.
+                        operationIds, request/response schemas, status codes and errors. Create a draft without
+                        specificationFile and submit the document through an API PR. Include the Spectral receipt
+                        for this commit. Request Developer review with the PR link and head in the verified
+                        mission channel. Require an approving Developer review of this exact head in the Epic
+                        comments before merging. If missing, return the PR link, head and review request and wait.
+                        A changed head needs a new review. Address requested changes on the same PR.
                         Inspect main. Hold the System API wiring PR until the authored contract is merged and verified.
                         Empty paths are a draft. For initial API review use the PR head's local Spectral result.
                         When the status is pending with zero checks, verify actual required branch rules.
@@ -233,7 +249,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         thought. If the next step needs a Scaffolder task or build to finish, end this activity with the
                         exact receipt and next check. Leave provider implementation and tests to assigned engineering.
                         """))
-                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS);
+                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER);
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
@@ -375,7 +391,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         contract, including response media types and closed request schemas. Return gaps to the author.
                         Apply actual CI and approval requirements and let the repository host
                         enforce repository policy.
-                        If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
+                        For an Architect-authored API PR verify the approving Developer review on the mission
+                        Epic covering this exact head and the local Spectral result. Check for requested changes.
+                        For DEV or QA code you are the reviewer. Inspect diff and test evidence. CI with zero checks
+                        proves nothing. When no check is required, do not wait for a post-merge build. If eligible,
+                        merge now. Use a head precondition where supported. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.
                         Continue to the next candidate in the same act. For another PR in the same repository, refresh
                         its PR/base state before deciding. QA test-code PRs in the system repository are first-class.
@@ -427,7 +447,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-complete")
                 .routeId("architect-focus-complete")
-                .setProperty("decision.architect-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> productOwnerActive(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:architect-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.architect-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")

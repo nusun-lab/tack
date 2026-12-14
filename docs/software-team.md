@@ -35,7 +35,9 @@ Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-re
 
 PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-The Director staffs unmet responsibilities from the live roster and considers what each role can prepare in parallel. The routine opts into one-run-per-persona admission, counts completed roles as covered, and can deliberately reactivate a role for new work. The Product Owner can make an Epic ready while the Architect provisions the System or publishes the contract. Developer and QA work still need the appropriate source or runtime evidence when a task reaches execution.
+The Director staffs unmet responsibilities from the live roster and considers what each role can prepare in parallel. The routine opts into one-run-per-persona admission, counts completed roles as covered, and can deliberately reactivate a role for new work. After three consecutive waits the Director checks for a blocked handoff. This check is advisory and does not restart work. While a whole-mission Product Owner run is active, a completion choice by the Architect returns to observation so the team retains an integrator.
+
+The Product Owner can make an Epic ready while the Architect provisions the System. DEV can review the API before any provider Story exists. The Architect looks for the independent Developer assessment of the exact API PR head on the Epic before integration. Any later head needs fresh review. Native review and protected-branch requirements still apply. Developer and QA work still need the appropriate source or runtime evidence when a task reaches execution.
 
 PM plans Story coverage and dependencies for ready and active Epics, including dedicated investigations for unresolved technical questions. PM can assign and promote the first executable Story under a `to-do` Epic once its repository, classification, parent, and dependencies are verified. The assigned engineer can claim it immediately. PO activates the Epic when that Story is ready or underway and downstream capacity supports delivery. The Product Owner groups acceptance cases for one deliverable in the same Epic. The Project Manager keeps the ready Story queue tied to available work and engineering capacity.
 
@@ -79,7 +81,9 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `workspace-readonly` | Read-only orientation across Kaneo, SCM, Mattermost and Developer Hub |
 | `workspace-observation` | Read-only workspace and OpenShift observation for Architect and QA |
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
-| `developer-hub-golden-paths` | Architect template actions and the Git, runtime and sandbox tools for platform work |
+| `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
+| `developer-hub-provider` | Architect Component submission with the published contract version |
+| `developer-contract-review` | Developer reads the API PR and records the assessment on the Epic. No merge or task status writes. |
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
 | `product-ownership`, `product-epic-work`, `product-new-epic` | PO acceptance, refinement, defect triage and Epic creation |

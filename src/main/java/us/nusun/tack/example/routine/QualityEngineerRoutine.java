@@ -109,8 +109,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         scenario and yourself assigned. If the Epic is missing, report the gap for the Product Owner.
                         State the observable product behavior. Use an HTTP method or path only when it comes from the
                         selected published contract. Leave protocol details for Test execution when the contract is unknown.
-                        Reconcile affected Tests with the recorded Epic decision. Track independent acceptance requirements
-                        separately and ask PO about any still in conflict.
+                        Group scenarios sharing one endpoint, state and build into one executable Test with
+                        separately identifiable expected results. Reconcile affected Tests with the Epic decision.
                         Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
                         Tests where practical. Authoring can run before implementation; gate execution when behavior is unavailable.
                         In-review or deployment-only waits do not consume active execution capacity. Surface ambiguity to PO.
@@ -177,17 +177,21 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         writes leave prior state unchanged. Compare actual status, response Content-Type and body
                         with the pinned contract for each status. Record the exact media type. If the request schema
                         sets additionalProperties to false, try a valid request with one extra field and verify its
-                        rejection. Report a contract mismatch even when the requested happy path works.
+                        rejection. For JSON writes include malformed syntax and a second trailing object. Test
+                        URL-sensitive identifiers when allowed. Report any contract mismatch even on a working happy path.
                         A ready older image leaves that revision pending. When ready, run the documented checks or exercise
                         the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
-                        Comment on the selected Test while the execution output is in view. Copy the observed revision,
+                        Comment on each selected Test while the output is in view. Copy the published API version,
+                        implementation clone COMMIT, running image digest, time,
                         Route, request method and path, HTTP status, and expected and actual results for each case. Compare
                         affected and unaffected state for isolation checks. Record any unavailable checks and their prerequisite.
 
                         For a local System, follow its documented runtime, record its revision and checks, and stop any
                         runtime you start. Keep local results separate from deployed evidence.
 
-                        Reuse integrated automation that covers the behavior. Add required coverage when it is missing.
+                        Reuse integrated automation that covers the behavior. Independent HTTPS execution plus
+                        the integrated developer tests suffice unless automation is missing or explicitly required.
+                        Add required coverage when it is missing.
                         Single-Component automation belongs in the Component. Genuine cross-component checks belong in
                         the System. Keep live tests opt-in for normal builds. Record the automation source or open PR.
                         Move the Test to done when its behavioral checks pass and its required automation is integrated.

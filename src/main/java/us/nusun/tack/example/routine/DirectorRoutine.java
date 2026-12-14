@@ -1,6 +1,7 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
@@ -37,6 +38,17 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
                 .build();
+    }
+
+    static void checkRepeatedWait(Exchange exchange) {
+        String key = "decision.director-focus.result";
+        boolean waiting = "wait".equals(exchange.getProperty(key));
+        int waits = waiting ? exchange.getProperty("directorWaits", 0, Integer.class) + 1 : 0;
+        if (waits >= 3) {
+            exchange.setProperty(key, "guidance");
+            waits = 0;
+        }
+        exchange.setProperty("directorWaits", waits);
     }
 
     @Override
@@ -77,6 +89,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             """))
                     .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,complete,wait")
+                    .process(DirectorRoutine::checkRepeatedWait)
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
@@ -121,6 +134,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Recent staffing rationale, when available:
                         ${exchangeProperty.directorStaffingReason}
 
+                        For contract-first service delivery start PM, PO, Architect and Developer at kickoff.
+                        DEV independently reviews the Architect's API PR on the Epic before a provider exists.
+                        Staff QA for test planning as soon as Epic intent is available.
                         Staff unmet responsibilities from the mission and current evidence. Consider what each missing
                         teammate can start in parallel while other work is in flight. List teammates who can begin
                         useful work immediately before those preparing for later milestones.
@@ -146,7 +162,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read only recent current-mission team conversation needed for one Director-level intervention.
+                        Check the recent mission channel for a stalled handoff. If the same PR is repeatedly
+                        waiting on an unavailable reviewer, route it once to its owner. DEV reviews the API on
+                        the Epic, ARCH reviews DEV/QA code and owns merges. Reassess missing roles at staffing.
+                        Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker
                         needs a decision above PO/PM/ARCH/DEV/QA ownership. Do not invent source-control approval roles,
                         Story assignments, or delivery sequencing when existing role policy already owns them. Keep Product

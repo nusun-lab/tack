@@ -3,7 +3,6 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
-import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
@@ -53,7 +52,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
-                            - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
+                            - contract-review: independently review an Architect-authored API PR before publication.
+                              This is actionable even with no assigned Story or provider. Prioritize a new or changed head.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
@@ -62,7 +62,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Orientation reads evidence. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "reconcile,integration,implementation,coordination,refresh,complete,wait")
+                            + "reconcile,contract-review,implementation,coordination,refresh,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -93,18 +93,18 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus");
 
-        from("direct:dev-focus-integration")
-                .routeId("dev-focus-integration")
+        from("direct:dev-focus-contract-review")
+                .routeId("dev-focus-contract-review")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Integrate one safe current-mission PR only after a fresh explicit Architect handoff or when
-                        Architect is unavailable. Fresh SCM evidence must show it is open, targets the intended base,
-                        is mergeable/non-conflicted, sufficiently validated, and has no unresolved product/QA concern.
-                        Architect remains the primary integration owner; this is fallback help, not a reciprocal gate.
-                        Never require Director approval, QA "green",
-                        or another chat phrase. If evidence is unsafe or ambiguous, do not merge and report the concrete
-                        blocker to Architect.
+                        Read the mission Epic and the Architect's API PR. Inspect the diff and file at the exact head.
+                        Check operations, schemas, examples, status and media types against each product scenario.
+                        Check the author's Spectral receipt for that revision. Publication runs after wiring.
+                        Record one independent review on the Epic via create_task_comment with owner/repo#PR, full
+                        head SHA, approve or request changes, and specific findings. Recheck the head before posting.
+                        Reuse a review of the same head unless evidence changed. Leave integration to the Architect.
+                        This review does not satisfy any separate SCM branch protection requirement.
                         """))
-                .to("tack:act?id=dev-architect-pr-integration&toolProfile=" + IntegrationToolProfile.ID)
+                .to("tack:act?id=dev-contract-review&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID)
                 .to("direct:dev-work-closeout-no-source");
 
         from("direct:dev-focus-coordination")
@@ -134,8 +134,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified mission project and Kaneo identity. Use whoami with {} if identity is unknown.
-                        Read list_tasks with the verified projectId and your assigneeId. If the assigned queue has no
-                        actionable work, return its result and the exact locators. Check a known inbound handoff only
+                        Before provider delivery, check the mission API repository for an open specification PR,
+                        even without an assigned Story. Use its exact repository from the mission or verified channel.
+                        Read the Epic comments for your review of this head. Report a missing review as actionable.
+                        After reviewing, recheck only for head changes until merge. Report requested changes to ARCH.
+                        Read list_tasks with the verified projectId and your assigneeId. For an in-review Story check
+                        its exact PR for merge or feedback. Route pending code review to ARCH only. Check a handoff
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
                         concrete retest evidence requires more repair. For an assigned to-do Story or Defect, verify its
                         label and prerequisites. Report it as ready to claim when those and repository ownership are
@@ -193,7 +197,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        and the provider Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
+                        API PR and independent review with the exact reviewed head, and provider Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
                         and title paired with the parent outcome and concrete criteria. Keep the technical question,
                         branch/head/PR, validation, blockers and feedback.
                         """))
@@ -373,7 +377,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         .dataFormatProperty("contentTypeHeader", "false") and set the declared header for each
                                         response. Check error paths too. When the request
                                         schema sets additionalProperties to false, reject unknown fields before storing data.
-                                        Test an extra field as well as a missing required field.
+                                        Test missing, empty, wrong-type and extra fields and unchanged state after rejection.
+                                        Test malformed JSON and trailing JSON over HTTP. Enforce one document before mutation
+                                        and check the actual 400 body even for errors raised before the handler. Respect any
+                                        identifier pattern. For unrestricted strings test URL-sensitive values, encode HAL
+                                        path segments and verify a client can follow the returned link.
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
                                         Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then

@@ -61,7 +61,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
                               lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
                               Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
-                              executable or finished and downstream capacity supports delivery.
+                              assigned and to-do, in-progress, in-review or done. A single Epic with a working
+                              team has capacity. Missing QA results gate acceptance only.
                             - create-epic: the verified project has a required outcome without a Kaneo Epic.
                             - project-setup: the latest scoped check found the mission project missing. Retry after a short
                               delay and create the Epic in that same activity when the project becomes available.
@@ -123,7 +124,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Check the known ticket or title even when an epic-filtered query is empty.
                         Promote product-ready planned Epics to to-do independently of delivery preparation. Activate within the shallow active
                         set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
-                        downstream capacity supports delivery.
+                        capacity permits. A single Epic with a working team has capacity even during provider work.
                         Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
                         If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
                         """))
@@ -184,8 +185,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Read subtask relations and the recorded product disposition. Deferred nonblocking Defects may remain
                         planned. Require deployed request and response evidence on the integrated build for service behavior.
                         A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
-                        If evidence is insufficient, leave the Epic
-                        in-progress and record the exact gap. Otherwise record acceptance evidence and move it to done.
+                        Match the QA result to the published API version, deployed source and image digest. For a
+                        reviewed contract verify the independent Epic review and merge order. If evidence is missing,
+                        keep the Epic in-progress and name the gap and owner. Otherwise explicitly record acceptance
+                        with the tested revision and result on the Epic, then move it to done.
                         """))
                 .to("tack:act?id=po-epic-acceptance&toolProfile=" + ProductOwnershipToolProfile.ID);
 

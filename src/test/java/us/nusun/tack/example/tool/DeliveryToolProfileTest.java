@@ -1,0 +1,66 @@
+package us.nusun.tack.example.tool;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import us.nusun.tack.framework.tool.ToolProfile;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DeliveryToolProfileTest {
+    private static final String URL = "https://example.org/mcp";
+    private final ScmMcpServer scm = new ScmMcpServer("gitea", Optional.of(URL), Optional.empty());
+    private final KaneoMcpServer kaneo = new KaneoMcpServer(URL);
+    private final MattermostMcpServer chat = new MattermostMcpServer(URL);
+    private final OpenShiftObservationToolProfile observer = new OpenShiftObservationToolProfile(URL, Optional.empty());
+    private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
+
+    private ToolProfile profile(String id) {
+        return hub.toolProfiles().stream().filter(p -> id.equals(p.id())).findFirst().orElseThrow();
+    }
+
+    private String rejection(String id, String arguments) {
+        return profile(id).argumentRejection("developer-hub", "scaffolder-mcp-extras.execute-template", arguments);
+    }
+
+    @Test
+    void provisioningSeparatesDraftAndPinnedProviderAndPreservesCredentialGuard() {
+        String platform = DeveloperHubToolProfile.GOLDEN_PATHS;
+        String provider = DeveloperHubToolProfile.PROVIDER;
+        String api = """
+                {"templateRef":"template:default/openapi-specification-golden-path","values":{}}
+                """;
+        String submission = """
+                {"templateRef":"template:default/component-golden-path","values":{
+                 "implementsApi":true,"providedApiVersion":"%s"}}
+                """;
+        String pinned = submission.formatted("a".repeat(40));
+        assertNull(rejection(platform, api));
+        assertNotNull(rejection(platform, api.replace("{}", "{\"specificationFile\":\"spec\"}")));
+        assertNotNull(rejection(provider, api));
+        assertNotNull(rejection(platform, pinned));
+        assertNotNull(rejection(provider, submission.formatted("latest")));
+        assertNotNull(rejection(provider, submission.formatted("abcdef1")));
+        assertNotNull(rejection(provider, pinned.replace("true", "false")));
+        assertNull(rejection(provider, pinned));
+        for (var id : new String[]{platform, provider}) {
+            assertNotNull(rejection(id, "{"));
+            assertNotNull(rejection(id, (platform.equals(id) ? api : pinned).replace("\"values\"", "\"secrets\":{},\"values\"")));
+        }
+    }
+
+    @Test
+    void developerReviewCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() {
+        var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
+        var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(review.allowsTool("gitea", "pull_request_read"));
+        assertTrue(review.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(review.allowsTool("gitea", "pull_request_write"));
+        assertFalse(review.allowsTool("kaneo", "update_task_status"));
+        assertTrue(profile(DeveloperHubToolProfile.GOLDEN_PATHS).allowsTool("kaneo", "list_task_comments"));
+        assertFalse(profile(DeveloperHubToolProfile.GOLDEN_PATHS).allowsTool("kaneo", "create_task_comment"));
+        assertFalse(profiles.getFirst().allowsTool("kaneo", "create_task_comment"));
+    }
+}

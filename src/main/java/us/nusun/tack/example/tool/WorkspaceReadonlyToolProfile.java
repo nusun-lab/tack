@@ -11,6 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String OBSERVATION_ID = "workspace-observation";
+    public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
     public static final String DEVELOPER_ASSIGNMENTS_ID = "developer-assignment-reads";
 
     private final KaneoMcpServer kaneo;
@@ -35,7 +36,9 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(), developerAssignments());
+        return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
+                developerAssignments(), readonly(CONTRACT_REVIEW_ID)
+                        .allowTool(KaneoMcpServer.ID, "create_task_comment").build());
     }
 
     private ToolProfile developerAssignments() {
@@ -45,8 +48,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search", "get_project", "list_tasks",
                         "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
-                .allowTools(scm.id(), "get_file_contents", "pull_request_read")
-                .allowTools(MattermostMcpServer.ID, "get_thread", "get_channel_messages")
+                .allowTools(scm.id(), "get_file_contents", "pull_request_read", "list_pull_requests")
+                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_thread", "get_channel_messages")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS)
                 .build();
     }
