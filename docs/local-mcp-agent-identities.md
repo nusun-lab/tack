@@ -33,6 +33,7 @@ The platform GitHub App still handles scaffolding. Keep persona credentials sepa
 
 Existing deployments default to `SOFTWARE_TEAM_SCM=gitea`. Configure `GITEA_MCP_URL`, `GITEA_URL`
 and the Gitea tokens for this mode. Only the selected source host is registered. Switch modes only
+Override a default Gitea login with `PERSONA_<NAME>_IDENTITY_GITEA_HANDLE` when it differs from the table.
 with an empty workspace and no active sandboxes. Never point a source token at the other server.
 
 ## Accounts

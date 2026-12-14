@@ -19,3 +19,5 @@ jobs:
           cache: maven
       - name: Build
         run: ./mvnw -B verify
+      - name: Check packaged startup with each SCM provider
+        run: python3 src/test/smoke/scm-startup.py

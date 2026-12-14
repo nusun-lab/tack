@@ -7,6 +7,7 @@ import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.tool.McpServerDefinition;
 
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /** One SCM connection for the team. Git pushes run in the sandbox under each persona's identity. */
@@ -16,16 +17,16 @@ public class ScmMcpServer {
 
     @Inject
     public ScmMcpServer(@ConfigProperty(name = "agent.software-team.scm", defaultValue = "gitea") String provider,
-                        @ConfigProperty(name = "agent.tool.mcp.gitea.url", defaultValue = "") String giteaUrl,
-                        @ConfigProperty(name = "agent.tool.mcp.github.url", defaultValue = "") String githubUrl) {
+                        @ConfigProperty(name = "agent.tool.mcp.gitea.url") Optional<String> giteaUrl,
+                        @ConfigProperty(name = "agent.tool.mcp.github.url") Optional<String> githubUrl) {
         definition = switch (provider) {
-            case "gitea" -> McpServerDefinition.builder(provider).url(giteaUrl)
+            case "gitea" -> McpServerDefinition.builder(provider).url(giteaUrl.orElse(""))
                     .protocolVersion("2026-07-28").authHeaderValueFormat("token %s").build();
             case "github" -> {
-                if (githubUrl == null || githubUrl.isBlank()) {
+                if (githubUrl.filter(value -> !value.isBlank()).isEmpty()) {
                     throw new IllegalArgumentException("Set GITHUB_MCP_URL for the GitHub software team");
                 }
-                yield McpServerDefinition.builder(provider).url(githubUrl).build();
+                yield McpServerDefinition.builder(provider).url(githubUrl.orElseThrow()).build();
             }
             default -> throw new IllegalArgumentException("SOFTWARE_TEAM_SCM must be github or gitea");
         };

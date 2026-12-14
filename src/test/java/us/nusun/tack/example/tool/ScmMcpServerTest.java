@@ -11,7 +11,7 @@ class ScmMcpServerTest {
 
     @Test
     void githubSeparatesReadContributionAndMerge() {
-        var scm = new ScmMcpServer("github", GITEA, GITHUB);
+        var scm = new ScmMcpServer("github", Optional.empty(), Optional.of(GITHUB));
         assertEquals(GITHUB, scm.definition().url());
         assertEquals("Bearer %s", scm.definition().authHeaderValueFormat());
         var read = new SourceControlToolProfile(scm).toolProfiles().getFirst();
@@ -33,7 +33,7 @@ class ScmMcpServerTest {
 
     @Test
     void giteaUsesItsNativeToolsAndCredentials() {
-        var scm = new ScmMcpServer("gitea", GITEA, GITHUB);
+        var scm = new ScmMcpServer("gitea", Optional.of(GITEA), Optional.empty());
         assertEquals(GITEA, scm.definition().url());
         assertEquals("token %s", scm.definition().authHeaderValueFormat());
         assertEquals("2026-07-28", scm.definition().protocolVersion());
@@ -46,7 +46,7 @@ class ScmMcpServerTest {
 
     @Test
     void invalidSelectionCannotFallBackToAnotherServer() {
-        assertThrows(IllegalArgumentException.class, () -> new ScmMcpServer("github", GITEA, ""));
-        assertThrows(IllegalArgumentException.class, () -> new ScmMcpServer("other", GITEA, GITHUB));
+        assertThrows(IllegalArgumentException.class, () -> new ScmMcpServer("github", Optional.of(GITEA), Optional.empty()));
+        assertThrows(IllegalArgumentException.class, () -> new ScmMcpServer("other", Optional.of(GITEA), Optional.of(GITHUB)));
     }
 }

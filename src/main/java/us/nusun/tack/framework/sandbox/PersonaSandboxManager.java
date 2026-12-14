@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @ApplicationScoped
 public class PersonaSandboxManager {
@@ -34,11 +35,17 @@ public class PersonaSandboxManager {
     private volatile String installedGitProfileEndpoint;
     @Inject Instance<SandboxNetworkAccess> networkAccess;
 
-    public PersonaSandboxManager(
+    @Inject
+    PersonaSandboxManager(
             OpenShellGrpcClient openshell,
             OpenShellLifecycleClient lifecycle,
             LogTokens logTokens,
-            @ConfigProperty(name = "agent.sandbox.gitea.url", defaultValue = "") String configuredGiteaUrl) {
+            @ConfigProperty(name = "agent.sandbox.gitea.url") Optional<String> configuredGiteaUrl) {
+        this(openshell, lifecycle, logTokens, configuredGiteaUrl.orElse(""));
+    }
+
+    public PersonaSandboxManager(OpenShellGrpcClient openshell, OpenShellLifecycleClient lifecycle,
+                                 LogTokens logTokens, String configuredGiteaUrl) {
         this.openshell = openshell;
         this.lifecycle = lifecycle;
         this.logTokens = logTokens;
