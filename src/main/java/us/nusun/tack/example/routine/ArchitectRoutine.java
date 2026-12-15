@@ -81,10 +81,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and SCM
-                        system/component owner/repo pairs. Keep each PipelineRun paired with its observed build namespace
-                        and preserve the published contract SHA. Keep implementation and deployment evidence, ticket scope,
-                        PRs, and unfinished work.
+                        For EVERY required backend preserve two distinct records, marked missing until verified:
+                        API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
+                        and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
+                        System wiring PR, build and running image). Missing Component is YOUR next provisioning job.
+                        Preserve Kaneo, Mattermost and SCM locators, review decisions and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=1200")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
@@ -99,6 +100,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose exactly one highest-value Architect focus.
                         Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
+                        A merged API and System API wiring create NO service. If only System and API repos exist,
+                        YOU must supply the missing Components. No Story assignment or DEV PR is needed for this.
+                        Missing Component after API wiring: publication first, then provider. Repeat for each backend.
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
                         - platform: submit one missing System or API draft. Every backend that exposes its own API
                           needs its own draft, even a consumer of an existing provider.
@@ -122,7 +126,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
                           closure of assigned work. While a provider Story or QA work is pending, stay available
-                          to integrate their PRs. An empty PR list after provisioning calls for wait.
+                          to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         If the product interface already exists in source, diagnose publication before authoring anew.
@@ -140,6 +144,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        First count required backends versus actual kind: Component entities for this System.
+                        A missing Component is ARCH provisioning work. Explicitly identify the next missing step:
+                        API draft, authored review, System wiring, publication proof or Component submission.
+                        Never issue a DEV handoff for an API repository.
                         For a pending API PR check the Epic for the Developer's review of that PR head.
                         For pending API publication, read the PipelineRun in the API's verified build namespace.
                         Use its TaskRun for a missing source revision. Return the publication status and evidence
@@ -248,21 +256,32 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify one reviewed API after its System wiring merged. Read the API PipelineRun and
-                        TaskRuns in the verified build namespace (System name plus Domain environment suffix).
-                        Confirm Spectral, Registry publication and Microcks import. Pending: yield with run name.
-                        Failed: preserve exact step, error and responsible source. A build starts only after wiring.
-                        Download the Apicurio artifact at clone TaskRun COMMIT and compare bytes with the
-                        reviewed file from that repository at that SHA. Retain API ref, group, artifact, full version,
-                        repository and PR together. A dependency's successful build cannot verify another API.
-                        Return immediately after verification. Component submission is a separate provider activity.
+                        Find the next missing provider in this System. Check actual kind: Component entities and
+                        System Component wiring. Skip established providers. If all exist, return their service
+                        repositories and open PRs immediately. Never count an API repo as a Component.
+                        For missing Components with merged API wiring, verify the needed API publications now.
+                        Check the API PipelineRun and TaskRuns in the development namespace. Confirm Spectral,
+                        Registry publication and Microcks import. Pending: return run name and resume after wait.
+                        Failed: return exact failure. Only after success use sandbox_exec for publication proof.
+                        Read schema-registry-group-id and schema-registry-artifact-id in each API catalog-info.yaml.
+                        Use the platform Apicurio Route (from TechDocs or pipeline) with curl -fsS on
+                        /apis/registry/v3/groups/{group}/artifacts/{artifact}/versions/{clone COMMIT}/content. Compare
+                        bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
+                        Return each exact API ref, repository, PR, clone COMMIT, published version and comparison
+                        together. For each missing backend list OWN and consumed pins separately. Stop there.
                         """))
-                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.contains("sandbox_exec"))
+                    .to("direct:architect-focus-provider")
+                .end();
 
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Submit ONE native Component. Read the verified System, exact API entities and template
+                        Submit ONE missing native Component. A successful Registry check is necessary for each pin.
+                        First supply the standalone provider, then the consumer on the next pass. A pending Story
+                        or absent DEV PR is expected. Read the verified System, exact API entities and template
                         metadata. Confirm this Component's responsibility, its OWN API and all APIs it calls.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything. A backend owning requests provides its own
@@ -373,35 +392,26 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Drain the current integration queue. Preserve exact selected SCM owner/repo/PR, linked Kaneo
+                        Resolve one review and its related wiring. Preserve exact selected SCM owner/repo/PR, linked Kaneo
                         work, head/base, mergeability, validation evidence, and any concrete blocker across selection,
                         conflict recovery, and final merge. Exact locators are the most important memory in this scope.
                         """))
-                .to("tack:thought-enter?name=architect-integration-focus&maxTokens=550")
-                .to("direct:architect-integration-focus")
-                .filter(or(exchangeProperty("architectIntegrationIterations").isGreaterThan(1),
-                        exchangeProperty("act.architect-integration-batch.outcome").isNotEqualTo("NOOP")))
-                    .to("direct:architect-awareness")
-                .end()
-                .to("tack:thought-exit?name=architect-integration-focus");
+                .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
+                .to("direct:architect-integration")
+                .to("tack:thought-exit?name=architect-integration-focus")
+                .to("direct:architect-after-integration");
 
-        from("direct:architect-integration-focus")
-                .routeId("architect-integration-focus")
-                .setProperty("architectIntegrationIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("architectIntegrationIterations").isLessThan(4),
-                        or(exchangeProperty("architectIntegrationIterations").isEqualTo(0),
-                            or(exchangeProperty("act.architect-integration-batch.durableProgress").isEqualTo(true),
-                               exchangeProperty("act.architect-conflict-recovery.durableProgress").isEqualTo(true)))))
-                    .setProperty("architectIntegrationIterations",
-                            simple("${exchangeProperty.architectIntegrationIterations}++", Integer.class))
-                    .to("direct:architect-integration")
+        from("direct:architect-after-integration")
+                .routeId("architect-after-integration")
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.stream().anyMatch(tool -> tool.toString().endsWith(".pull_request_write")
+                                || tool.toString().endsWith(".merge_pull_request")))
+                    .to("direct:architect-focus-publication")
                 .end();
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
                 .setProperty("decision.architect-needs-conflict-recovery.result", constant("no"))
-                .setProperty("act.architect-integration-batch.durableProgress", constant(false))
-                .setProperty("act.architect-conflict-recovery.durableProgress", constant(false))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Review one actionable PR. Check a related System API wiring PR immediately after API merge.
                         When a different repo is blocked, handle independent ready PRs first.
@@ -428,7 +438,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         proves nothing. When no check is required, do not wait for a post-merge build. If eligible,
                         merge now. Use a head precondition where supported. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.
-                        Return the exact head, merge SHA and next eligible PR. Preserve provider names and pins.
+                        Re-read the merged PR. Distinguish the original head, any updated head and merge_commit_sha.
+                        Return the exact merge and next PR. API wiring triggers publication checks. Hand off to DEV
+                        only after the distinct Component task creates a service repository and wiring merges.
 
                         Skip unsafe candidates and record concise blocker evidence. If one remaining candidate needs a
                         concrete source-level conflict recovery or small integration patch that does not require product
@@ -468,6 +480,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the current-mission shared channel for ordinary team coordination. Send/reply once only when
                         repository architecture, integration result, conflict, product question, QA finding, or DEV unblock
                         will help another routine act sooner. Route unresolved intended behavior to PO with technical evidence.
+                        An API repository cannot receive provider code. If a Component is missing, take ownership of
+                        provisioning it through publication and provider next. Never declare an API merge alone ready.
                         Chat is awareness only and never establishes merge authority
                         or an approval gate. Missing channel access is onboarding work, not a reason
                         to use a DM. Avoid generic status.

@@ -20,6 +20,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class DeliveryHandoffTest {
+    @ParameterizedTest
+    @CsvSource({"gitea.pull_request_write,true", "github.merge_pull_request,true", "gitea.pull_request_read,false"})
+    void integrationWritesTriggerPublicationReconciliation(String tool, boolean check) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-integration")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-focus-publication").setProperty("reconciled", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-after-integration", exchange ->
+                        exchange.setProperty("lastSuccessfulTools", List.of(tool)));
+                assertFalse(result.isFailed());
+                assertEquals(check, result.getProperty("reconciled", false, Boolean.class));
+            }
+        }
+    }
+
     @Test
     void initialWaitChecksForUnplannedScopeBeforeSleeping() throws Exception {
         var account = new PersonaAccounts.Account() {

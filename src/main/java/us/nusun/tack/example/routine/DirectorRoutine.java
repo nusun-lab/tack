@@ -172,6 +172,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Check the recent mission channel for a stalled handoff. If the same PR is repeatedly
                         waiting on an unavailable reviewer, route it once to its owner. DEV reviews the API on
                         the Epic, ARCH reviews DEV/QA code and owns merges. Reassess missing roles at staffing.
+                        If implementation is waiting on missing Components after API merges, remind ARCH once to
+                        verify Registry publications and run Component golden paths. PM then assigns Stories before
+                        DEV starts. API repositories are contract sources only.
                         Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker
                         needs a decision above PO/PM/ARCH/DEV/QA ownership. Do not invent source-control approval roles,

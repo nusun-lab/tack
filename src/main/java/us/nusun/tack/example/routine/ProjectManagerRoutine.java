@@ -85,7 +85,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - planning: a to-do or in-progress Epic without full Story coverage REQUIRES planning.
                               Zero Stories is a planning gap. Plan every backend and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: promote a planned Story whose owner is now verified, resolve a real
+                            - active-flow: assign DEV and move a planned Story to to-do when its Component exists. Resolve a real
                               dependency or route new review evidence. Avoid repeated status audits and nudges.
                             - documentation: the mission requires a project guide and it is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
@@ -237,7 +237,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         verified API's spec.system or an Architect handoff. Query the exact System with verbose=true
                         and follow its hasPart Component relation. Match the provided API and record that Component's
                         annotated implementation repository. An API catalog entry and its Maven POM identify the contract
-                        repository. Keep the Story planned with ownership undecided when the provider is pending.
+                        repository. A repository with catalog-info.yaml kind: API cannot own provider code.
+                        If the Component is absent, ask ARCH once for Component provisioning and leave it planned.
+                        As soon as a matching Component repo exists, set the existing planned Story's assignee to
+                        DEV and move it to to-do in Kaneo now. Verify both fields. Work starts AFTER assignment.
+                        Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.
                         Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
                         to-do, in-progress, in-review or done Story covers its own scope. Keep unrelated planned
                         work visible. The Architect handles contract and scaffolding through the platform directly.
