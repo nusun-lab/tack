@@ -82,8 +82,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Compare the current roster with the last verified members. Prioritize this when a teammate
                               has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - planning: as soon as a PO Epic is ready, cover ALL required behavior with planned
-                              Stories including later components and UI. Repositories can be pending.
+                            - planning: a to-do or in-progress Epic without full Story coverage REQUIRES planning.
+                              Zero Stories is a planning gap. Plan every backend and UI even if provisioning failed.
+                              ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
                             - active-flow: promote a planned Story whose owner is now verified, resolve a real
                               dependency or route new review evidence. Avoid repeated status audits and nudges.
                             - documentation: the mission requires a project guide and it is missing or stale.
@@ -119,7 +120,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         ${header.pmRoster}
 
                         Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
-                        Pair each ready Epic with its actual assigned executable Story, or identify the first missing one.
+                        For each to-do or in-progress Epic report coverage by behavior including planned Stories.
+                        Identify missing backend or UI Stories even if no provider is available. Tests do not fill this gap.
                         Verify the Story label, assignee and status on the board. Treat chat requests as leads and
                         take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
                         For a ready behavior Story with unknown ownership, pair the System's catalog Component ref
@@ -315,7 +317,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
-                .delay(120000)
-                .to("direct:pm-focus-refresh");
+                .choice()
+                    .when(exchangeProperty("act.pm-planning.outcome").isNull())
+                        .to("direct:pm-focus-planning")
+                    .otherwise()
+                        .delay(120000)
+                        .to("direct:pm-focus-refresh")
+                .end();
     }
 }

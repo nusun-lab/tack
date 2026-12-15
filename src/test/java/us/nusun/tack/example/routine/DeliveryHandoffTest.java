@@ -7,17 +7,43 @@ import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class DeliveryHandoffTest {
+    @Test
+    void initialWaitChecksForUnplannedScopeBeforeSleeping() throws Exception {
+        var account = new PersonaAccounts.Account() {
+            public Optional<String> email() { return Optional.empty(); }
+            public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
+        };
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account)));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("pm-focus-wait")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:pm-focus-planning").setBody(constant("planning"));
+                    from("direct:pm-focus-refresh").setBody(constant("refresh"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals("planning", producer.requestBody("direct:pm-focus-wait", "wait"));
+            }
+        }
+    }
+
     @Test
     void submittedTemplateMovesToObservationButMetadataReadDoesNot() throws Exception {
         try (var context = new DefaultCamelContext()) {
