@@ -77,7 +77,9 @@ public class LlmRouteSupport {
         var invocation = LlmExecutionContext.require(exchange);
         try {
             exchange.removeProperty(REGISTERED);
-            var reply = inFlightReplyManager.awaitReply(invocation.jobId(), timeoutMs);
+            long claimTimeout = Long.parseLong(exchange.getContext()
+                    .resolvePropertyPlaceholders("{{llm.claim-timeout-ms:180000}}"));
+            var reply = inFlightReplyManager.awaitReply(invocation.jobId(), Math.min(timeoutMs, claimTimeout));
             if (invocation.passType() == LlmPassType.ACTION) {
                 exchange.setProperty(ActionEvidence.PROPERTY, reply.evidence());
             }
@@ -100,7 +102,10 @@ public class LlmRouteSupport {
             // Commit while this consumer still owns the partition, before entering the side-effecting tool loop.
             commit.commit();
         } catch (RuntimeException failure) {
-            LOG.warnf(failure, "LLM execution rejected: %s reason=offset commit failed", workerContext(exchange));
+            var job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
+            boolean settled = inFlightReplyManager.rejectUnclaimed(job, "Kafka offset commit failed before claim");
+            LOG.warnf(failure, "LLM execution rejected: %s reason=offset commit failed settled=%s",
+                    workerContext(exchange), settled);
             throw failure;
         }
     }

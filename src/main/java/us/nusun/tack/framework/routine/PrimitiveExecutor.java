@@ -257,16 +257,27 @@ public class PrimitiveExecutor {
 
     private LlmJobResult callLlm(Exchange exchange, Exchange invocation, LlmJobEnvelope request, String passDescription) {
         try {
-            clearLlmExchangeState(invocation);
-            invocation.getMessage().setBody(request);
-            Exchange routed = llm.send("direct:llm", invocation);
-            if (routed != exchange) {
-                exchange.setProperty(LlmExecutionContext.PROPERTY, LlmExecutionContext.on(routed));
+            for (int attempt = 0; ; attempt++) {
+                clearLlmExchangeState(invocation);
+                invocation.getMessage().setBody(request);
+                Exchange routed = llm.send("direct:llm", invocation);
+                if (routed != exchange) {
+                    exchange.setProperty(LlmExecutionContext.PROPERTY, LlmExecutionContext.on(routed));
+                }
+                if (routed.getException() != null) {
+                    throw routed.getException();
+                }
+                var result = routed.getMessage().getBody(LlmJobResult.class);
+                // Only a locally settled, never claimed job is safe to retry, even for a tool pass.
+                // A null request ID lets the factory assign a fresh UUID on every submission.
+                if (attempt == 0 && request.jobId() == null && result != null
+                        && result.failureKind() == LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM) {
+                    projections.record(exchange, "LLM_SUBMISSION_RETRY", Map.of(
+                            "rejectedJobId", result.jobId().toString(), "reason", result.error()));
+                    continue;
+                }
+                return requireSucceeded(result, passDescription);
             }
-            if (routed.getException() != null) {
-                throw routed.getException();
-            }
-            return requireSucceeded(routed.getMessage().getBody(LlmJobResult.class), passDescription);
         } catch (Exception e) {
             exchange.setProperty("latestPrimitiveFailure", firstNonBlank(e.getMessage(), e.getClass().getSimpleName()));
             projections.record(exchange, "LLM_PASS_FAILED");

@@ -626,6 +626,33 @@ class TackComponentContractTest {
     }
 
 
+    @Test
+    void onlyUnclaimedRejectionResubmitsOnceWithFreshJobIdentity() throws Exception {
+        for (int failures : List.of(1, 2)) {
+            var llm = new ScriptedLlm(job -> job.passType() == LlmPassType.ACTION
+                    ? "Checked" : "{\"content\":\"Result recorded\"}");
+            llm.rejectFirst = failures;
+            try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
+                context.addRoutes(new RouteBuilder() {
+                    public void configure() {
+                        from("direct:retry")
+                                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Review"))
+                                .to("tack:thought-enter?name=review&maxTokens=200")
+                                .setHeader(TackHeaders.PROMPT, constant("Check work"))
+                                .to("tack:act?id=check&toolProfile=" + FrameworkFixtures.PROFILE_GAMMA);
+                    }
+                });
+                context.start();
+                var result = send(context, "direct:retry");
+                assertEquals(failures == 2, result.isFailed());
+                var actions = llm.requests.stream().filter(x -> x.passType() == LlmPassType.ACTION).toList();
+                assertEquals(2, actions.size());
+                assertFalse(actions.getFirst().jobId().equals(actions.getLast().jobId()));
+                assertEquals(actions.getFirst().prompt(), actions.getLast().prompt());
+            }
+        }
+    }
+
     private static Exchange send(DefaultCamelContext context, String uri) {
         return context.createProducerTemplate().request(uri, TackComponentContractTest::seedRun);
     }
@@ -662,6 +689,10 @@ class TackComponentContractTest {
                     if (store.get(agentRunId) == null) {
                         projections.record(exchange, "AGENT_RUN_STARTED");
                     }
+                    if (llm.requests.size() <= llm.rejectFirst) {
+                        exchange.getMessage().setBody(LlmJobResult.rejectedBeforeClaim(job, "commit failed"));
+                        return;
+                    }
                     projections.recordLlmStarted(exchange);
                     if (llm.failConsolidation && "thought-exit".equals(job.metadata().get("primitive"))) {
                         exchange.getMessage().setBody(LlmJobResult.failed(job, "test-model", "consolidation unavailable", "", Instant.now()));
@@ -688,6 +719,7 @@ class TackComponentContractTest {
         private final List<LlmJobEnvelope> requests = new ArrayList<>();
         private final Function<LlmJobEnvelope, String> response;
         private Function<LlmJobEnvelope, LlmJobResult.ProviderDiagnostics> provider = job -> null;
+        private int rejectFirst;
         private boolean failConsolidation;
         private boolean interruptedAction;
         private ActionEvidence evidence;

@@ -298,7 +298,11 @@ class LlmRouteFrameworkRouteTest {
             assertTrue(kafka.sentTopics().isEmpty());
 
             emitWorkerRequest(kafka, json, () -> {});
-            assertEquals(LlmJobStatus.SUCCEEDED, replies.await(queued.jobId(), 100).status());
+            assertTrue(kafka.sentTopics().isEmpty());
+            assertEquals(LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM,
+                    replies.await(queued.jobId(), 100).failureKind());
+            emitWorkerRequest(kafka, json, () -> {});
+            assertTrue(kafka.sentTopics().isEmpty());
         }
     }
 

@@ -27,7 +27,7 @@ public record LlmJobResult(
         return status == LlmJobStatus.SUCCEEDED && passType == LlmPassType.ACTION && rawResponse == null;
     }
 
-    public enum FailureKind { EMPTY_RESPONSE, TRANSIENT_PROVIDER }
+    public enum FailureKind { EMPTY_RESPONSE, TRANSIENT_PROVIDER, REJECTED_BEFORE_CLAIM }
 
     public record ProviderDiagnostics(String finishReason, Integer inputTokens, Integer outputTokens,
                                       Integer totalTokens, String details) {
@@ -50,6 +50,10 @@ public record LlmJobResult(
     public static LlmJobResult succeeded(LlmJobEnvelope job, String model, String content, String rawResponse,
                                          Instant startedAt, ProviderDiagnostics provider) {
         return result(job, LlmJobStatus.SUCCEEDED, model, content, rawResponse, startedAt, null, provider, null);
+    }
+
+    public static LlmJobResult rejectedBeforeClaim(LlmJobEnvelope job, String reason) {
+        return failed(job, null, reason, null, Instant.now(), null, FailureKind.REJECTED_BEFORE_CLAIM);
     }
 
     public static LlmJobResult failed(LlmJobEnvelope job, String model, String error, String rawResponse,

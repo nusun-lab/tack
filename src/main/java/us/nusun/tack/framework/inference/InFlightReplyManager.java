@@ -3,6 +3,9 @@ package us.nusun.tack.framework.inference;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +39,27 @@ public class InFlightReplyManager {
         }
         pending.claimed = true;
         return true;
+    }
+
+    // A second delivery can fail its commit while the first delivery owns an active tool loop.
+    // Settle only an unclaimed registration, under the same lock as claim and timeout withdrawal.
+    synchronized boolean rejectUnclaimed(LlmJobEnvelope job, String reason) {
+        Pending pending = replies.get(job.jobId());
+        if (pending == null || pending.claimed || pending.result.isDone()) {
+            return false;
+        }
+        var result = LlmJobResult.rejectedBeforeClaim(job, reason);
+        return pending.result.complete(new Reply(result, ActionEvidence.EMPTY));
+    }
+
+    public record Outstanding(UUID jobId, String agentRunId, boolean claimed, long ageMs) {}
+
+    public synchronized List<Outstanding> outstanding() {
+        Instant now = Instant.now();
+        return replies.entrySet().stream().filter(e -> !e.getValue().result.isDone())
+                .map(e -> new Outstanding(e.getKey(), e.getValue().agentRunId, e.getValue().claimed,
+                        Duration.between(e.getValue().registeredAt, now).toMillis()))
+                .toList();
     }
 
     public LlmJobResult await(UUID jobId, long timeoutMs) throws Exception {
@@ -110,6 +134,7 @@ public class InFlightReplyManager {
     record Reply(LlmJobResult result, ActionEvidence evidence) {}
 
     private static final class Pending {
+        private final Instant registeredAt = Instant.now();
         private final String agentRunId;
         private final CompletableFuture<Reply> result = new CompletableFuture<>();
         private boolean claimed;

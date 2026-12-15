@@ -37,10 +37,26 @@ public class AgentRunRoute extends RouteBuilder {
                     Object input = exchange.getMessage().getBody();
                     AgentRunRequest request = input instanceof AgentRunRequest typed
                             ? typed : mapper.convertValue(input, AgentRunRequest.class);
+                    exchange.setProperty("singleRunRequest", request);
                     return List.of(request);
                 })
                 .to("direct:start-agent-runs")
-                .setBody(simple("${body[0]}"));
+                .setBody(exchange -> {
+                    var request = exchange.getProperty("singleRunRequest", AgentRunRequest.class);
+                    exchange.removeProperty("singleRunRequest");
+                    var handles = exchange.getMessage().getBody(List.class);
+                    if (!handles.isEmpty()) {
+                        return handles.getFirst();
+                    }
+                    var mission = exchange.getProperty("mission", Mission.class);
+                    var parent = exchange.getProperty("agentRun", AgentRun.class);
+                    return new AgentRunHandle(null, mission.id(), parent == null ? null : parent.id(),
+                            request.personaId(), request.routineId(), request.subroutineId(), "declined");
+                })
+                .filter(simple("${body.status} == 'declined'"))
+                    .log(LoggingLevel.WARN, "Staffing declined for ${body.personaId}. Check active coverage "
+                            + "and latest status. Only completed roles take reactivateAfter.")
+                .end();
 
         from("direct:start-agent-runs")
                 .routeId("start-agent-runs")

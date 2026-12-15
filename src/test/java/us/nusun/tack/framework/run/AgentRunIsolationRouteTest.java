@@ -344,6 +344,44 @@ class AgentRunIsolationRouteTest {
     }
 
     @Test
+    void failedRoleDeclinesReactivationAndAllowsExactlyOneConcurrentReplacement() throws Exception {
+        var manager = FrameworkFixtures.projectionManager(FrameworkFixtures.projectionStore());
+        var store = new AgentRunStore();
+        var kafka = new StubKafkaComponent();
+        var routines = new RoutineCatalog(List.of(routine("test/child", "direct:test-child")));
+        FrameworkFixtures.set(manager, "routines", routines);
+        var mission = new Mission("test", "Build", List.of(), "active", Instant.now());
+        var request = new AgentRunRequest(FrameworkFixtures.PERSONA_A, "test/child", Map.of());
+        try (var context = context(manager, routines, store, kafka, "agent-run-isolation-test")) {
+            context.start();
+            var template = context.createProducerTemplate();
+            var failed = requestStaff(context, template, mission, List.of(request)).getFirst().agentRunId();
+            store.getRun(failed).status(AgentRun.STATUS_FAILED);
+            var declined = template.request("direct:start-agent-run", exchange -> {
+                exchange.setProperty("mission", mission);
+                exchange.setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, true);
+                exchange.getMessage().setBody(new AgentRunRequest(request.personaId(), request.routineId(),
+                        null, Map.of(), failed));
+            });
+            assertNull(declined.getException());
+            assertEquals("declined", declined.getMessage().getBody(AgentRunHandle.class).status());
+            assertEquals(1, kafka.sentTopics().size());
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                var start = new java.util.concurrent.CyclicBarrier(2);
+                java.util.concurrent.Callable<Integer> replace = () -> {
+                    start.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    return requestStaff(context, template, mission, List.of(request)).size();
+                };
+                var first = pool.submit(replace);
+                var second = pool.submit(replace);
+                assertEquals(1, first.get() + second.get());
+            }
+            assertEquals(1, store.activeRunCount(mission.id()));
+            assertEquals(2, kafka.sentTopics().size());
+        }
+    }
+
+    @Test
     void optInStaffingKeepsCompletedRolesAndSeparatesConcurrentMissions() throws Exception {
         ProjectionStore store = FrameworkFixtures.projectionStore();
         AgentRunProjectionManager manager = FrameworkFixtures.projectionManager(store);

@@ -66,8 +66,12 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader("directorRoster", method("missionRosterService",
-                            "rosterView(${exchangeProperty.mission.id}, 'active', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
+                            "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
+                            Mission history, newest first. Only accepted, scheduled and running roles cover work.
+                            Replace a failed required role promptly unless a newer run covers it. A failed QA
+                            leaves verification uncovered. Failed engineering leaves its PRs or merges uncovered.
+                            A failed PO leaves acceptance uncovered. Use staffing for these gaps.
                             Current AgentRuns:
                             ${header.directorRoster}
 
@@ -140,7 +144,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Staff unmet responsibilities from the mission and current evidence. Consider what each missing
                         teammate can start in parallel while other work is in flight. List teammates who can begin
                         useful work immediately before those preparing for later milestones.
-                        Account for running and completed teammates. Select whole-mission routines.
+                        Check the latest run per persona. Select whole-mission routines.
+                        Replace a FAILED teammate with an ordinary request containing only personaId and routineId.
+                        Never set reactivateAfter for failed or active runs. A declined request starts nobody.
+                        Check history again for a newer run before retrying.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing. For pending Developer or QA
                         PRs, select the Architect's whole-mission routine when no Architect is active. Use the
