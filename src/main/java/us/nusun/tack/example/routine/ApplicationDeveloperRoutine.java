@@ -106,7 +106,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         """))
                 .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
-                .to("tack:thought-exit?name=dev-implementation-focus");
+                .to("tack:thought-exit?name=dev-implementation-focus")
+                .to("direct:dev-focus-refresh");
 
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
@@ -309,12 +310,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Verify incoming prerequisites
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
-                        To-do plus assignment is the complete PM handoff. Claim the selected to-do task using update_task_status.
+                        Before claiming source work read catalog-info.yaml on main using get_file_contents.
+                        Require kind: Component with this provided API. If absent, kind: API, wrong System or
+                        unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
+                        Otherwise claim the assigned to-do task using update_task_status.
                         If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one assigned actionable defect or story now selected in-progress? Answer yes for
+                        Is one assigned actionable defect or story now selected in-progress? Answer no when
+                        behavior work lacks a verified kind: Component repo, including an API repo. Answer yes for
                         active normal implementation/recovery or explicit topology investigation. An open PR waiting only
                         on integration is not actionable implementation, but it does not make another assigned to-do
                         ineligible. Answer no only when no actionable in-progress or eligible assigned to-do source unit exists.
@@ -380,7 +385,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Open the verified implementation repository. Check its Git origin and read
                                         `git show origin/main:catalog-info.yaml` to verify kind: Component and the expected
                                         System and provided API. A kind: API entry identifies the contract repository.
-                                        For a repository mismatch, record the observed kind for PM and return to orientation.
+                                        For a repository mismatch, stop immediately. Report the kind to PM and return
+                                        to orientation. Never adapt a different application's scaffold or code an API repo.
                                         Use git status and git diff to recover work after a tool-pass limit. If a source path fails,
                                         run git ls-files from the checkout root to find the actual path. Preserve useful edits in place.
                                         Checkpoint them on the local task branch before any reset or replacement of the checkout.
@@ -424,7 +430,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .end()
                                     .choice()
                                         .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
+                                            .setProperty("devImplementationStepProgress", constant(false))
                                         .when(or(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
                                                 exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
                                             .setProperty("devImplementationMadeProgress", constant(true))

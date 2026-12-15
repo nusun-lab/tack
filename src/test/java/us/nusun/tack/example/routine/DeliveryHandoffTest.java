@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class DeliveryHandoffTest {
     @ParameterizedTest
-    @CsvSource({"gitea.pull_request_write,true", "github.merge_pull_request,true", "gitea.pull_request_read,false"})
+    @CsvSource({"gitea__pull_request_write,true", "github__merge_pull_request,true", "gitea__pull_request_read,false"})
     void integrationWritesTriggerPublicationReconciliation(String tool, boolean check) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
@@ -84,7 +84,7 @@ class DeliveryHandoffTest {
                 for (String tool : List.of("fetch-template-metadata", "execute-template")) {
                     var result = producer.request("direct:architect-after-submission", exchange ->
                             exchange.setProperty("lastSuccessfulTools",
-                                    List.of("developer-hub.scaffolder-mcp-extras." + tool)));
+                                    List.of("developer_hub__scaffolder-mcp-extras." + tool)));
                     assertFalse(result.isFailed());
                     assertEquals(tool.equals("execute-template"), result.getProperty("observed", false, Boolean.class));
                 }

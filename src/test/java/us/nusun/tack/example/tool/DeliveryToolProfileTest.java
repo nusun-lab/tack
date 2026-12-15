@@ -30,6 +30,23 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void planningRecordsScopeAndSeparateActivitiesVerifyTheRepositoryBeforeAssignmentAndClaim() {
+        var profiles = new DeliveryManagementToolProfile(kaneo, scm, hub).toolProfiles();
+        var plan = profiles.stream().filter(p -> DeliveryManagementToolProfile.PLANNING.equals(p.id())).findFirst().orElseThrow();
+        var assign = profiles.stream().filter(p -> DeliveryManagementToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
+        assertTrue(plan.allowsTool("kaneo", "create_task"));
+        assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
+        for (String tool : new String[]{"update_task_status", "update_task_assignee"}) {
+            assertFalse(plan.allowsTool("kaneo", tool));
+            assertTrue(assign.allowsTool("kaneo", tool));
+        }
+        var claim = new EngineeringWorkToolProfile(kaneo, scm).toolProfiles().getFirst();
+        assertTrue(claim.allowsTool("gitea", "get_file_contents"));
+        assertTrue(assign.allowsTool("gitea", "get_file_contents"));
+        assertFalse(claim.allowsTool("gitea", "pull_request_write"));
+    }
+
+    @Test
     void submittingObservingAndAuthoringHaveDistinctCapabilities() {
         var submit = profile(DeveloperHubToolProfile.GOLDEN_PATHS);
         var outcome = profile(DeveloperHubToolProfile.TASK);

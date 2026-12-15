@@ -128,6 +128,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           closure of assigned work. While a provider Story or QA work is pending, stay available
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
+                        Missing Component entities are the reason to provision. Do not wait for them to appear
+                        before submission. DEV conducts independent API reviews even while waiting for a service.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         If the product interface already exists in source, diagnose publication before authoring anew.
                         When a pending GitOps change has just been checked, choose another useful focus or wait.
@@ -404,8 +406,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-after-integration")
                 .routeId("architect-after-integration")
                 .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && tools.stream().anyMatch(tool -> tool.toString().endsWith(".pull_request_write")
-                                || tool.toString().endsWith(".merge_pull_request")))
+                        && tools.stream().anyMatch(tool -> tool.toString().equals("gitea__pull_request_write")
+                                || tool.toString().equals("github__merge_pull_request")))
                     .to("direct:architect-focus-publication")
                 .end();
 

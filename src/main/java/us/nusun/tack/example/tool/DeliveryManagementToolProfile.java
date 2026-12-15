@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class DeliveryManagementToolProfile implements ToolProfileProvider {
     public static final String ID = "delivery-management";
+    public static final String PLANNING = "delivery-planning";
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
@@ -27,9 +28,16 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(developerHub.addCatalogRead(ToolProfile.builder(ID))
-                .mcpServer(kaneo.definition())
+        return List.of(planning(PLANNING).build(), developerHub.addCatalogRead(planning(ID))
                 .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.deliveryReads())
+                .allowTools(KaneoMcpServer.ID, "update_task_status", "update_task_assignee")
+                .build());
+    }
+
+    private ToolProfile.Builder planning(String id) {
+        return ToolProfile.builder(id)
+                .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -44,16 +52,12 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "create_task",
                         "create_label",
                         "update_task",
-                        "update_task_status",
-                        "update_task_assignee",
                         "create_task_relation",
                         "create_task_comment",
                         "delete_task_relation")
-                .allowTools(scm.id(), scm.deliveryReads())
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION + RepositoryWritingGuidance.DISCOVERY + """
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION + """
                         - Keep dependencies acyclic. Repair a relation only after reading its exact ID, direction, and
                           downstream consequences. Verify the corrected graph before promoting work.
-                        """)
-                .build());
+                        """);
     }
 }

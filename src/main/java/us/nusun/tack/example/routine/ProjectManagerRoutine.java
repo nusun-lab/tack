@@ -233,8 +233,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
                         For each ready provider, promote its existing planned Story instead of creating a
                         replacement. A ready to-do Epic is sufficient even before activation. For behavior work,
-                        get the System ref from the
-                        verified API's spec.system or an Architect handoff. Query the exact System with verbose=true
+                        get the System ref from the verified API's spec.system or an Architect handoff. Query the exact System with verbose=true
                         and follow its hasPart Component relation. Match the provided API and record that Component's
                         annotated implementation repository. An API catalog entry and its Maven POM identify the contract
                         repository. A repository with catalog-info.yaml kind: API cannot own provider code.
@@ -255,7 +254,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Focused planning across ready and active Epics: exact Epic, Story, dependency, and repository locators,
+                        Plan behavior and dependencies only. Preserve exact Epic and Story IDs,
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
@@ -276,27 +275,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
                         in-progress Epic when the contracts and owning repository are ready.
-                        Plan independently usable behavior in the scaffolded provider. Group operations that share state
-                        and need to be exercised together. Track the Architect's System, API publication, Component and
-                        automated deployment with their native platform receipts. Use Stories for product behavior and
-                        repairs of verified platform failures. Keep contract authoring, review and publication with
-                        ARCH. Verify existing work before assigning a repair. DEV owns provider behavior. Keep test
-                        execution in QA's Tests and acceptance on the PO's Epic. Avoid duplicate handoff Stories.
-                        Create each Story planned with its story label and one subtask relation from the Epic. Describe the
-                        behavior. Use the verified API's spec.system or the Architect's System ref when ownership is unknown.
-                        Query that System with verbose=true and follow hasPart to the Component that provides the API.
-                        Record the Component's annotated repository when verified. Keep ownership undecided while it is pending.
-                        Add incoming blocks relations only for real prerequisites.
-                        Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
-                        technical/topology question, prepare a bounded investigation Story naming the source boundaries, affected
-                        tasks, exact question and expected findings. Route unresolved product intent to PO.
-                        DEV owns all application behavior including clients and the UI. ARCH owns integration. Keep future
-                        Stories planned. Once evidence, dependencies and ownership are settled, assign and promote the first
-                        executable Story beneath a to-do Epic with no prepared or started executable Story. Reuse and repair
-                        partially prepared Stories. Leave further queue replenishment to active flow. Reuse the persistent
-                        Kaneo assignee and verify assignment before promoting, regardless of AgentRun presence.
-                        """ + engineeringIdentities))
-                .to("tack:act?id=pm-planning&toolProfile=" + DeliveryManagementToolProfile.ID);
+                        This activity has Kaneo only. Use Component names and product acceptance criteria,
+                        never guess repository locators. Create unassigned planned Stories with story labels
+                        and subtask relations beneath the Epic. Verify each relationship once. Add blocks
+                        only for genuine dependencies. Reuse existing tickets. No assignment or status changes
+                        here. Report Story IDs and intended Component names for active-flow to verify later.
+                        """))
+                .to("tack:act?id=pm-planning&toolProfile=" + DeliveryManagementToolProfile.PLANNING);
 
         from("direct:pm-focus-coordination")
                 .routeId("pm-focus-coordination")

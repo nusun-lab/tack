@@ -39,6 +39,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                         "update_task_status",
                         "create_task_comment")
                 .allowTools(scm.id(), scm.pullRequestReads())
+                .allowTool(scm.id(), "get_file_contents")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
                         + RepositoryWritingGuidance.DISCOVERY)
                 .build());
