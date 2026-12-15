@@ -1,6 +1,7 @@
 package us.nusun.tack.framework.inference;
 
 import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -40,13 +41,24 @@ final class ToolTranscriptCompaction {
         int projectedTokens = rawTokens;
         int omitted = 0;
         int target = (int) (budget * 9L / 10);
+        // Long tool loops can exceed the budget even without any result payloads. Drop old
+        // reasoning first, keeping the actual tool requests, IDs, arguments and observations.
+        for (int i = 0; i < raw.size() && projectedTokens > target; i++) {
+            if (raw.get(i) instanceof AiMessage ai && ai.hasToolExecutionRequests() && ai.thinking() != null) {
+                var withoutThinking = ai.toBuilder().thinking(null).build();
+                projected.set(i, withoutThinking);
+                projectedTokens -= estimator.estimateTokenCountInMessage(ai)
+                        - estimator.estimateTokenCountInMessage(withoutThinking);
+            }
+        }
+        projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
         for (Candidate candidate : candidates(raw, estimator)) {
-            projected.set(candidate.index(), candidate.notice());
-            omitted++;
-            projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
             if (projectedTokens <= target) {
                 break;
             }
+            projected.set(candidate.index(), candidate.notice());
+            omitted++;
+            projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
         }
         if (projectedTokens > budget) {
             throw new ContextBudgetExceededException(budget, projectedTokens);

@@ -288,10 +288,19 @@ public class OpenShellGrpcClient {
 
     public SandboxExecResult exec(String sandboxName, String command, String workdir) {
         Sandbox sandbox = requireReady(sandboxName);
-        ExecSandboxRequest request = ExecSandboxRequest.newBuilder()
+        String script = EXEC_ENVIRONMENT + command;
+        var builder = ExecSandboxRequest.newBuilder();
+        // OpenShell limits each argument to 32 KiB. Read a large script in full before
+        // running it so programs reading stdin cannot consume later commands.
+        if (script.getBytes(StandardCharsets.UTF_8).length > 32_768) {
+            builder.addAllCommand(List.of("/bin/sh", "-lc", "script=$(cat) || exit 1; eval \"$script\""))
+                    .setStdin(com.google.protobuf.ByteString.copyFromUtf8(script));
+        } else {
+            builder.addAllCommand(List.of("/bin/sh", "-lc", script));
+        }
+        ExecSandboxRequest request = builder
                 .setSandbox(sandbox.getMetadata().getName())
                 .setWorkspaceScope(WORKSPACE_SCOPE)
-                .addAllCommand(List.of("/bin/sh", "-lc", EXEC_ENVIRONMENT + command))
                 .putAllEnvironment(sandboxEnvironment())
                 .setWorkdir(workdir == null || workdir.isBlank() ? "/sandbox" : workdir)
                 .setExecutionTimeout(com.google.protobuf.Duration.newBuilder().setSeconds(execTimeoutSeconds))

@@ -81,6 +81,19 @@ import static us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport.SCH
 
 class SandboxAdmissionTest {
     @Test
+    void dispatchesLargeUtf8HeredocOnceWithPipefailAndNoStdinLeakage() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.sandbox = Sandbox.newBuilder().setMetadata(ObjectMeta.newBuilder().setId("s-1").setName("sandbox"))
+                .setStatus(SandboxStatus.newBuilder().setPhase(SandboxPhase.SANDBOX_PHASE_READY)).build();
+        try (var fixture = new Fixture(gateway, 10)) {
+            var script = "cat >/dev/null\ncount=$(wc -c <<'EOF'\n" + "雪".repeat(12000)
+                    + "\nEOF\n)\ntest \"$count\" -eq 36001 || exit 1\n(exit 7) | tail -n 1";
+            assertEquals(7, fixture.openshell.exec("sandbox", script, "/sandbox").exitCode());
+            assertEquals(1, gateway.commands.get());
+        }
+    }
+
+    @Test
     void retriesWorkspaceLookupBeforeDispatchButNeverRetriesAnAmbiguousExecution() throws Exception {
         Gateway gateway = new Gateway();
         gateway.sandbox = Sandbox.newBuilder().setMetadata(ObjectMeta.newBuilder().setId("s-1").setName("sandbox"))
@@ -641,7 +654,13 @@ class SandboxAdmissionTest {
                     return;
                 }
                 try {
-                    int exitCode = new ProcessBuilder(request.getCommandList()).start().waitFor();
+                    assertTrue(request.getCommandList().stream().allMatch(arg ->
+                            arg.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 32768));
+                    Process process = new ProcessBuilder(request.getCommandList()).start();
+                    try (var input = process.getOutputStream()) {
+                        request.getStdin().writeTo(input);
+                    }
+                    int exitCode = process.waitFor();
                     send(response, ExecSandboxEvent.newBuilder().setExit(ExecSandboxExit.newBuilder().setExitCode(exitCode)).build());
                 } catch (IOException | InterruptedException failure) {
                     response.onError(failure);
