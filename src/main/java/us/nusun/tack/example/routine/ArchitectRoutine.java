@@ -206,7 +206,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         comments before merging. If missing, return the PR link, head and review request and wait.
                         A changed head needs a new review. Address requested changes on the same PR.
                         Inspect main. Hold the System API wiring PR until the authored contract is merged and verified.
-                        Empty paths are a draft. For initial API review use the PR head's local Spectral result.
+                        Empty paths are a draft even when lint succeeds. Author the complete document and run the
+                        pinned Spectral command first. Diagnose only reported validation errors. Use the PR head's
+                        local Spectral result for initial review.
                         When the status is pending with zero checks, verify actual required branch rules.
                         The publication PipelineRun can only start after the System wiring merges. Keep System
                         and API names short enough for the webhook DNS label.

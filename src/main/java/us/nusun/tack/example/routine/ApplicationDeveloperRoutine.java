@@ -52,17 +52,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
-                            - contract-review: independently review an Architect-authored API PR before publication.
-                              This is actionable even with no assigned Story or provider. Prioritize a new or changed head.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: nothing else is actionable, including when provisioning is still in progress or a blocker has been reported.
-                            Orientation reads evidence. Verify source access during implementation when a task is ready.
+                            Orientation reviews API PRs and records the decision on the Epic. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "reconcile,contract-review,implementation,coordination,refresh,complete,wait")
+                            + "reconcile,implementation,coordination,refresh,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -93,20 +91,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus");
 
-        from("direct:dev-focus-contract-review")
-                .routeId("dev-focus-contract-review")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the mission Epic and the Architect's API PR. Inspect the diff and file at the exact head.
-                        Check operations, schemas, examples, status and media types against each product scenario.
-                        Check the author's Spectral receipt for that revision. Publication runs after wiring.
-                        Record one independent review on the Epic via create_task_comment with owner/repo#PR, full
-                        head SHA, approve or request changes, and specific findings. Recheck the head before posting.
-                        Reuse a review of the same head unless evidence changed. Leave integration to the Architect.
-                        This review does not satisfy any separate SCM branch protection requirement.
-                        """))
-                .to("tack:act?id=dev-contract-review&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID)
-                .to("direct:dev-work-closeout-no-source");
-
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
@@ -136,23 +120,28 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Reuse the verified mission project and Kaneo identity. Use whoami with {} if identity is unknown.
                         Before provider delivery, check the mission API repository for an open specification PR,
                         even without an assigned Story. Use its exact repository from the mission or verified channel.
-                        Read the Epic comments for your review of this head. Report a missing review as actionable.
-                        After reviewing, recheck only for head changes until merge. Report requested changes to ARCH.
+                        The System wiring PR is separate. Review the API PR that changes specification.yaml.
+                        If the current head lacks your Epic review, complete it in this activity. Read the actual
+                        diff, file at head and Spectral receipt. Compare operations, schemas, examples, statuses and
+                        media types with the Epic. Recheck the head and Epic comments. Use create_task_comment
+                        on the Epic once with owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES.
+                        Review is complete only when your comment exists for that head. A changed head needs fresh
+                        review. Leave all merges to ARCH and honor the source host's separate approval requirements.
                         Read list_tasks with the verified projectId and your assigneeId. For an in-review Story check
                         its exact PR for merge or feedback. Route pending code review to ARCH only. Check a handoff
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
                         concrete retest evidence requires more repair. For an assigned to-do Story or Defect, verify its
                         label and prerequisites. Report it as ready to claim when those and repository ownership are
-                        verified. Work selection claims it through Kaneo before source work.
+                        verified. The generated provider starts on main. An empty provider PR list is normal.
+                        You open the implementation PR. Work selection claims the Story before source work.
                         For a ready work item that names a repository, check its catalog-info.yaml for the Component,
                         System and provided API. For a known Component ref, query its exact kind and name with verbose=true
                         to get its relationships and annotated repository. When ownership is missing, use the verified API's
                         spec.system or the Architect's System ref. Query that exact System with verbose=true and follow the
                         hasPart Component relation. Report a verified owner to PM for a planned Story.
-                        Return as soon as the task and ownership are verified. Inspect the contract and implementation
-                        files during the source-write activity.
+                        Once task and ownership are verified, leave implementation to the source-write activity.
                         """))
-                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ASSIGNMENTS_ID);
+                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID);
 
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")

@@ -12,7 +12,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
-    public static final String DEVELOPER_ASSIGNMENTS_ID = "developer-assignment-reads";
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
@@ -37,20 +36,23 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
-                developerAssignments(), readonly(CONTRACT_REVIEW_ID)
-                        .allowTool(KaneoMcpServer.ID, "create_task_comment").build());
+                developerReview());
     }
 
-    private ToolProfile developerAssignments() {
-        return developerHub.addCatalogRead(ToolProfile.builder(DEVELOPER_ASSIGNMENTS_ID))
+    private ToolProfile developerReview() {
+        return developerHub.addCatalogRead(ToolProfile.builder(CONTRACT_REVIEW_ID))
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search", "get_project", "list_tasks",
-                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
-                .allowTools(scm.id(), "get_file_contents", "pull_request_read", "list_pull_requests")
+                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments",
+                        "create_task_comment")
+                .allowTools(scm.id(), scm.pullRequestReads())
+                .allowTool(scm.id(), "get_file_contents")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_thread", "get_channel_messages")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS)
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + """
+                        Use create_task_comment only for the independent API review on the mission Epic.
+                        """)
                 .build();
     }
 

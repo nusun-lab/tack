@@ -1,7 +1,11 @@
 package us.nusun.tack.example.tool;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.Model;
+import org.apache.camel.model.ToDefinition;
 import org.junit.jupiter.api.Test;
+import us.nusun.tack.example.routine.ApplicationDeveloperRoutine;
 import us.nusun.tack.framework.tool.ToolProfile;
 
 import java.util.Optional;
@@ -51,11 +55,20 @@ class DeliveryToolProfileTest {
     }
 
     @Test
-    void developerReviewCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() {
+    void developerOrientationCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() throws Exception {
         var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
         var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
                 .findFirst().orElseThrow();
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine());
+            var route = context.getCamelContextExtension().getContextPlugin(Model.class)
+                    .getRouteDefinition("dev-orientation");
+            var action = assertInstanceOf(ToDefinition.class, route.getOutputs().getLast());
+            assertEquals("tack:act?id=dev-orientation&toolProfile=" + review.id(), action.getUri());
+        }
         assertTrue(review.allowsTool("gitea", "pull_request_read"));
+        assertTrue(review.allowsTool("gitea", "get_file_contents"));
+        assertTrue(review.allowsTool("kaneo", "list_task_comments"));
         assertTrue(review.allowsTool("kaneo", "create_task_comment"));
         assertFalse(review.allowsTool("gitea", "pull_request_write"));
         assertFalse(review.allowsTool("kaneo", "update_task_status"));

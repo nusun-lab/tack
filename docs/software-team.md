@@ -83,7 +83,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |
-| `developer-contract-review` | Developer reads the API PR and records the assessment on the Epic. No merge or task status writes. |
+| `developer-contract-review` | Developer checks assignments, reads the API PR and records the assessment on the Epic in the same activity. No merge or task status writes. |
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
 | `product-ownership`, `product-epic-work`, `product-new-epic` | PO acceptance, refinement, defect triage and Epic creation |
