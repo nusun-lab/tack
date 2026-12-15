@@ -147,6 +147,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
                         the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
                         while repository provisioning, channel access and delivery staffing are pending.
+                        Cover the complete user journey in one Epic when it is one product. Decide all authority
+                        and identity rules now before moving to to-do. For a display-name reservation product
+                        define whose name authorizes each cancellation and handoff, how names compare, what the
+                        browser must show, and how stale, concurrent and unauthorized requests leave state intact.
+                        State explicit Given/When/Then examples. Do not defer these decisions to implementation.
                         Leave optional enhancements out.
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
@@ -192,7 +197,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
                         in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
                         yourself or record acceptance yet. Only deferred nonblocking Defects may remain planned.
-                        Require deployed request and response evidence on the integrated build for service behavior.
+                        Check every required user journey against actual child coverage, including the UI and
+                        cross-service interactions. For a browser require QA's real clicks, observed UI changes and
+                        network results. For reservations require a rejected old operation after replacement with
+                        both services still consistent. Require deployed request and response evidence per build.
                         A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
                         Match the QA result to the published API version, deployed source and image digest. For a
                         reviewed contract verify the independent Epic review and merge order. If evidence is missing,

@@ -30,6 +30,23 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void submittingObservingAndAuthoringHaveDistinctCapabilities() {
+        var submit = profile(DeveloperHubToolProfile.GOLDEN_PATHS);
+        var outcome = profile(DeveloperHubToolProfile.TASK);
+        var author = profile(DeveloperHubToolProfile.CONTRACT);
+        var publication = profile(DeveloperHubToolProfile.PUBLICATION);
+        for (var p : new ToolProfile[]{outcome, author, publication}) {
+            assertFalse(p.allowsTool("developer-hub", "scaffolder-mcp-extras.execute-template"));
+        }
+        assertTrue(outcome.allowsTool("developer-hub", "scaffolder-mcp-extras.get-scaffolder-task-logs"));
+        assertFalse(submit.allowsTool("sandbox", "sandbox_exec"));
+        assertFalse(submit.allowsTool("gitea", "pull_request_write"));
+        assertTrue(author.allowsTool("sandbox", "sandbox_exec"));
+        assertTrue(author.allowsTool("gitea", "pull_request_write"));
+        assertFalse(publication.allowsTool("gitea", "pull_request_write"));
+    }
+
+    @Test
     void provisioningSeparatesDraftAndPinnedProviderAndPreservesCredentialGuard() {
         String platform = DeveloperHubToolProfile.GOLDEN_PATHS;
         String provider = DeveloperHubToolProfile.PROVIDER;

@@ -42,6 +42,9 @@ public class SoftwareTeamSandboxAccess implements SandboxNetworkAccess {
         if (!applications.isBlank()) {
             rules.add(rule("lab_applications", "/usr/bin/curl", rest(applications, 443)
                     .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)));
+            // The sandbox's headless browser uses the same HTTPS application scope.
+            rules.add(rule("browser_applications", "/tmp/chromium", rest(applications, 443)
+                    .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)));
         }
         if (!registry.isBlank()) {
             URI service = URI.create(registry);

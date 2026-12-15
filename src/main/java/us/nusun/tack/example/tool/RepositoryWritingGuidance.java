@@ -12,8 +12,10 @@ public final class RepositoryWritingGuidance {
                 Keep all OpenAPI examples schema-valid. Put malformed requests in negative tests.
                 %s
                 Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml
-                on the exact proposed document. Fix errors before submission. Record the command, result and
-                validated commit in the PR. A structural OpenAPI check alone misses invalid example data.
+                on the exact proposed document. Fix errors. Commit, then run the same check on clean HEAD,
+                printing git rev-parse HEAD with the exit code, error and warning counts. Copy that receipt
+                from output. Re-read the PR after push to confirm the same head. Distinguish local lint
+                from later Tekton validation. Warnings alone do not require rejection.
                 """.formatted(check).stripTrailing();
     }
 

@@ -133,6 +133,8 @@ public class PrimitiveExecutor {
                     "FAILED", false, 0);
         }
         run.apply(result);
+        exchange.setProperty("lastSuccessfulTools", evidence.results().stream()
+                .map(item -> item.toolName()).filter(java.util.Objects::nonNull).distinct().toList());
         exchange.setProperty("act." + request.id() + ".interrupted", toolResult.actionInterrupted());
         exchange.setProperty("act." + request.id() + ".outcome", result.outcome());
         exchange.setProperty("act." + request.id() + ".durableProgress", result.durableProgress());

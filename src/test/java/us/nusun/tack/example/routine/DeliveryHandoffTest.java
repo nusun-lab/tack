@@ -11,12 +11,38 @@ import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.run.AgentRunStore;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class DeliveryHandoffTest {
+    @Test
+    void submittedTemplateMovesToObservationButMetadataReadDoesNot() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-submission")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-focus-task").setProperty("observed", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (String tool : List.of("fetch-template-metadata", "execute-template")) {
+                    var result = producer.request("direct:architect-after-submission", exchange ->
+                            exchange.setProperty("lastSuccessfulTools",
+                                    List.of("developer-hub.scaffolder-mcp-extras." + tool)));
+                    assertFalse(result.isFailed());
+                    assertEquals(tool.equals("execute-template"), result.getProperty("observed", false, Boolean.class));
+                }
+            }
+        }
+    }
+
     @Test
     void directorChecksHandoffsOnlyAfterThreeConsecutiveWaits() throws Exception {
         try (var context = new DefaultCamelContext()) {

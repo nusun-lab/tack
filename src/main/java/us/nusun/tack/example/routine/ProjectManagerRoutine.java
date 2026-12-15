@@ -64,7 +64,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         implementation/test queues, defects, dependencies, PR consequences, blockers, and handoffs. PM's
                         primary responsibility is keeping delivery work coherent, assigned, and executable.
                         """))
-                .to("tack:thought-enter?name=pm-root&maxTokens=450")
+                .to("tack:thought-enter?name=pm-root&maxTokens=850")
                 .to("direct:pm-bootstrap")
                 .filter(exchangeProperty("act.pm-bootstrap.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:pm-focus-onboarding")
@@ -82,10 +82,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Compare the current roster with the last verified members. Prioritize this when a teammate
                               has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - active-flow: repair a verified ownership or dependency issue, seed the first executable Story for a
-                              to-do Epic with no assigned Story, or replenish an engineer's queue. Count tasks labeled story.
-                            - planning: the repository map is established and an existing Product Owner Epic needs Story
-                              coverage, reconciliation after a recorded PO decision, or a technical investigation.
+                            - planning: as soon as a PO Epic is ready, cover ALL required behavior with planned
+                              Stories including later components and UI. Repositories can be pending.
+                            - active-flow: promote a planned Story whose owner is now verified, resolve a real
+                              dependency or route new review evidence. Avoid repeated status audits and nudges.
                             - documentation: the mission requires a project guide and it is missing or stale.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
                               Route contract PR review to DEV on the Epic and provider review and all merges to ARCH.
@@ -229,14 +229,18 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Promote planned Stories only when prerequisites are done and persistent ownership is verified.
                         The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
-                        Seed only the first Story beneath a to-do Epic. For behavior work, get the System ref from the
+                        For each ready provider, promote its existing planned Story instead of creating a
+                        replacement. A ready to-do Epic is sufficient even before activation. For behavior work,
+                        get the System ref from the
                         verified API's spec.system or an Architect handoff. Query the exact System with verbose=true
                         and follow its hasPart Component relation. Match the provided API and record that Component's
                         annotated implementation repository. An API catalog entry and its Maven POM identify the contract
                         repository. Keep the Story planned with ownership undecided when the provider is pending.
                         Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
-                        to-do, in-progress, in-review or done Story already satisfies that seed. Do not create Stories to
-                        repeat completed golden-path provisioning. Verify relation ID, direction and impact before repairing
+                        to-do, in-progress, in-review or done Story covers its own scope. Keep unrelated planned
+                        work visible. The Architect handles contract and scaffolding through the platform directly.
+                        Never assign a manual bootstrap of an empty repo. For failed scaffolding retain the failed
+                        task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
                         a bad edge. Archive obsolete Stories with a reason when warranted.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
                         """ + engineeringIdentities))
@@ -259,7 +263,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
-                        A pending provider keeps behavior planned. Avoid placeholder provisioning Stories.
+                        In this activity cover the full journey before promotion. Create planned behavior Stories
+                        even when the provider does not yet exist. One per backend, plus browser behavior explicitly
+                        in its serving backend Story or a separate UI Story. Include cross-service tests, concurrency
+                        and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
+                        provisioning, wiring or build observation. ARCH handles those prerequisites directly.
+                        Do not block development on downstream acceptance, QA, another Story's Done state or an
+                        in-progress Epic when the contracts and owning repository are ready.
                         Plan independently usable behavior in the scaffolded provider. Group operations that share state
                         and need to be exercised together. Track the Architect's System, API publication, Component and
                         automated deployment with their native platform receipts. Use Stories for product behavior and
@@ -274,7 +284,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Verify the graph remains acyclic and repair incorrect relations with evidence. For an unresolved
                         technical/topology question, prepare a bounded investigation Story naming the source boundaries, affected
                         tasks, exact question and expected findings. Route unresolved product intent to PO.
-                        Prepare independent slices for DEV (component work) and ARCH (system or cross-component work). Keep future
+                        DEV owns all application behavior including clients and the UI. ARCH owns integration. Keep future
                         Stories planned. Once evidence, dependencies and ownership are settled, assign and promote the first
                         executable Story beneath a to-do Epic with no prepared or started executable Story. Reuse and repair
                         partially prepared Stories. Leave further queue replenishment to active flow. Reuse the persistent

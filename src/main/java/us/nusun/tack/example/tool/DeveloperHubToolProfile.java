@@ -17,6 +17,10 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
     public static final String PROVIDER = "developer-hub-provider";
 
+    public static final String TASK = "developer-hub-task";
+    public static final String CONTRACT = "developer-hub-contract";
+    public static final String PUBLICATION = "developer-hub-publication";
+    private static final String TASK_LOGS = "scaffolder-mcp-extras.get-scaffolder-task-logs";
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
@@ -42,22 +46,28 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addReads(ToolProfile.builder(ID)).build(),
-                provisioning(GOLDEN_PATHS), provisioning(PROVIDER));
+                provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
+                delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
+                delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
+                        .allowTools(scm.id(), scm.authoringTools()).build(),
+                observations.addTo(delivery(PUBLICATION)).allowTool("sandbox", "sandbox_exec").build());
     }
 
     private ToolProfile provisioning(String id) {
-        return observations.addTo(addReads(ToolProfile.builder(id)))
-                .mcpServer(scm.definition())
-                .allowTools(scm.id(), scm.provisioningTools())
-                .allowTools(scm.id(), scm.mergeTools())
-                .mcpServer(kaneo.definition())
-                .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks", "get_task", "list_task_comments")
-                .mcpServer(mattermost.definition())
-                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_by_name", "post_message")
-                .allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
-                .allowTool("sandbox", "sandbox_exec")
+        return delivery(id).allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
                 .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
                 .build();
+    }
+
+    private ToolProfile.Builder delivery(String id) {
+        return addReads(ToolProfile.builder(id))
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.deliveryReads())
+                .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "list_workspaces", "list_projects", "search", "list_tasks",
+                        "get_task", "list_task_comments")
+                .mcpServer(mattermost.definition())
+                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_by_name", "post_message");
     }
 
     private String templateRejection(String id, String arguments) {
@@ -85,7 +95,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                     return "Create the draft without specificationFile. Submit the contract through a reviewed API PR.";
                 }
             } else if (!"system-golden-path".equals(template)) {
-                return "For a Component, verify publication and the registry download, then choose provider.";
+                return "Return the receipt now. Only the provider activity submits a Component.";
             }
             return null;
         } catch (JsonProcessingException | IllegalArgumentException invalid) {

@@ -54,7 +54,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus from current evidence.
-                            - reconcile: your in-review Story has merged or received feedback, or new evidence
+                            - reconcile: this supplies update_task_status even though orientation lacks it.
+                              Choose it immediately if your in-review Story has merged or received feedback, or new evidence
                               contradicts a Done Story. Choose this after merge even if no further coding is needed.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the provider Component and its repository are verified.
@@ -77,8 +78,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
+                .to("direct:dev-reconcile-assignment")
+                .to("direct:dev-work-closeout-no-source");
+
+        from("direct:dev-reconcile-assignment")
+                .routeId("dev-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Check your in-review tasks with list_tasks, get_task and list_task_comments.
                         Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
+                        If none needs action, exit without writing. Suppress repeated handoffs.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
                         For a merged Story, match each criterion to the integrated change and checks. When verified,
@@ -88,8 +96,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
                         to implementation on the next cycle. A missing write tool here is not a SCM denial.
                         """))
-                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
-                .to("direct:dev-work-closeout-no-source");
+                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID);
 
         from("direct:dev-focus-implementation")
                 .routeId("dev-focus-implementation")
@@ -97,7 +104,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         One assigned Story or Defect. Keep its exact ticket and title paired with the parent outcome,
                         the concrete acceptance criteria, and which are proven or still open. Preserve branch, PR and blockers.
                         """))
-                .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=450")
+                .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus");
 
@@ -123,26 +130,35 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
-                .delay(120000)
-                .to("direct:dev-orientation");
+                .delay(60000)
+                .to("direct:dev-focus-refresh");
 
         from("direct:dev-focus-refresh")
                 .routeId("dev-focus-refresh")
-                .to("direct:dev-orientation");
+                .to("direct:dev-orientation")
+                .filter(exchangeProperty("act.dev-task-evidence-update.outcome").isNotNull())
+                    .to("direct:dev-reconcile-assignment")
+                .end();
 
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified mission project and Kaneo identity. Use whoami with {} if identity is unknown.
-                        Before provider delivery, check the mission API repository for an open specification PR,
+                        Check every mission API repository for an open specification PR, including the next API
+                        while another provider is under development. Prioritize a pending independent review,
                         even without an assigned Story. Use its exact repository from the mission or verified channel.
                         The System wiring PR is separate. Review the API PR that changes specification.yaml.
                         If the current head lacks your Epic review, complete it in this activity. Read the actual
                         diff, file at head and Spectral receipt. Compare operations, schemas, examples, statuses and
                         media types with the Epic. Recheck the head and Epic comments. Use create_task_comment
                         on the Epic once with owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES.
+                        Compare each validated SHA with the actual head. Request correction for inaccurate receipts.
+                        Allow reported warnings when policy permits. Check dependent operations have compatible IDs.
+                        State changes on an existing reservation must target that reservation even after replacement.
                         Review is complete only when your comment exists for that head. A changed head needs fresh
                         review. Leave all merges to ARCH and honor the source host's separate approval requirements.
+                        Orientation lacks source and status tools by design. Route a merged Story to reconcile and
+                        an eligible task to implementation. Only actual source-tool denials establish a blocker.
                         Read list_tasks with the verified projectId and your assigneeId. For an in-review Story check
                         its exact PR for merge or feedback. Route pending code review to ARCH only. Check a handoff
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
@@ -206,7 +222,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         and title paired with the parent outcome and concrete criteria. Keep the technical question,
                         branch/head/PR, validation, blockers and feedback.
                         """))
-                .to("tack:thought-enter?name=application-developer-routine&maxTokens=500");
+                .to("tack:thought-enter?name=application-developer-routine&maxTokens=900");
 
         from("direct:dev-application-developer-root-exit")
                 .routeId("dev-application-developer-root-exit")
@@ -322,7 +338,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
                             classification, branch/PR, source findings or topology result, feedback and blockers.
                             """))
-                    .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
+                    .to("tack:thought-enter?name=dev-implementation&maxTokens=700")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose how to advance the assigned Story or Defect from the verified task context.
                             - source: a behavior change with concrete acceptance criteria and a verified owning provider
@@ -389,33 +405,33 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         path segments and verify a client can follow the returned link.
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
-                                        Implement or repair one coherent slice in that checkout. Validate changed behavior locally, then
-                                        commit, push and create/update one PR. If validation fails, preserve the checkout and record the
-                                        exact failed check so the next pass can begin there. Avoid duplicate checkouts and PRs.
-                                        Use the ordinary feature-branch push and PR workflow. If the base repository denies a
-                                        contributor push, use a native fork of that exact repository and submit its branch as a PR.
-                                        Verify the fork's upstream. If its name is taken, choose a distinct fork name and preserve
-                                        the existing repository. Preserve the protected branch and leave provisioning to Architect.
-                                        For evidence-backed source-refresh feedback, recover the same task branch against
-                                        current origin/main when present, rerun relevant validation, and reuse the same open PR when
-                                        possible. If resolution requires incompatible product behavior, do not guess; leave concise
-                                        blocker evidence for Product Owner/PM. Do not create replacement
-                                        tasks or branches merely to advance workflow. If the complete slice already exists on
-                                        the integrated base, verify the exact commit and run required checks instead of creating an empty PR.
-                                        Before pushing or updating a PR, compare the actual diff and behavioral checks to those criteria.
-                                        Include lasting documentation where needed. In the PR, name which criteria the current head
-                                        demonstrates and which remain open.
-                                        Correct or accurately re-scope a mismatched existing PR; otherwise hold it and record the mismatch.
+                                        Implement a coherent slice and automated tests together. For dependent services use
+                                        a real HTTP client with a configurable URL (same namespace http://<component>:8080,
+                                        confirm the Service name). Use exact pinned schemas, propagate errors and change local
+                                        state only on successful downstream operations. Test with an isolated dependency locally.
+                                        Compare the expected reservation ID inside the same atomic transition that releases or
+                                        completes it. Exercise simultaneous contenders and stale requests after re-reservation.
+                                        If serving a UI, include it in the owning repo. Quarkus serves META-INF/resources/index.html.
+                                        Use same-origin routes for browser requests, expose actual server responses and errors,
+                                        and document the entry URL and control selectors. No local simulated data.
+                                        Commit the validated changes on the local task branch. Stop at a local checkpoint.
+                                        Report exact path, branch, HEAD, git status and test command/result. Packaging has a
+                                        separate source-write activity. On a test failure keep the checkout for repair.
                                         """))
                                     .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
+                                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
+                                        .to("direct:dev-package")
+                                    .end()
                                     .choice()
                                         .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
-                                        .when(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true))
+                                        .when(or(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
+                                                exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
                                             .setProperty("devImplementationMadeProgress", constant(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
                                     .end()
-                                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
+                                    .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                                            exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
                                         .setHeader(TackHeaders.PROMPT, constant("""
                                                 Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
                                                 Move it to in-review when the open PR matches its task scope and has relevant validation.
@@ -461,6 +477,22 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .end()
                     .to("tack:thought-exit?name=dev-implementation")
                 .end();
+
+        from("direct:dev-package")
+                .routeId("dev-package")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Package the selected task from its existing checkout. Read git status, HEAD, origin and
+                        diff against current main. Match validation and actual files to the task. If no validated
+                        change exists, return the specific next coding or test step without pushing. Reuse the
+                        existing branch and PR. If the work already merged, return the merge SHA.
+                        Push the validated feature branch and open or update one upstream PR. For contributor
+                        restrictions use the native fork tool and verified fork upstream. Push the same commit
+                        to the fork, then open upstream with head <login>:<branch>. Do not repeat a denied push.
+                        Include the task, covered criteria, remaining gaps, test command and counts in the PR.
+                        Verify the actual PR head and base. Return exact repository, PR, head and test evidence
+                        for the next Kaneo activity. A source failure requires the actual rejected operation.
+                        """))
+                .to("tack:act?id=dev-package&toolProfile=" + SourceControlWriteToolProfile.ID);
 
         from("direct:dev-work-closeout-no-source")
                 .routeId("dev-work-closeout-no-source")

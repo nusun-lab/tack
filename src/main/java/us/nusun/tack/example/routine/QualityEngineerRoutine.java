@@ -49,14 +49,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         owner/repo and test paths. Keep current Epic acceptance, Test and Defect locators, PRs,
                         behavioral evidence, execution limits and outstanding questions.
                         """))
-                .to("tack:thought-enter?name=qa-root&maxTokens=450")
+                .to("tack:thought-enter?name=qa-root&maxTokens=950")
                 .to("direct:qa-focus-test-planning")
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value QA focus.
                             - defect-retest: an in-progress defect has merged-fix evidence and needs QA retest.
-                            - defect-feedback: a test has reproducible product-failure evidence not already represented
+                            - defect-feedback: an implemented revision has reproducible product-failure evidence.
+                              A starter's expected example responses are never grounds for a Defect.
+                              Check for existing issues. File only new product failures not already represented
                               by an open defect.
                             - test-review: an assigned Test's PR changed state or requires source work after review.
                             - test-engineering: an assigned to-do/in-progress Test has actionable authoring or execution work.
@@ -109,6 +111,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         scenario and yourself assigned. If the Epic is missing, report the gap for the Product Owner.
                         State the observable product behavior. Use an HTTP method or path only when it comes from the
                         selected published contract. Leave protocol details for Test execution when the contract is unknown.
+                        Cover each service and the full cross-service workflow. Include competing writers, rejected
+                        self-requests, stale cancellation AND handoff after re-reservation, and actual browser use
+                        when requested. Plan the browser Test now even when implementation is pending.
                         Group scenarios sharing one endpoint, state and build into one executable Test with
                         separately identifiable expected results. Reconcile affected Tests with the Epic decision.
                         Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
@@ -142,7 +147,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         One QA test-engineering unit: exact Kaneo Test classification/owner, Epic Gherkin, system-repo
                         locator, branch/PR, current test evidence, execution limits, and concrete blocker.
                         """))
-                .to("tack:thought-enter?name=qa-test-engineering-focus&maxTokens=500")
+                .to("tack:thought-enter?name=qa-test-engineering-focus&maxTokens=950")
                 .to("direct:qa-test-engineering")
                 .to("tack:thought-exit?name=qa-test-engineering-focus");
 
@@ -163,7 +168,32 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:decide?id=qa-has-test-work&lane=low-pass")
                 .filter(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
-                    .to("direct:qa-test-behavior")
+                    .to("direct:qa-check-release")
+                .end();
+
+        from("direct:qa-check-release")
+                .routeId("qa-check-release")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Determine the delivery stage of this Test. For each required Component locate its
+                        behavior PR, merge SHA, actual successful build clone COMMIT, IMAGE_DIGEST, ready
+                        pod imageID and Route. Record API version from the pinned configuration.
+                        Use observed sources, including TaskRuns in the exact build namespace. A generated
+                        initial build only proves starter availability. A pending PR allows test preparation.
+                        A merged change with an older image needs rollout. Report which prerequisite is pending
+                        and return promptly. Never treat starter responses as an implementation defect.
+                        For independent local non-platform tests use their documented revision and runtime.
+                        """))
+                .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Is the intended implemented revision ready for this Test? For cross-service and browser
+                        checks require both implementations. Answer no for a starter, open PR or older deployment.
+                        """))
+                .to("tack:decide?id=qa-release-ready&lane=low-pass")
+                .choice()
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("yes"))
+                        .to("direct:qa-test-behavior")
+                    .otherwise()
+                        .delay(60000)
                 .end();
 
         from("direct:qa-test-behavior")
@@ -172,7 +202,23 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Prove the selected Test behavior against current integrated source. For CF-IDP, use OpenShift MCP
                         to verify the ready Deployment, image digest, source revision and admitted Route. If the Deployment
                         lacks the source-revision annotation, match the ready Pod image ID to IMAGE_DIGEST and
-                        clone COMMIT from the same successful build. A mock, sample response or 501 fails acceptance.
+                        clone COMMIT from the same successful build. Check starter startup and expected mock behavior
+                        separately. Only report unintended mocks as defects on an integrated implementation.
+                        Exercise both real services for cross-component tests. Capture actual requests, state before
+                        and after invalid operations, and any status mismatch. After a second reservation attempt
+                        the first reservation's delayed cancel and complete, then verify the new holder on both
+                        services and complete the intended handoff. Send competing requests concurrently.
+                        For a browser Test use sandbox_exec and a headless browser against the live HTTPS Route.
+                        In /sandbox/ui run npm install --fetch-retries=1 --fetch-timeout=25000 --ignore-scripts
+                        --no-audit --no-fund puppeteer-core@23.11.1
+                        @sparticuz/chromium@131.0.1 (create the directory first). Run a Node .cjs script with
+                        const p=require('puppeteer-core'), c=require('@sparticuz/chromium'); inside async use
+                        const browser=await p.launch({executablePath:await c.executablePath(),args:c.args.filter(
+                        a=>!a.startsWith('--disable-web-security')),headless:true,pipe:true}).
+                        Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
+                        fill actual controls, click buttons and assert visible results after each step. Inspect page
+                        HTML or repository for selectors. Close the browser. No mocked responses or direct API
+                        substitutes. If blocked preserve the browser error and leave this Test open.
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected
                         writes leave prior state unchanged. Compare actual status, response Content-Type and body
                         with the pinned contract for each status. Record the exact media type. If the request schema
