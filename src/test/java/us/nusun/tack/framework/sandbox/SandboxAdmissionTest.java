@@ -183,6 +183,39 @@ class SandboxAdmissionTest {
     }
 
     @Test
+    void preparingASandboxDoesNotBlockAdmissionForAnotherMission() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.gatePreparation = true;
+        try (var fixture = new Fixture(gateway, 10);
+             var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = executor.submit(() -> fixture.admit(true));
+            gateway.readiness.awaitEntry();
+            var duplicate = executor.submit(() -> fixture.admit(true));
+            try {
+                var other = executor.submit(() -> fixture.camel.createProducerTemplate().request("direct:start-mission", exchange -> {
+                    exchange.getIn().setHeader("requestId", "other");
+                    exchange.getIn().setBody(new MissionRequest("Observe", List.of(
+                            new AgentRunRequest("observer", FrameworkFixtures.ROUTINE_A, Map.of()))));
+                }));
+                assertNull(other.get(2, TimeUnit.SECONDS).getException());
+                assertEquals(1, fixture.store.activeRunCount("other"));
+                assertTrue(fixture.store.runsByMission(fixture.mission.id()).isEmpty());
+                assertFalse(pending.isDone());
+                assertFalse(duplicate.isDone());
+            } finally {
+                gateway.readiness.release();
+                gateway.packages.release();
+                gateway.git.release();
+                gateway.maven.release();
+            }
+            assertNull(pending.get(5, TimeUnit.SECONDS).getException());
+            assertInstanceOf(IllegalArgumentException.class, duplicate.get(5, TimeUnit.SECONDS).getException());
+            assertEquals(1, fixture.store.activeRunCount(fixture.mission.id()));
+            assertEquals(2, fixture.kafka.sentTopics().size());
+        }
+    }
+
+    @Test
     void initialAndLaterAdmissionsWaitForReadinessPolicyAndGitAcrossTransientStatusLocks() throws Exception {
         for (boolean initial : List.of(true, false)) {
             Gateway gateway = new Gateway();
@@ -353,7 +386,8 @@ class SandboxAdmissionTest {
             FrameworkFixtures.set(openshell, "stub", OpenShellGrpc.newBlockingStub(channel));
 
             var developer = Persona.builder("developer").name("Developer").identity(platform, "test-token", "dev").build();
-            var personas = new PersonaCatalog(List.of(developer));
+            var observer = Persona.builder("observer").name("Observer").withoutSandbox().build();
+            var personas = new PersonaCatalog(List.of(developer, observer));
             var routines = new RoutineCatalog(List.of(AgentRunRouteTestSupport.routine(
                     FrameworkFixtures.ROUTINE_A, "direct:fixture-routine")));
             var projections = FrameworkFixtures.projectionManager(FrameworkFixtures.projectionStore());
