@@ -10,6 +10,8 @@ import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
@@ -19,6 +21,12 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ApplicationDeveloperRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/application-developer";
+
+    private final AgentRunStore runs;
+
+    public ApplicationDeveloperRoutine(AgentRunStore runs) {
+        this.runs = runs;
+    }
 
     @Override
     public List<RoutineDefinition> routines() { return List.of(routine()); }
@@ -46,7 +54,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus from current evidence.
-                            - reconcile: a task in review has a verified PR state change, or new evidence contradicts a Done Story.
+                            - reconcile: your in-review Story has merged or received feedback, or new evidence
+                              contradicts a Done Story. Choose this after merge even if no further coding is needed.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the provider Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
@@ -72,8 +81,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
-                        Before closing a Story, read its current acceptance criteria and match each to evidence from the
-                        integrated change and checks. If any criterion is missing or unproven, keep or return it to
+                        For a merged Story, match each criterion to the integrated change and checks. When verified,
+                        record the merge SHA and validation on your Story, use update_task_status to move it to done
+                        and read it back. PO waits for this before acceptance. If a criterion is missing, return it to
                         in-progress and record the gap. Move a merged Defect back to in-progress for QA retest and
                         record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
                         to implementation on the next cycle. A missing write tool here is not a SCM denial.
@@ -103,7 +113,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-complete")
                 .routeId("dev-focus-complete")
-                .setProperty("decision.application-developer-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:dev-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.application-developer-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")

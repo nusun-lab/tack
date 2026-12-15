@@ -67,13 +67,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .build();
     }
 
-    // Keep the integration owner available while the product owner is still assessing delivery.
-    static boolean productOwnerActive(AgentRunStore runs, String missionId) {
-        return runs.runsByMission(missionId).stream().anyMatch(run ->
-                ProductOwnerRoutine.ID.equals(run.routineId()) && run.subroutineId() == null
-                        && AgentRunStore.isActiveStatus(run.status()));
-    }
-
     @Override
     public void configure() {
         from("direct:architect-platform-discovery")
@@ -450,7 +443,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-complete")
                 .routeId("architect-focus-complete")
                 .choice()
-                    .when(exchange -> productOwnerActive(runs, exchange.getProperty("agentRun",
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
                         .to("direct:architect-focus-wait")
                     .otherwise()

@@ -9,6 +9,7 @@ import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
@@ -17,6 +18,11 @@ import java.util.List;
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/product-owner";
 
+    static boolean activeForMission(AgentRunStore runs, String missionId) {
+        return runs.runsByMission(missionId).stream().anyMatch(run ->
+                ID.equals(run.routineId()) && run.subroutineId() == null
+                        && AgentRunStore.isActiveStatus(run.status()));
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -56,8 +62,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             Choose exactly one highest-value Product Owner focus.
                             - defect-triage: a QA-created planned defect needs product validation, Epic association,
                               priority, or rejection with clarified test intent.
-                            - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
-                              acceptance decision.
+                            - acceptance: one in-progress Epic has all required Story and Test children done and
+                              evidence for a product decision. Wait for the assignee to reconcile in-review work.
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
                               lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
                               Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
@@ -182,8 +188,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Accept the selected in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
-                        Read subtask relations and the recorded product disposition. Deferred nonblocking Defects may remain
-                        planned. Require deployed request and response evidence on the integrated build for service behavior.
+                        Use get_task_relations on this Epic now. Check the targetTask status of each required subtask.
+                        If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
+                        in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
+                        yourself or record acceptance yet. Only deferred nonblocking Defects may remain planned.
+                        Require deployed request and response evidence on the integrated build for service behavior.
                         A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
                         Match the QA result to the published API version, deployed source and image digest. For a
                         reviewed contract verify the independent Epic review and merge order. If evidence is missing,

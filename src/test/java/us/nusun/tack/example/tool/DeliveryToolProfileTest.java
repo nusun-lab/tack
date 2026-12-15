@@ -6,6 +6,7 @@ import org.apache.camel.model.Model;
 import org.apache.camel.model.ToDefinition;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.example.routine.ApplicationDeveloperRoutine;
+import us.nusun.tack.framework.run.AgentRunStore;
 import us.nusun.tack.framework.tool.ToolProfile;
 
 import java.util.Optional;
@@ -60,7 +61,7 @@ class DeliveryToolProfileTest {
         var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
                 .findFirst().orElseThrow();
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new ApplicationDeveloperRoutine());
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
             var route = context.getCamelContextExtension().getContextPlugin(Model.class)
                     .getRouteDefinition("dev-orientation");
             var action = assertInstanceOf(ToDefinition.class, route.getOutputs().getLast());

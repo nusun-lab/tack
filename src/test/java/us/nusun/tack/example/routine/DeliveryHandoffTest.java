@@ -5,6 +5,8 @@ import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.model.Model;
 import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.run.AgentRunStore;
@@ -28,32 +30,34 @@ class DeliveryHandoffTest {
         }
     }
 
-    @Test
-    void earlyArchitectExitRoutesBackToObservationUntilProductOwnerFinishes() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"architect,architect", "dev,application-developer"})
+    void earlyEngineeringExitReturnsToObservationWhileProductOwnerIsActive(String role, String routine) throws Exception {
         var runs = new AgentRunStore();
         var po = new AgentRun("po", "here", "director", new AgentRunRequest("po", ProductOwnerRoutine.ID, Map.of()));
         runs.putRun(po);
         runs.putRun(new AgentRun("other", "elsewhere", "director",
                 new AgentRunRequest("po", ProductOwnerRoutine.ID, Map.of())));
-        var architect = new AgentRun("arch", "here", "director", new AgentRunRequest("arch", ArchitectRoutine.ID, Map.of()));
+        var engineer = new AgentRun(role, "here", "director", new AgentRunRequest(role, "software-team/" + routine, Map.of()));
 
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new ArchitectRoutine(runs, "domain", "docs", "rules"));
+            context.addRoutes(role.equals("dev") ? new ApplicationDeveloperRoutine(runs)
+                    : new ArchitectRoutine(runs, "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !route.getId().equals("architect-focus-complete")).toList());
+                    .filter(route -> !route.getId().equals(role + "-focus-complete")).toList());
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:architect-focus-wait").setProperty("observing", constant(true));
+                    from("direct:" + role + "-focus-wait").setProperty("observing", constant(true));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                String key = "decision.architect-mission-complete.result";
+                String key = "decision." + routine + "-mission-complete.result";
                 for (String status : new String[]{"accepted", "scheduled", "running", "complete"}) {
                     po.status(status);
-                    var result = producer.request("direct:architect-focus-complete", exchange -> {
-                        exchange.setProperty("agentRun", architect);
+                    var result = producer.request("direct:" + role + "-focus-complete", exchange -> {
+                        exchange.setProperty("agentRun", engineer);
                         exchange.setProperty(key, "no");
                     });
                     assertFalse(result.isFailed());
