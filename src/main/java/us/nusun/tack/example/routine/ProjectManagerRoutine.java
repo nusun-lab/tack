@@ -248,6 +248,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
                         a bad edge. Archive obsolete Stories with a reason when warranted.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
+                        A failed service package belongs to the implementation owner. Send the failed build
+                        to that Story for repair. Do not assign a deployment or image change to the Architect
+                        when no new image exists. Distinguish PR head SHA from merge commit in handoffs.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 

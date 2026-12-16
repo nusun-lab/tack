@@ -43,6 +43,30 @@ class DeliveryHandoffTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"ready,behavior", "failed,feedback"})
+    void failedReleaseRoutesToTheOwnerInsteadOfExecution(String state, String target) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-after-release")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-test-behavior").setBody(constant("behavior"));
+                    from("direct:qa-build-feedback").setBody(constant("feedback"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:qa-after-release", exchange ->
+                        exchange.setProperty("decision.qa-release-ready.result", state));
+                assertFalse(result.isFailed());
+                assertEquals(target, result.getMessage().getBody());
+            }
+        }
+    }
+
     @Test
     void initialWaitChecksForUnplannedScopeBeforeSleeping() throws Exception {
         var account = new PersonaAccounts.Account() {

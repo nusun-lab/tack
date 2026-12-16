@@ -428,7 +428,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
                         and applicable repository requirements. For provider code check tests against the pinned
-                        contract, including response media types and closed request schemas. Return gaps to the author.
+                        contract, including response media types and closed request schemas. A default test that
+                        calls another service on localhost must start its own fixture for the clean build pod.
+                        Return gaps to the author. For a QA PR check actual execution: synchronous curl calls
+                        in Promise.all are serial. Merge valid coverage before Test closure. Other Tests awaiting
+                        another Component are independent of this PR.
                         Apply actual CI and approval requirements and let the repository host
                         enforce repository policy.
                         For an Architect-authored API PR verify the approving Developer review on the mission

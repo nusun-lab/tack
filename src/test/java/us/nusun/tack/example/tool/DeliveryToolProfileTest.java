@@ -40,7 +40,15 @@ class DeliveryToolProfileTest {
             assertFalse(plan.allowsTool("kaneo", tool));
             assertTrue(assign.allowsTool("kaneo", tool));
         }
-        var claim = new EngineeringWorkToolProfile(kaneo, scm).toolProfiles().getFirst();
+        var work = new EngineeringWorkToolProfile(kaneo, scm, observer).toolProfiles();
+        var claim = work.getFirst();
+        var reconcile = work.stream().filter(p -> EngineeringWorkToolProfile.RECONCILE.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertFalse(claim.allowsTool("openshift", "resources_get"));
+        assertTrue(reconcile.allowsTool("openshift", "resources_get"));
+        assertTrue(reconcile.allowsTool("openshift", "pods_get"));
+        assertTrue(reconcile.allowsTool("kaneo", "update_task_status"));
+        assertFalse(reconcile.allowsTool("gitea", "pull_request_write"));
         assertTrue(claim.allowsTool("gitea", "get_file_contents"));
         assertTrue(assign.allowsTool("gitea", "get_file_contents"));
         assertFalse(claim.allowsTool("gitea", "pull_request_write"));

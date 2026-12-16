@@ -60,7 +60,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               A starter's expected example responses are never grounds for a Defect.
                               Check for existing issues. File only new product failures not already represented
                               by an open defect.
-                            - test-review: an assigned Test's PR changed state or requires source work after review.
+                            - test-review: reconcile a merged Test PR before rechecking an unchanged blocker.
+                              Also choose this for review feedback or closure without integration.
                             - test-engineering: an assigned to-do/in-progress Test has actionable authoring or execution work.
                             - test-planning: a non-planned test lacks QA ownership; a dependency-ready planned Test
                               can enter the executable queue; a Test needs QE-owned reset to to-do after PO rejected its
@@ -154,8 +155,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-engineering")
                 .routeId("qa-test-engineering")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find assigned Tests with in-progress or to-do filters. Select one Test or a few related cases
-                        that share setup. Skip integration-only waits. Verify the test label, Epic parent, Gherkin,
+                        Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
+                        ticket and ONLY its required components. Skip integration-only waits. Once selected,
+                        avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
                         owning repository and done prerequisites before claiming to-do. A ready Epic permits early test
                         authoring. A done Epic permits a clarified retest after PO rejects a related Defect and records
                         expected behavior. Use the dedicated status tool.
@@ -174,9 +176,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-check-release")
                 .routeId("qa-check-release")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Determine the delivery stage of this Test. For each required Component locate its
+                        Determine the stage of the one selected Test. For a single service ignore all other
+                        services and Tests. Resolve the System's actual development namespace from Domain
+                        configuration (often <system>-dev) and pass it to every OpenShift call. Locate its
                         behavior PR, merge SHA, actual successful build clone COMMIT, IMAGE_DIGEST, ready
-                        pod imageID and Route. Record API version from the pinned configuration.
+                        pod imageID and Route. Record Registry version from the implementation pom.xml,
+                        separately from specification info.version and pre-merge PR SHA.
                         Use observed sources, including TaskRuns in the exact build namespace. A generated
                         initial build only proves starter availability. A pending PR allows test preparation.
                         A merged change with an older image needs rollout. Report which prerequisite is pending
@@ -185,15 +190,36 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is the intended implemented revision ready for this Test? For cross-service and browser
-                        checks require both implementations. Answer no for a starter, open PR or older deployment.
+                        Classify the selected Test only. ready: all services needed by THIS Test are live
+                        at implemented revisions, even when another Test is blocked. failed: the current
+                        implementation build failed. pending: starter, unmerged implementation or rollout.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass")
+                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,pending")
+                .to("direct:qa-after-release");
+
+        from("direct:qa-after-release")
+                .routeId("qa-after-release")
                 .choice()
-                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("yes"))
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("ready"))
                         .to("direct:qa-test-behavior")
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("failed"))
+                        .to("direct:qa-build-feedback")
                     .otherwise()
                         .delay(60000)
+                .end();
+
+        from("direct:qa-build-feedback")
+                .routeId("qa-build-feedback")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Report this failed build to the implementation owner. Find the linked Story and
+                        check comments for the exact PipelineRun. Once per failure, record the failed step,
+                        namespace, PR, merge SHA, PipelineRun and affected Test on that Story. Ask the owner
+                        to reproduce in a clean checkout without other local services and submit a repair.
+                        Keep the Test open. Avoid duplicate notes and check other actionable work next.
+                        """))
+                .to("tack:act?id=qa-build-feedback&toolProfile=" + QualityManagementToolProfile.ID)
+                .filter(exchangeProperty("act.qa-build-feedback.durableProgress").isNotEqualTo(true))
+                    .delay(60000)
                 .end();
 
         from("direct:qa-test-behavior")
@@ -204,7 +230,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         lacks the source-revision annotation, match the ready Pod image ID to IMAGE_DIGEST and
                         clone COMMIT from the same successful build. Check starter startup and expected mock behavior
                         separately. Only report unintended mocks as defects on an integrated implementation.
-                        Exercise both real services for cross-component tests. Capture actual requests, state before
+                        For a single-service Test use only its own service. Exercise both real services for
+                        cross-component tests. Use curl over the sandbox proxy. For concurrent requests
+                        start separate curl processes before waiting, each writing its own response.
+                        execFileSync inside Promise.all serializes them. Verify overlaps and a single winner.
+                        Record exact Registry versions from the two Maven pins for cross-service results. Capture actual requests, state before
                         and after invalid operations, and any status mismatch. After a second reservation attempt
                         the first reservation's delayed cancel and complete, then verify the new holder on both
                         services and complete the intended handoff. Send competing requests concurrently.
@@ -241,6 +271,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
                         Reuse integrated automation that covers the behavior. Independent HTTPS execution plus
                         the integrated developer tests suffice unless automation is missing or explicitly required.
+                        Do not create a PR just to store evidence of an already automated case.
                         Add required coverage when it is missing.
                         Single-Component automation belongs in the Component. Genuine cross-component checks belong in
                         the System. Keep live tests opt-in for normal builds. Record the automation source or open PR.

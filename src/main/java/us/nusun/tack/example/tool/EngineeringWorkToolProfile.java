@@ -11,19 +11,27 @@ import java.util.List;
 public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public static final String ID = "engineering-work";
 
+    public static final String RECONCILE = "engineering-reconcile";
+
+    private final OpenShiftObservationToolProfile observer;
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
 
     @Inject
     public EngineeringWorkToolProfile(
-            KaneoMcpServer kaneo, ScmMcpServer scm) {
+            KaneoMcpServer kaneo, ScmMcpServer scm, OpenShiftObservationToolProfile observer) {
+        this.observer = observer;
         this.kaneo = kaneo;
         this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(work(ID).build(), observer.addTo(work(RECONCILE)).build());
+    }
+
+    private ToolProfile.Builder work(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
@@ -41,7 +49,6 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.pullRequestReads())
                 .allowTool(scm.id(), "get_file_contents")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
-                        + RepositoryWritingGuidance.DISCOVERY)
-                .build());
+                        + RepositoryWritingGuidance.DISCOVERY);
     }
 }

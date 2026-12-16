@@ -56,7 +56,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Choose the highest-priority actionable focus from current evidence.
                             - reconcile: this supplies update_task_status even though orientation lacks it.
                               Choose it immediately if your in-review Story has merged or received feedback, or new evidence
-                              contradicts a Done Story. Choose this after merge even if no further coding is needed.
+                              contradicts a Done Story. After merge reconcile the build. If still building, work another ready task or wait.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the provider Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
@@ -84,11 +84,21 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-reconcile-assignment")
                 .routeId("dev-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check your in-review tasks with list_tasks, get_task and list_task_comments.
+                        Check your in-review tasks and any assigned Story with reported build failure, including
+                        a recently closed one. Use list_tasks, get_task and list_task_comments.
                         Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
                         If none needs action, exit without writing. Suppress repeated handoffs.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
+                        For a merged CF-IDP service, check its PipelineRun in the actual development namespace
+                        (<system>-dev for dev unless configured otherwise). Specify namespace on every call.
+                        Match the clone TaskRun COMMIT to the merge, or to a later main containing the change.
+                        Missing or running build: leave in-review, check other work and revisit after progress.
+                        Failed package: record PipelineRun, revision and failed step once, return your Story to
+                        in-progress now. Next implementation activity reproduces with mvn -B clean verify
+                        without other services running.
+                        A merged PR with failed build requires a new fix PR from current main.
+                        Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
                         For a merged Story, match each criterion to the integrated change and checks. When verified,
                         record the merge SHA and validation on your Story, use update_task_status to move it to done
                         and read it back. PO waits for this before acceptance. If a criterion is missing, return it to
@@ -96,7 +106,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
                         to implementation on the next cycle. A missing write tool here is not a SCM denial.
                         """))
-                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID);
+                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE);
 
         from("direct:dev-focus-implementation")
                 .routeId("dev-focus-implementation")
@@ -313,7 +323,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Before claiming source work read catalog-info.yaml on main using get_file_contents.
                         Require kind: Component with this provided API. If absent, kind: API, wrong System or
                         unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
-                        Otherwise claim the assigned to-do task using update_task_status.
+                        Otherwise claim the assigned to-do task using update_task_status with in-progress.
                         If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
@@ -391,12 +401,18 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         run git ls-files from the checkout root to find the actual path. Preserve useful edits in place.
                                         Checkpoint them on the local task branch before any reset or replacement of the checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
+                                        Work from the smallest relevant excerpts. When a previous pass has already
+                                        inspected the contract, verify the affected operations and start writing code.
+                                        For UI work reuse existing backend handlers. Preserve the published paths.
                                         For CF-IDP, read the exact published API version from the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
                                         Run ordinary Maven goals and flags in the scoped checkout. Treat a contradiction
                                         with the work item as a PO/Architect question. Keep the Camel rest().openApi() binding.
                                         The stock starter mocks missing operations. Implement from("direct:<operationId>") for
                                         each assigned operation in the Component using the exact published operationId.
+                                        Keep missingOperation("mock") for unimplemented operations. Do not add rest().get()
+                                        or similar Rest DSL mappings alongside the contract: they can make contract paths
+                                        return 404. Use separate platform-http routes for extra UI proxy endpoints.
                                         Replace any placeholder for that operation. Test status, response Content-Type, body and
                                         state changes over HTTP. Match each declared media type, including application/hal+json
                                         when specified. Verify the actual response header after Camel binding. If JSON binding
@@ -414,12 +430,24 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Implement a coherent slice and automated tests together. For dependent services use
                                         a real HTTP client with a configurable URL (same namespace http://<component>:8080,
                                         confirm the Service name). Use exact pinned schemas, propagate errors and change local
-                                        state only on successful downstream operations. Test with an isolated dependency locally.
+                                        state only on successful downstream operations. Tekton runs mvn -B clean verify in
+                                        a fresh pod with no other application on localhost. Start a JDK HttpServer fixture
+                                        inside tests or use an injected fake. A live sibling integration test needs explicit
+                                        opt-in. Leave real two-service execution to deployed QA. Validate with the same Maven
+                                        command and no manually started servers. If a previous merge failed package, fix
+                                        the failure before continuing new work. Preserve real coverage in the default suite.
                                         Compare the expected reservation ID inside the same atomic transition that releases or
                                         completes it. Exercise simultaneous contenders and stale requests after re-reservation.
-                                        If serving a UI, include it in the owning repo. Quarkus serves META-INF/resources/index.html.
-                                        Use same-origin routes for browser requests, expose actual server responses and errors,
-                                        and document the entry URL and control selectors. No local simulated data.
+                                        For a browser Story serve the page and same-origin proxy through the owning service.
+                                        Camel OpenAPI can shadow static files and later routes. Put the HTML in
+                                        src/main/resources/META-INF/resources/index.html and serve it explicitly with
+                                        from("platform-http:/?httpMethodRestrict=GET").startupOrder(1), read the classpath
+                                        resource as bytes and set text/html. Give each extra platform-http route a distinct
+                                        early startupOrder(2), (3), ... before OpenAPI. Use {id} for a path parameter.
+                                        Read Exchange.HTTP_METHOD, HTTP_QUERY and path parameters from message headers.
+                                        Verify the HTML, proxy GET/POST and original API over HTTP together on a cold start.
+                                        Show real responses and errors. Document the entry URL and controls. Hand browser
+                                        execution to QA. Do not spend this coding pass installing browsers.
                                         Commit the validated changes on the local task branch. Stop at a local checkpoint.
                                         Report exact path, branch, HEAD, git status and test command/result. Packaging has a
                                         separate source-write activity. On a test failure keep the checkout for repair.
@@ -491,6 +519,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         diff against current main. Match validation and actual files to the task. If no validated
                         change exists, return the specific next coding or test step without pushing. Reuse the
                         existing branch and PR. If the work already merged, return the merge SHA.
+                        For a Maven service check that default tests can run in an empty build pod, including
+                        any test that calls localhost. Fix undeclared dependencies before submitting.
                         Push the validated feature branch and open or update one upstream PR. For contributor
                         restrictions use the native fork tool and verified fork upstream. Push the same commit
                         to the fork, then open upstream with head <login>:<branch>. Do not repeat a denied push.
