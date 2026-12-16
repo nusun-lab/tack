@@ -34,6 +34,11 @@ the site's normal deployment configuration.
 For a browser goal, verify the QA sandbox can install the [browser dependencies](../src/main/java/us/nusun/tack/example/routine/QualityEngineerRoutine.java),
 launch Chromium with the sandbox proxy and access the HTTPS application using trusted certificates.
 Exercise real controls and inspect the visible state and network results after each action.
+Some headless Chromium builds lack the OpenShell proxy CA. Prefer a trusted browser profile.
+If Chromium alone rejects that CA, the example allows a session-only certificate exception
+for its locally derived public key after curl verifies the Route. This relaxes Chromium checks
+for chains containing that key. Keep the session on the application and disclose the exception.
+Independently verify the journey with a normally trusted browser outside the sandbox.
 
 ## Start Tack
 

@@ -275,7 +275,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         const browser=await p.launch({executablePath:await c.executablePath(),args:c.args.filter(
                         a=>!a.startsWith('--disable-web-security')).concat(process.env.HTTPS_PROXY ?
                         ['--proxy-server='+process.env.HTTPS_PROXY] : []),headless:true,pipe:true}).
-                        Keep requests on the application Route. Use the sandbox proxy and trust its CA.
+                        Keep requests on the application Route. Verify the exact HTTPS URL with curl -fsS
+                        first. If Chromium alone reports ERR_CERT_AUTHORITY_INVALID behind OpenShell,
+                        verify the issuer is the OpenShell Sandbox CA. For this browser session only,
+                        derive its public key pin from the mounted CA, never from the remote server:
+                        openssl x509 -in /run/openshell-supervisor-ca/material/ca.crt -pubkey -noout |
+                          openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+                        Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
+                        Never use a blanket certificate exception. Report the scoped exception with QA evidence.
                         Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
                         fill actual controls, click buttons and assert visible results after each step. Inspect page
                         HTML or repository for selectors. Close the browser. No mocked responses or direct API
