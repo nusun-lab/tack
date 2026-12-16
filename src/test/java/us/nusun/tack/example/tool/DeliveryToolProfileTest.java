@@ -49,11 +49,18 @@ class DeliveryToolProfileTest {
 
     @Test
     void planningRecordsScopeAndSeparateActivitiesVerifyTheRepositoryBeforeAssignmentAndClaim() {
-        var profiles = new DeliveryManagementToolProfile(kaneo, scm, hub).toolProfiles();
+        var profiles = new DeliveryManagementToolProfile(kaneo, scm, hub, new ObjectMapper()).toolProfiles();
         var plan = profiles.stream().filter(p -> DeliveryManagementToolProfile.PLANNING.equals(p.id())).findFirst().orElseThrow();
         var assign = profiles.stream().filter(p -> DeliveryManagementToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
         assertTrue(plan.allowsTool("kaneo", "create_task"));
         assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
+        assertFalse(assign.allowsTool("kaneo", "create_task"));
+        String move = "{\"taskId\":\"id\",\"status\":\"%s\"}";
+        assertNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted("to-do")));
+        for (String state : java.util.List.of("in-progress", "in-review", "done")) {
+            assertNotNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted(state)));
+        }
+        assertNotNull(assign.argumentRejection("kaneo", "update_task_status", "{"));
         for (String tool : new String[]{"update_task_status", "update_task_assignee"}) {
             assertFalse(plan.allowsTool("kaneo", tool));
             assertTrue(assign.allowsTool("kaneo", tool));

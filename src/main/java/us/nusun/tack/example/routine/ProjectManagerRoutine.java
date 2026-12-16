@@ -97,7 +97,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
                             failed write. An empty Epic queue calls for Product Owner scope before Story planning.
                             Use the lifecycle columns verified in Kaneo. The PM owns Story planning, assignment and
-                            promotion. The Product Owner owns Epic status. Send staffing gaps to the Director.
+                            promotion to to-do. QA manages the Test queue including promotion and closure.
+                            The Product Owner owns Epic status. Send staffing gaps to the Director.
                             Prioritize actionable defects and existing executable work. Plan from a ready Epic while
                             onboarding proceeds unless its missing access blocks a specific handoff.
                             """))
@@ -228,7 +229,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         relevant Epic child relations. Stop after that intervention or report no action; skip a board-wide audit.
                         Keep independent DEV and ARCH ready buffers of roughly 2–3 to-do Stories where work exists. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
-                        Promote planned Stories only when prerequisites are done and persistent ownership is verified.
+                        Only move planned Stories to to-do when prerequisites are done and ownership is verified.
+                        Never claim or close another role's work, even with PASS evidence. Leave all Test edits
+                        and status changes to QA. If QA is executing the remaining Tests, wait. Report missing
+                        Story coverage for the planning activity. No extra tasks for platform prerequisites.
                         The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
                         For each ready provider, promote its existing planned Story instead of creating a
@@ -246,7 +250,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         work visible. The Architect handles contract and scaffolding through the platform directly.
                         Never assign a manual bootstrap of an empty repo. For failed scaffolding retain the failed
                         task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
-                        a bad edge. Archive obsolete Stories with a reason when warranted.
+                        a bad edge. Identify obsolete Stories and the reason for retirement in planning.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
                         A failed service package belongs to the implementation owner. Send the failed build
                         to that Story for repair. Do not assign a deployment or image change to the Architect

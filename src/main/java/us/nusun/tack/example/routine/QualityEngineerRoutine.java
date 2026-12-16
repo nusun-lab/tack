@@ -256,7 +256,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Execute before further investigation. Save calls for recording evidence and status.
                         Apply only the checks below that belong to this Test.
                         For a single-service Test use only its own service. Exercise both real services for
-                        cross-component tests. Use curl over the sandbox proxy. For concurrent requests
+                        cross-component tests. Use curl over the sandbox proxy. Use curl "$url" for GET.
+                        A bare GET argument becomes another URL. Inspect the exact command before
+                        attributing a failed check to the network. For concurrent requests
                         start separate curl processes before waiting, each writing its own response.
                         execFileSync inside Promise.all serializes them. Verify overlaps and a single winner.
                         Record exact Registry versions from the two Maven pins for cross-service results. Capture actual requests, state before
