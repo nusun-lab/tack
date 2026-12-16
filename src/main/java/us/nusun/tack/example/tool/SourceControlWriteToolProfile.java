@@ -36,7 +36,18 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Advance the selected task in its existing component repository.
+                        Advance the selected task in its existing Component checkout. Verify origin against the
+                        Component catalog annotation. Keep the verified path, branch, HEAD and last test result.
+                        Use small edits and executable HTTP tests. Skip dependency bytecode, JAR searches and
+                        framework internals. Resolve uncertainty with a focused test against the running route.
+                        For Camel JSON handlers keep rest().openApi() and direct:operationId. To control parsing
+                        and errors, use restConfiguration().bindingMode(RestBindingMode.off) before the binding.
+                        Read the raw request as InputStream with an ObjectMapper configured with
+                        DeserializationFeature.FAIL_ON_TRAILING_TOKENS. Validate before mutation. Catch parse
+                        failures and return the contract error. Set HTTP status, declared Content-Type and
+                        writeValueAsString output explicitly. Verify filters, malformed and trailing inputs over HTTP.
+                        For downstream calls use the JDK HttpClient and the generated host setting. Test with
+                        a local fixture. Preserve actual Service access in production.
                         """ + contractPreflight)
                 .build());
     }

@@ -132,7 +132,7 @@ class DeliveryHandoffTest {
                         assertEquals("task-2", exchange.getProperty("selected"));
                         prompts.add(exchange.getMessage().getHeader(TackHeaders.PROMPT, String.class));
                         exchange.setProperty("act.dev-delivery-step.interrupted", true);
-                        exchange.setProperty("act.dev-delivery-step.toolBudgetExhausted", prompts.size() <= stops);
+                        exchange.setProperty("act.dev-delivery-step.budgetExhausted", prompts.size() <= stops);
                     });
                 }
             });
@@ -146,7 +146,7 @@ class DeliveryHandoffTest {
                 assertEquals(expected, prompts.size());
                 assertEquals("initial", prompts.getFirst());
                 assertFalse(prompts.stream().skip(1).anyMatch("initial"::equals));
-                assertEquals(stops >= expected, result.getProperty("act.dev-delivery-step.toolBudgetExhausted"));
+                assertEquals(stops >= expected, result.getProperty("act.dev-delivery-step.budgetExhausted"));
             }
         }
     }

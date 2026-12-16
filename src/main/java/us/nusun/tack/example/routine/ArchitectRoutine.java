@@ -153,7 +153,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A missing Component is ARCH provisioning work. Explicitly identify the next missing step:
                         API draft, authored review, System wiring, publication proof or Component submission.
                         Never issue a DEV handoff for an API repository.
-                        For a pending API PR check the Epic for the Developer's review of that PR head.
+                        Before declaring an API review pending, read list_task_comments on the known Epic
+                        and compare the verdict SHA to the open head. An earlier wait can be stale. Route
+                        an approved head to integration immediately, even if another provider is building.
                         For pending API publication, use tekton.dev/v1 PipelineRun and TaskRun only in
                         the verified System build namespace. Do not search infrastructure namespaces.
                         Use its TaskRun for a missing source revision. Return the publication status and evidence

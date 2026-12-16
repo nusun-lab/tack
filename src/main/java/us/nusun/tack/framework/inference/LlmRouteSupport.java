@@ -202,7 +202,7 @@ public class LlmRouteSupport {
             Exchange exchange) {
         var diagnostics = providerDiagnostics(exchange);
         if (rawResponse == null || rawResponse.isBlank()) {
-            String failure = "LLM response failure: reason=empty-final-content "
+            String failure = LlmJobResult.EMPTY_FINAL_CONTENT
                     + agentResponseContext(exchange, diagnostics);
             ChatMemory memory = exchange.getProperty(ActionEvidence.RAW_MEMORY_PROPERTY, ChatMemory.class);
             if (job.passType() != LlmPassType.ACTION || memory == null

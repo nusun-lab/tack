@@ -405,8 +405,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         run git ls-files from the checkout root to find the actual path. Preserve useful edits in place.
                                         Checkpoint them on the local task branch before any reset or replacement of the checkout.
                                         Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
-                                        Work from the smallest relevant excerpts. When a previous pass has already
-                                        inspected the contract, verify the affected operations and start writing code.
+                                        Start with a small test or one direct handler. Write it to disk before planning
+                                        the remaining operations. Keep each edit small enough to compile immediately.
                                         For UI work reuse existing backend handlers. Preserve the published paths.
                                         For CF-IDP, read the provider instructions near the top of the Component README if present.
                                         Check the exact published API version in the generated Maven configuration
@@ -420,10 +420,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         return 404. Use separate platform-http routes for extra UI proxy endpoints.
                                         Replace any placeholder for that operation. Test status, response Content-Type, body and
                                         state changes over HTTP. Match each declared media type, including application/hal+json
-                                        when specified. Verify the actual response header after Camel binding. If JSON binding
-                                        overwrites an explicit Exchange.CONTENT_TYPE, test restConfiguration() with
-                                        .dataFormatProperty("contentTypeHeader", "false") and set the declared header for each
-                                        response. Check error paths too. When the request
+                                        when specified. Check error paths too. When the request
                                         schema sets additionalProperties to false, reject unknown fields before storing data.
                                         Test missing, empty, wrong-type and extra fields and unchanged state after rejection.
                                         Test malformed JSON and trailing JSON over HTTP. Enforce one document before mutation
@@ -433,14 +430,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
                                         Implement a coherent slice and automated tests together. For dependent services use
-                                        a real HTTP client with a configurable URL (same namespace http://<component>:8080,
+                                        java.net.http.HttpClient with a configurable URL (same namespace http://<component>:8080,
                                         confirm the Service name). Use exact pinned schemas, propagate errors and change local
                                         state only on successful downstream operations. Tekton runs mvn -B clean verify in
                                         a fresh pod with no other application on localhost. Start a JDK HttpServer fixture
                                         inside tests or use an injected fake. See the generated README fixture. Inject a
                                         @TestHTTPResource URI and resolve("/path") to avoid double slashes.
-                                        A live sibling integration test needs explicit
-                                        opt-in. Leave real two-service execution to deployed QA. Validate with the same Maven
+                                        A live sibling integration test needs explicit opt-in. Leave real two-service
+                                        execution to deployed QA. Validate with the same Maven
                                         command and no manually started servers. If a previous merge failed package, fix
                                         the failure before continuing new work. Preserve real coverage in the default suite.
                                         Compare the expected reservation ID inside the same atomic transition that releases or
@@ -524,12 +521,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-code")
                 .to("direct:dev-code-pass")
                 .setProperty("devContinuations", constant(0))
-                .loopDoWhile(and(exchangeProperty("act.dev-delivery-step.toolBudgetExhausted").isEqualTo(true),
+                .loopDoWhile(and(exchangeProperty("act.dev-delivery-step.budgetExhausted").isEqualTo(true),
                         exchangeProperty("devContinuations").isLessThan(2)))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Continue the same selected task after the tool limit. Check the task is still yours
+                            Continue this task after the pass limit. Check the task is still yours
                             and confirm the recorded checkout, branch, HEAD and git status/diff. Use the last
-                            command result and completed edits. Resume the next edit or focused test directly.
+                            command result and completed edits. If no implementation edit occurred, change tactics:
+                            write the smallest handler or regression test now. Resume the edit or focused test
+                            directly. Do not spend this pass researching libraries or re-reading whole files.
                             Resolve uncertain writes by inspecting their effects. Never repeat a confirmed write.
                             If ownership or prerequisites changed, or a failure persists without a new approach,
                             stop with the precise blocker. Otherwise finish validation, commit locally and report

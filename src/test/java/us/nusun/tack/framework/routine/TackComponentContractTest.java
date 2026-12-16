@@ -4,6 +4,8 @@ import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import us.nusun.tack.framework.run.AgentRunProjection;
 import us.nusun.tack.framework.inference.LlmJobEnvelope;
 import us.nusun.tack.framework.inference.LlmJobResult;
@@ -197,14 +199,20 @@ class TackComponentContractTest {
         }
     }
 
-    @Test
-    void interruptedActionRetainsAnEarlierReceiptWithoutRepeatingTheAction() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"calls,STOP,true", "empty,LENGTH,true", "empty,STOP,false", "cycle,LENGTH,false"})
+    void interruptedActionRetainsAnEarlierReceiptWithoutRepeatingTheAction(
+            String cause, String finish, boolean budgetExhausted) throws Exception {
         String locator = "https://scm.example/supply/inventory/pulls/27";
         var performed = new AtomicInteger();
         var llm = new ScriptedLlm(job -> switch (job.passType()) {
             case ACTION -> {
                 performed.incrementAndGet();
-                yield new ToolCallBudgetExceededException(50, 50, 1).getMessage();
+                yield switch (cause) {
+                    case "calls" -> new ToolCallBudgetExceededException(50, 50, 1).getMessage();
+                    case "empty" -> "LLM response failure: reason=empty-final-content jobId=" + job.jobId();
+                    default -> "Tool cycle refused";
+                };
             }
             case SYNTHESIS -> {
                 assertTrue(job.prompt().contains("publish: Created " + locator));
@@ -224,6 +232,8 @@ class TackComponentContractTest {
             default -> throw new AssertionError("Unexpected pass " + job.passType());
         });
         llm.interruptedAction = true;
+        llm.provider = job -> job.passType() == LlmPassType.ACTION
+                ? new LlmJobResult.ProviderDiagnostics(finish, 400, 100, 500, null) : null;
         var receipts = new ArrayList<>(List.of(
                 ToolExecutionResultMessage.builder().id("created").toolName("publish")
                         .text("Created " + locator).isError(false).build(),
@@ -258,7 +268,7 @@ class TackComponentContractTest {
             assertEquals(1, performed.get());
             assertEquals("PARTIAL", result.getProperty("act.publish.outcome"));
             assertEquals(true, result.getProperty("act.publish.interrupted", Boolean.class));
-            assertEquals(true, result.getProperty("act.publish.toolBudgetExhausted", Boolean.class));
+            assertEquals(budgetExhausted, result.getProperty("act.publish.budgetExhausted", Boolean.class));
             assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
             assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
         }

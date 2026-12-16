@@ -29,9 +29,16 @@ public record LlmJobResult(
         return status == LlmJobStatus.SUCCEEDED && passType == LlmPassType.ACTION && rawResponse == null;
     }
 
-    public boolean toolBudgetExhausted() {
-        return actionInterrupted() && content != null
-                && content.startsWith(ToolLoopGuardChatMemory.ToolCallBudgetExceededException.PREFIX);
+    static final String EMPTY_FINAL_CONTENT = "LLM response failure: reason=empty-final-content ";
+
+    /** Distinguishes a pass limit from repeated tool cycles and other interruptions. */
+    public boolean budgetExhausted() {
+        if (!actionInterrupted() || content == null) {
+            return false;
+        }
+        return content.startsWith(ToolLoopGuardChatMemory.ToolCallBudgetExceededException.PREFIX)
+                || (content.startsWith(EMPTY_FINAL_CONTENT) && provider != null
+                        && "LENGTH".equals(provider.finishReason()));
     }
 
     public enum FailureKind { EMPTY_RESPONSE, TRANSIENT_PROVIDER, REJECTED_BEFORE_CLAIM }
