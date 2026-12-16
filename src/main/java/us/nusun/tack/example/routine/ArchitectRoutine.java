@@ -115,8 +115,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           A wired starter needs Developer implementation. Continue the remaining topology.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
-                        - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
-                          shows a completed Story still lacks required behavior.
+                        - reconcile: only a Story or Defect assigned to your own Kaneo account needs repair or
+                          closure. Merging a Developer PR leaves the Story with DEV. A missing review comment
+                          on a merged PR is no reason to take over that Story.
                         - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
                           needs a small integration adjustment. Own all merges. For your API PR require DEV's
                           independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
@@ -309,6 +310,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        First compare whoami with the current task assigneeId. If absent or different, stop
+                        without writing, including when PM requested review evidence. DEV alone closes its
+                        Stories. QA closes Tests and Defects. Use coordination for a requested review receipt.
                         Reconcile one ARCH-assigned Story or Defect using its exact SCM PR. Leave an open PR awaiting
                         merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
                         to in-progress. Before closing a Story after merge, read its current acceptance criteria and match

@@ -44,6 +44,38 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"ready,ready,1", "pending,pending,1", "rolling,ready,2", "rolling,rolling,2", "rolling,failed,2"})
+    void refreshesOnlyAnActiveRolloutOnceBeforeDisposition(String initial, String result, int expected)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-check-release")).toList());
+            var events = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-assess-release").process(exchange -> {
+                        assertEquals("test-7", exchange.getProperty("selected"));
+                        exchange.setProperty("decision.qa-release-ready.result", events.isEmpty() ? initial : result);
+                        events.add("check");
+                    });
+                    from("direct:qa-wait-rollout").process(exchange -> events.add("wait"));
+                    from("direct:qa-after-release").setBody(exchangeProperty("decision.qa-release-ready.result"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var outcome = producer.request("direct:qa-check-release", exchange ->
+                        exchange.setProperty("selected", "test-7"));
+                assertFalse(outcome.isFailed());
+                assertEquals(result, outcome.getMessage().getBody());
+                assertEquals(expected == 1 ? List.of("check") : List.of("check", "wait", "check"), events);
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"ready,behavior", "failed,feedback", "author,coverage"})
     void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {

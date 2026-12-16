@@ -356,6 +356,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
                             classification, repository, checkout path, branch/HEAD, edits and git status, last command
                             and outcome, unresolved failure and exact next step. Retain completed mutation receipts.
+                            A later successful build supersedes earlier retrieval or wrapper errors.
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=950")
                     .setHeader(TackHeaders.PROMPT, constant("""

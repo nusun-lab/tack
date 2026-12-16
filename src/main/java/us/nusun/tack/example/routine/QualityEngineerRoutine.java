@@ -80,7 +80,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Work from the most recent direct observations first. Coordination reports are leads for verification.
                             Read-only orientation can inspect readiness; Test execution separately supplies sandbox_exec.
-                            Choose test-engineering when a ready Test can use that execution path.
+                            Choose test-engineering to verify a merged implementation for a selected Test.
+                            The release activity can recover missing build evidence. A digest first observed
+                            after merge could already be the intended release. Never wait for a second rollout.
                             """))
                     .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,"
                             + "test-planning,epic-evidence,coordination,refresh,complete,wait")
@@ -93,9 +95,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Refresh one fact that can change the next QA action. Start from the known Test and exact links in
-                        working memory. If waiting on merge check just the PR. If waiting on rollout check only
-                        that Deployment. Reuse verified links, namespace, Route and completed checks. Stop on an
-                        unchanged dependency. Leave full build and image reconciliation to release assessment.
+                        working memory. For an open PR check its merge state. For merged work check the
+                        specific PipelineRun by name and its build-and-push TaskRun for IMAGE_DIGEST. Match
+                        against the ready Pod imageID. Never infer starter vs implementation from a Deployment
+                        alone. If the build finished or its result is uncertain, return the Test ID and merge SHA
+                        for test-engineering to reconcile the release now. One check per dependency, then stop.
                         Resolve an unknown deployment namespace from the System name and Domain environment
                         namespaceSuffix. Confirm against build-namespace if present. Use backstage.io/kubernetes-id
                         to locate the Deployment and Route. Supply the namespace explicitly on each observer call.
@@ -180,6 +184,19 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-check-release")
                 .routeId("qa-check-release")
+                .to("direct:qa-assess-release")
+                .filter(exchangeProperty("decision.qa-release-ready.result").isEqualTo("rolling"))
+                    .to("direct:qa-wait-rollout")
+                    .to("direct:qa-assess-release")
+                .end()
+                .to("direct:qa-after-release");
+
+        from("direct:qa-wait-rollout")
+                .routeId("qa-wait-rollout")
+                .delay(90000);
+
+        from("direct:qa-assess-release")
+                .routeId("qa-assess-release")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Determine the stage of the one selected Test. For a single service ignore all other
                         services and Tests. Resolve the System's actual development namespace from Domain
@@ -190,6 +207,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Use tekton.dev/v1 for both PipelineRun and TaskRun, with namespace specified.
                         Filter TaskRuns by label tekton.dev/pipelineRun=<exact PipelineRun name>. A generated
                         initial build only proves starter availability. A pending PR allows test preparation.
+                        Refresh any earlier running build. Read the build-and-push TaskRun IMAGE_DIGEST even
+                        if the Deployment looks unchanged. Distinguish release provenance by clone COMMIT.
+                        Replace stale assumptions with the actual digest match.
                         A merged change with an older image needs rollout. Report which prerequisite is pending
                         and return promptly. Never treat starter responses as an implementation defect.
                         Reuse integrated automated coverage from the linked Story or PR. Name the test source.
@@ -203,10 +223,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Classify the selected Test only. ready: all services needed by THIS Test are live
                         at implemented revisions, even when another Test is blocked. failed: the current
                         implementation build failed. author: specific required automated coverage is missing
-                        and can be written now. pending: starter, required PR or deployment still in progress.
+                        and can be written now. rolling: required PR merged, build or rollout in progress.
+                        pending: starter, open PR or other missing prerequisite.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,author,pending")
-                .to("direct:qa-after-release");
+                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,author,rolling,pending");
 
         from("direct:qa-after-release")
                 .routeId("qa-after-release")

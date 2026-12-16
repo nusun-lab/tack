@@ -255,6 +255,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
                         a bad edge. Identify obsolete Stories and the reason for retirement in planning.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
+                        A merged Developer Story belongs to DEV for build verification and closure. A missing
+                        optional host review comment after merge requires no follow-up.
                         A failed service package belongs to the implementation owner. Send the failed build
                         to that Story for repair. Do not assign a deployment or image change to the Architect
                         when no new image exists. Distinguish PR head SHA from merge commit in handoffs.
