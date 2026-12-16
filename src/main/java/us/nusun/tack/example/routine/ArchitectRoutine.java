@@ -146,7 +146,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        First count required backends versus actual kind: Component entities for this System.
+                        Retain verified System, API and Component refs, repositories and publication IDs. During
+                        provisioning compare required backends to confirmed Components. Check only the next gap.
+                        After provisioning, check open PRs in active delivery repositories and any new escalation,
+                        then stop. Revisit catalog or deployment only for a changed relationship or actual failure.
                         A missing Component is ARCH provisioning work. Explicitly identify the next missing step:
                         API draft, authored review, System wiring, publication proof or Component submission.
                         Never issue a DEV handoff for an API repository.

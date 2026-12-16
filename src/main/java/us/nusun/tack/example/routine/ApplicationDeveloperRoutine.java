@@ -149,16 +149,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-refresh")
                 .routeId("dev-focus-refresh")
-                .to("direct:dev-orientation")
-                .filter(exchangeProperty("act.dev-task-evidence-update.outcome").isNotNull())
-                    .to("direct:dev-reconcile-assignment")
-                .end();
+                .to("direct:dev-orientation");
 
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified mission project and Kaneo identity. Use whoami with {} if identity is unknown.
-                        Check every mission API repository for an open specification PR, including the next API
+                        Keep the project, self ID, verified Component map and approved contract heads. On refresh,
+                        check your assignment queue and the exact pending PR or handoff. Skip discovery for known
+                        owners. Once API reviews are merged, revisit them only for a new contract change.
+                        Check unreviewed mission APIs for an open specification PR, including the next API
                         while another provider is under development. Prioritize a pending independent review,
                         even without an assigned Story. Use its exact repository from the mission or verified channel.
                         The System wiring PR is separate. Review the API PR that changes specification.yaml.
@@ -354,9 +354,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("act.dev-delivery-step.interrupted", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
-                            classification, branch/PR, source findings or topology result, feedback and blockers.
+                            classification, repository, checkout path, branch/HEAD, edits and git status, last command
+                            and outcome, unresolved failure and exact next step. Retain completed mutation receipts.
                             """))
-                    .to("tack:thought-enter?name=dev-implementation&maxTokens=700")
+                    .to("tack:thought-enter?name=dev-implementation&maxTokens=950")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose how to advance the assigned Story or Defect from the verified task context.
                             - source: a behavior change with concrete acceptance criteria and a verified owning provider
@@ -436,7 +437,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         confirm the Service name). Use exact pinned schemas, propagate errors and change local
                                         state only on successful downstream operations. Tekton runs mvn -B clean verify in
                                         a fresh pod with no other application on localhost. Start a JDK HttpServer fixture
-                                        inside tests or use an injected fake. A live sibling integration test needs explicit
+                                        inside tests or use an injected fake. See the generated README fixture. Inject a
+                                        @TestHTTPResource URI and resolve("/path") to avoid double slashes.
+                                        A live sibling integration test needs explicit
                                         opt-in. Leave real two-service execution to deployed QA. Validate with the same Maven
                                         command and no manually started servers. If a previous merge failed package, fix
                                         the failure before continuing new work. Preserve real coverage in the default suite.
@@ -456,7 +459,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Report exact path, branch, HEAD, git status and test command/result. Packaging has a
                                         separate source-write activity. On a test failure keep the checkout for repair.
                                         """))
-                                    .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
+                                    .to("direct:dev-code")
                                     .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
                                         .to("direct:dev-package")
                                     .end()
@@ -515,6 +518,31 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .end()
                     .to("tack:thought-exit?name=dev-implementation")
                 .end();
+
+        // Stay in the selected task's thought until a normal report or a bounded return to selection.
+        from("direct:dev-code")
+                .routeId("dev-code")
+                .to("direct:dev-code-pass")
+                .setProperty("devContinuations", constant(0))
+                .loopDoWhile(and(exchangeProperty("act.dev-delivery-step.toolBudgetExhausted").isEqualTo(true),
+                        exchangeProperty("devContinuations").isLessThan(2)))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Continue the same selected task after the tool limit. Check the task is still yours
+                            and confirm the recorded checkout, branch, HEAD and git status/diff. Use the last
+                            command result and completed edits. Resume the next edit or focused test directly.
+                            Resolve uncertain writes by inspecting their effects. Never repeat a confirmed write.
+                            If ownership or prerequisites changed, or a failure persists without a new approach,
+                            stop with the precise blocker. Otherwise finish validation, commit locally and report
+                            task, path, branch, HEAD, status, changes, test results and remaining work. Leave
+                            push and PR creation to packaging.
+                            """))
+                    .to("direct:dev-code-pass")
+                    .setProperty("devContinuations", simple("${exchangeProperty.devContinuations}++", Integer.class))
+                .end();
+
+        from("direct:dev-code-pass")
+                .routeId("dev-code-pass")
+                .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID);
 
         from("direct:dev-package")
                 .routeId("dev-package")

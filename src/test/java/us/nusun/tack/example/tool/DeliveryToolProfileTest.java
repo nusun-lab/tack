@@ -125,6 +125,15 @@ class DeliveryToolProfileTest {
     @Test
     void developerOrientationCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() throws Exception {
         var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
+        var integration = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
+        assertTrue(integration.allowsTool("gitea", "get_file_contents"));
+        assertFalse(integration.allowsTool("gitea", "push_files"));
+        var status = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.STATUS_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(status.allowsTool("kaneo", "get_task_relations"));
+        assertTrue(status.allowsTool("mattermost", "get_channel_messages"));
+        assertFalse(status.allowsTool("kaneo", "update_task_status"));
+        assertFalse(status.allowsTool("gitea", "get_file_contents"));
         var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
                 .findFirst().orElseThrow();
         try (var context = new DefaultCamelContext()) {

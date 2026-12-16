@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
+    public static final String STATUS_ID = "team-status";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -36,7 +37,18 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
-                developerReview());
+                developerReview(), teamStatus());
+    }
+
+    private ToolProfile teamStatus() {
+        return ToolProfile.builder(STATUS_ID)
+                .mcpServer(kaneo.definition())
+                .mcpServer(mattermost.definition())
+                .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "get_project", "list_tasks",
+                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
+                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY)
+                .build();
     }
 
     private ToolProfile developerReview() {
@@ -87,6 +99,11 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
-                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY);
+                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY
+                        + (OBSERVATION_ID.equals(id) ? """
+                        OpenShift access is namespaced. Never list Namespace or omit namespace. Use apps/v1
+                        Deployment, v1 Pod or Service, route.openshift.io/v1 Route and tekton.dev/v1 PipelineRun
+                        or TaskRun. Keep the verified namespace and any 403. Retry only after access changes.
+                        """ : ""));
     }
 }

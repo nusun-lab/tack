@@ -12,6 +12,8 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = """
+            Use list_teams with {}. For get_channel_messages choose pagination OR since. Use root_id
+            only with a verified parent post in the same channel.
             Reuse verified Mattermost team and channel IDs. Verify the exact Mission ID in the channel purpose.
             Use exact name lookup from the verified project slug when available. If you need to list your
             team's channels, use the recorded purpose to identify the channel for this mission.

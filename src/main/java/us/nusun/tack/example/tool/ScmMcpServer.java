@@ -97,6 +97,6 @@ public class ScmMcpServer {
     }
 
     String[] integrationTools() {
-        return plus(plus(pullRequestReads(), mergeTools()), github() ? "get_commit" : "commit_read");
+        return plus(plus(pullRequestReads(), mergeTools()), "get_file_contents", github() ? "get_commit" : "commit_read");
     }
 }

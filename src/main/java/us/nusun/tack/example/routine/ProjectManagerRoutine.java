@@ -121,7 +121,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         ${header.pmRoster}
 
                         Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
-                        For each to-do or in-progress Epic report coverage by behavior including planned Stories.
+                        Keep Epic-to-Story coverage and owner IDs. After planning, refresh get_task_relations on
+                        the active Epic and check only the dependency blocking the next assignment. If unchanged,
+                        report that dependency and stop. Leave Test progress and closure to QA.
+                        For new scope report coverage by behavior including planned Stories.
                         Identify missing backend or UI Stories even if no provider is available. Tests do not fill this gap.
                         Verify the Story label, assignee and status on the board. Treat chat requests as leads and
                         take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.

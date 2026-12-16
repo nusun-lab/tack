@@ -104,12 +104,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         the current Mission ID. When no project matches, work out acceptance criteria from the mission
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
-                        Report exact Epic tickets, statuses, coverage gaps, and actionable promotions. For a deployed
-                        Epic, read the linked Test results and QA evidence, including recorded execution output and the
-                        deployed revision. Check for unresolved defects and required review work. When a product decision
-                        is needed, read its thread and affected Epic. Return any missing evidence.
+                        Once active, keep project, Epic and channel IDs. Check recent questions and the Epic's
+                        get_task_relations for unresolved children. Inspect a specific new decision or blocker.
+                        If required work is pending, record its ID and status and stop. When ready, route to Epic
+                        acceptance for the full review of closure, implementation and deployed QA evidence.
                         """))
-                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")

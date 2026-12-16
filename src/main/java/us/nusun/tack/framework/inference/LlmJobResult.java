@@ -1,5 +1,7 @@
 package us.nusun.tack.framework.inference;
 
+import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,6 +27,11 @@ public record LlmJobResult(
     /** The action can proceed to synthesis using completed tool results without a final report. */
     public boolean actionInterrupted() {
         return status == LlmJobStatus.SUCCEEDED && passType == LlmPassType.ACTION && rawResponse == null;
+    }
+
+    public boolean toolBudgetExhausted() {
+        return actionInterrupted() && content != null
+                && content.startsWith(ToolLoopGuardChatMemory.ToolCallBudgetExceededException.PREFIX);
     }
 
     public enum FailureKind { EMPTY_RESPONSE, TRANSIENT_PROVIDER, REJECTED_BEFORE_CLAIM }

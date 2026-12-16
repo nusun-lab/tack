@@ -33,6 +33,7 @@ class ScmMcpServerTest {
         assertTrue(merge.allowsTool("github", "merge_pull_request"));
         assertFalse(merge.allowsTool("github", "push_files"));
         assertTrue(merge.allowsTool("github", "pull_request_read"));
+        assertTrue(merge.allowsTool("github", "get_file_contents"));
     }
 
     @Test

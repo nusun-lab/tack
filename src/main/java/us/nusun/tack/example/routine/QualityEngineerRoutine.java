@@ -93,7 +93,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Refresh one fact that can change the next QA action. Start from the known Test and exact links in
-                        working memory. Resolve the deployment namespace from the System name and Domain environment
+                        working memory. If waiting on merge check just the PR. If waiting on rollout check only
+                        that Deployment. Reuse verified links, namespace, Route and completed checks. Stop on an
+                        unchanged dependency. Leave full build and image reconciliation to release assessment.
+                        Resolve an unknown deployment namespace from the System name and Domain environment
                         namespaceSuffix. Confirm against build-namespace if present. Use backstage.io/kubernetes-id
                         to locate the Deployment and Route. Supply the namespace explicitly on each observer call.
                         Record the observed image, readiness, route and time. For a review or repair wait, check the
@@ -259,7 +262,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         cross-component tests. Use curl over the sandbox proxy. Use curl "$url" for GET.
                         A bare GET argument becomes another URL. Inspect the exact command before
                         attributing a failed check to the network. For concurrent requests
-                        start separate curl processes before waiting, each writing its own response.
+                        start separate curl processes with timeouts, each writing its own response. Save each
+                        PID from $! and wait for those PIDs only. Check both exit codes.
                         execFileSync inside Promise.all serializes them. Verify overlaps and a single winner.
                         Record exact Registry versions from the two Maven pins for cross-service results. Capture actual requests, state before
                         and after invalid operations, and any status mismatch. After a second reservation attempt
@@ -284,7 +288,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
                         Never use a blanket certificate exception. Report the scoped exception with QA evidence.
                         Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
-                        fill actual controls, click buttons and assert visible results after each step. Inspect page
+                        fill actual controls and click buttons. Arm waitForResponse for the specific method and
+                        URL before clicking. Wait for the resulting visible ID and state in the relevant row.
+                        Network idle or a stale success message cannot prove the action. Inspect page
                         HTML or repository for selectors. Close the browser. No mocked responses or direct API
                         substitutes. If blocked preserve the browser error and leave this Test open.
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected

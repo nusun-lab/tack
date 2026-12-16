@@ -1,7 +1,6 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
@@ -38,17 +37,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
                 .build();
-    }
-
-    static void checkRepeatedWait(Exchange exchange) {
-        String key = "decision.director-focus.result";
-        boolean waiting = "wait".equals(exchange.getProperty(key));
-        int waits = waiting ? exchange.getProperty("directorWaits", 0, Integer.class) + 1 : 0;
-        if (waits >= 3) {
-            exchange.setProperty(key, "guidance");
-            waits = 0;
-        }
-        exchange.setProperty("directorWaits", waits);
     }
 
     @Override
@@ -93,7 +81,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             """))
                     .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,complete,wait")
-                    .process(DirectorRoutine::checkRepeatedWait)
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
@@ -118,11 +105,12 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Check for changes that affect staffing, product completion, or Director-level escalations.
-                        Reuse prior observations and inspect fresh state only when it can change your decision.
-                        Leave delivery sequencing with the team.
+                        The next decision receives fresh role coverage automatically. Keep the project, Epic IDs
+                        and channel ID. Check recent channel messages for a new escalation and the specific open
+                        Epic for PO acceptance. Discover missing IDs only once available. Leave child tasks and
+                        delivery tracking with their owners. If unchanged, record the pending dependency and stop.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")

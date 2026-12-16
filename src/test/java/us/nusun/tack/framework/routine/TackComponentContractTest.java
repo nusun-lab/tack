@@ -9,6 +9,7 @@ import us.nusun.tack.framework.inference.LlmJobEnvelope;
 import us.nusun.tack.framework.inference.LlmJobResult;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.inference.ActionEvidence;
+import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.ToolCallBudgetExceededException;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.run.AgentRunProjectionManager;
@@ -203,7 +204,7 @@ class TackComponentContractTest {
         var llm = new ScriptedLlm(job -> switch (job.passType()) {
             case ACTION -> {
                 performed.incrementAndGet();
-                yield "The tool call budget stopped the action before a final report.";
+                yield new ToolCallBudgetExceededException(50, 50, 1).getMessage();
             }
             case SYNTHESIS -> {
                 assertTrue(job.prompt().contains("publish: Created " + locator));
@@ -257,6 +258,7 @@ class TackComponentContractTest {
             assertEquals(1, performed.get());
             assertEquals("PARTIAL", result.getProperty("act.publish.outcome"));
             assertEquals(true, result.getProperty("act.publish.interrupted", Boolean.class));
+            assertEquals(true, result.getProperty("act.publish.toolBudgetExhausted", Boolean.class));
             assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
             assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
         }

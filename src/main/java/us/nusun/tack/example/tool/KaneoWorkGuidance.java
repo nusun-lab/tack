@@ -11,6 +11,8 @@ final class KaneoWorkGuidance {
             """;
 
     static final String TASKS = """
+            Keep workspaceId, projectId and actual task IDs separately. Never pass a ticket as taskId.
+            Every search needs workspaceId, even for defects. Without it use list_tasks on the known project.
             Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
             (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
             For a known title or subject, use search with both exact workspaceId (required at runtime) and

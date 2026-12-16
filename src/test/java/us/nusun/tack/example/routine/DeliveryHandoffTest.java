@@ -3,7 +3,7 @@ package us.nusun.tack.example.routine;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.model.Model;
-import org.apache.camel.support.DefaultExchange;
+import us.nusun.tack.framework.routine.TackHeaders;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -117,15 +117,36 @@ class DeliveryHandoffTest {
         }
     }
 
-    @Test
-    void directorChecksHandoffsOnlyAfterThreeConsecutiveWaits() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"0,1", "1,2", "2,3", "10,3"})
+    void onlyBudgetStopsResumeInTheSameTask(int stops, int expected) throws Exception {
         try (var context = new DefaultCamelContext()) {
-            var exchange = new DefaultExchange(context);
-            for (String focus : new String[]{"wait", "wait", "staffing", "wait", "wait", "guidance", "wait", "complete"}) {
-                String key = "decision.director-focus.result";
-                exchange.setProperty(key, focus.equals("guidance") ? "wait" : focus);
-                DirectorRoutine.checkRepeatedWait(exchange);
-                assertEquals(focus, exchange.getProperty(key));
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("dev-code")).toList());
+            var prompts = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:dev-code-pass").process(exchange -> {
+                        assertEquals("task-2", exchange.getProperty("selected"));
+                        prompts.add(exchange.getMessage().getHeader(TackHeaders.PROMPT, String.class));
+                        exchange.setProperty("act.dev-delivery-step.interrupted", true);
+                        exchange.setProperty("act.dev-delivery-step.toolBudgetExhausted", prompts.size() <= stops);
+                    });
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:dev-code", exchange -> {
+                    exchange.setProperty("selected", "task-2");
+                    exchange.getMessage().setHeader(TackHeaders.PROMPT, "initial");
+                });
+                assertFalse(result.isFailed());
+                assertEquals(expected, prompts.size());
+                assertEquals("initial", prompts.getFirst());
+                assertFalse(prompts.stream().skip(1).anyMatch("initial"::equals));
+                assertEquals(stops >= expected, result.getProperty("act.dev-delivery-step.toolBudgetExhausted"));
             }
         }
     }

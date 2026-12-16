@@ -47,6 +47,11 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           If missing or failed, return the exact PR and required check for the author to address.
                           A generic OpenAPI validator cannot establish example validity. Hold API wiring while the
                           contract is a draft or its required review is pending.
+                          For a missing runtime resource, read pom.xml at the contribution head first. In generated
+                          Camel providers Apicurio downloads the pinned contract at initialize. Maven packages
+                          target/generated-resources/openapi on the classpath. Check the pin, filename, resource
+                          mapping and passing tests before requesting any source change. Keep generated files out
+                          of Git. Once a concern is resolved, reuse matching review evidence and proceed now.
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
