@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class QualitySourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-source-control-write";
+    public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
     private final ScmMcpServer scm;
@@ -28,10 +29,17 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 sourceControl(ID).build(),
-                sourceControl(TEST_EXECUTION_ID)
-                        .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "create_task_comment", "update_task_status")
-                        .build());
+                testRecords(sourceControl(TEST_AUTHORING_ID)),
+                testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
+                        .allowTool("sandbox", "sandbox_exec")
+                        .mcpServer(scm.definition())
+                        .allowTool(scm.id(), "get_file_contents")));
+    }
+
+    private ToolProfile testRecords(ToolProfile.Builder builder) {
+        return builder.mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "create_task_comment", "update_task_status")
+                .build();
     }
 
     private ToolProfile.Builder sourceControl(String id) {
@@ -40,7 +48,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Keep QA source changes in the component repository for a generated CF-IDP System.
+                        Keep Component tests in that Component. Put cross-service tests in the System repository.
                         If a contribution branch push is denied, reuse your existing fork or request a fork
                         of the verified upstream repository with the available fork tool. Push the same
                         branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.

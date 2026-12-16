@@ -145,8 +145,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-engineering")
                 .routeId("qa-focus-test-engineering")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        One QA test-engineering unit: exact Kaneo Test classification/owner, Epic Gherkin, system-repo
-                        locator, branch/PR, current test evidence, execution limits, and concrete blocker.
+                        Carry ONE selected Test ID and acceptance cases into execution. Preserve a compact
+                        release receipt per required service: Route, repo, Registry pin, clone COMMIT,
+                        PipelineRun, ready Pod and image digest. Retain the automation locator and result.
+                        Leave the rest of the backlog in the parent thought.
                         """))
                 .to("tack:thought-enter?name=qa-test-engineering-focus&maxTokens=950")
                 .to("direct:qa-test-engineering")
@@ -182,19 +184,25 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         behavior PR, merge SHA, actual successful build clone COMMIT, IMAGE_DIGEST, ready
                         pod imageID and Route. Record Registry version from the implementation pom.xml,
                         separately from specification info.version and pre-merge PR SHA.
-                        Use observed sources, including TaskRuns in the exact build namespace. A generated
+                        Use tekton.dev/v1 for both PipelineRun and TaskRun, with namespace specified.
+                        Filter TaskRuns by label tekton.dev/pipelineRun=<exact PipelineRun name>. A generated
                         initial build only proves starter availability. A pending PR allows test preparation.
                         A merged change with an older image needs rollout. Report which prerequisite is pending
                         and return promptly. Never treat starter responses as an implementation defect.
+                        Reuse integrated automated coverage from the linked Story or PR. Name the test source.
+                        Identify missing automation only for a specific uncovered requirement. A live check
+                        pending execution needs no separate test PR. Return the compact release receipt for
+                        each ready service and the exact selected Test ID for immediate use in execution.
                         For independent local non-platform tests use their documented revision and runtime.
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Classify the selected Test only. ready: all services needed by THIS Test are live
                         at implemented revisions, even when another Test is blocked. failed: the current
-                        implementation build failed. pending: starter, unmerged implementation or rollout.
+                        implementation build failed. author: specific required automated coverage is missing
+                        and can be written now. pending: starter, required PR or deployment still in progress.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,pending")
+                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,author,pending")
                 .to("direct:qa-after-release");
 
         from("direct:qa-after-release")
@@ -202,6 +210,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .choice()
                     .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("ready"))
                         .to("direct:qa-test-behavior")
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("author"))
+                        .to("direct:qa-author-coverage")
                     .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("failed"))
                         .to("direct:qa-build-feedback")
                     .otherwise()
@@ -222,14 +232,29 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                     .delay(60000)
                 .end();
 
+        from("direct:qa-author-coverage")
+                .routeId("qa-author-coverage")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Author and validate the one missing automated check for the selected Test. Reuse
+                        any existing work. Single-Component tests belong in that Component and end-to-end
+                        checks spanning services in the System. Keep live checks opt-in for normal builds.
+                        Verify checkout and base, test, push and open or update the PR. Record the actual
+                        command, result, PR and head on the Test. Move to in-review only for an open PR.
+                        Hand off to Architect for review. Keep the Test open for integrated behavioral QA.
+                        """))
+                .to("tack:act?id=qa-author-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);
+
         from("direct:qa-test-behavior")
                 .routeId("qa-test-behavior")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Prove the selected Test behavior against current integrated source. For CF-IDP, use OpenShift MCP
-                        to verify the ready Deployment, image digest, source revision and admitted Route. If the Deployment
-                        lacks the source-revision annotation, match the ready Pod image ID to IMAGE_DIGEST and
-                        clone COMMIT from the same successful build. Check starter startup and expected mock behavior
-                        separately. Only report unintended mocks as defects on an integrated implementation.
+                        Execute ONLY the selected Test now. Start with the actual Route and unique inputs.
+                        Reuse the release receipt just verified. Recover missing fields only, from the exact
+                        Pod, tekton.dev/v1 TaskRun, Maven pin or published contract. Check the current image
+                        if a rollout intervened. Do not repeat repository discovery or inspect application
+                        source before a check fails. Read UI selectors from the served page for browser work.
+                        Use a short reproducible script in /sandbox/qa and retain its results for recovery.
+                        Execute before further investigation. Save calls for recording evidence and status.
+                        Apply only the checks below that belong to this Test.
                         For a single-service Test use only its own service. Exercise both real services for
                         cross-component tests. Use curl over the sandbox proxy. For concurrent requests
                         start separate curl processes before waiting, each writing its own response.
@@ -269,12 +294,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For a local System, follow its documented runtime, record its revision and checks, and stop any
                         runtime you start. Keep local results separate from deployed evidence.
 
-                        Reuse integrated automation that covers the behavior. Independent HTTPS execution plus
-                        the integrated developer tests suffice unless automation is missing or explicitly required.
-                        Do not create a PR just to store evidence of an already automated case.
-                        Add required coverage when it is missing.
-                        Single-Component automation belongs in the Component. Genuine cross-component checks belong in
-                        the System. Keep live tests opt-in for normal builds. Record the automation source or open PR.
+                        Cite the integrated automation from the release check. Leave missing coverage
+                        open and name the gap for the separate authoring activity. No PRs in this pass.
+                        Before closure compare the saved comment with the native results. Each Git SHA has
+                        40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
                         Move the Test to done when its behavioral checks pass and its required automation is integrated.
                         Move it to in-review when a required PR is open. The Product Owner owns Epic acceptance.
                         """))

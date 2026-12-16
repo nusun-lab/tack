@@ -92,8 +92,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
                         For a merged CF-IDP service, check its PipelineRun in the actual development namespace
                         (<system>-dev for dev unless configured otherwise). Specify namespace on every call.
-                        Match the clone TaskRun COMMIT to the merge, or to a later main containing the change.
-                        Missing or running build: leave in-review, check other work and revisit after progress.
+                        Use tekton.dev/v1 for PipelineRun and TaskRun. Read the PipelineRun once.
+                        Missing or running build: leave in-review and END this activity immediately with
+                        its name, status and next check. No polling Pods or TaskRuns to wait for a build.
+                        On completion match the clone TaskRun COMMIT to the merge, or to a later main
+                        containing the change. If rollout is pending report it once and yield.
                         Failed package: record PipelineRun, revision and failed step once, return your Story to
                         in-progress now. Next implementation activity reproduces with mvn -B clean verify
                         without other services running.
@@ -404,7 +407,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Work from the smallest relevant excerpts. When a previous pass has already
                                         inspected the contract, verify the affected operations and start writing code.
                                         For UI work reuse existing backend handlers. Preserve the published paths.
-                                        For CF-IDP, read the exact published API version from the generated Maven configuration
+                                        For CF-IDP, read the provider instructions near the top of the Component README if present.
+                                        Check the exact published API version in the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.
                                         Run ordinary Maven goals and flags in the scoped checkout. Treat a contradiction
                                         with the work item as a PO/Architect question. Keep the Camel rest().openApi() binding.

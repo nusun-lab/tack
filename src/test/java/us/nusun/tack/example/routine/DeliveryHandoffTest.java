@@ -44,8 +44,8 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ready,behavior", "failed,feedback"})
-    void failedReleaseRoutesToTheOwnerInsteadOfExecution(String state, String target) throws Exception {
+    @CsvSource({"ready,behavior", "failed,feedback", "author,coverage"})
+    void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
@@ -54,6 +54,7 @@ class DeliveryHandoffTest {
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:qa-test-behavior").setBody(constant("behavior"));
+                    from("direct:qa-author-coverage").setBody(constant("coverage"));
                     from("direct:qa-build-feedback").setBody(constant("feedback"));
                 }
             });

@@ -31,6 +31,7 @@ set +a
 | `LLM_KAFKA_PROVISION_TOPICS` | `true` |
 | `LLM_KAFKA_TOPIC_PARTITIONS` | `1` |
 | `LLM_KAFKA_TOPIC_REPLICATION_FACTOR` | `1` |
+| `LLM_CLAIM_TIMEOUT_MS` | `180000` |
 | `LLM_REPLY_TIMEOUT_MS` | `900000` |
 
 ## Inference
@@ -106,7 +107,7 @@ Check the scheduler consumer, Kafka connectivity, `agent-runs.scheduled`, and wh
 
 ### An LLM request times out
 
-Check the selected lane's worker logs for the job ID, AgentRun ID, and Kafka partition and offset. Check the model endpoint timeout and `LLM_REPLY_TIMEOUT_MS` to distinguish a slow active worker from a request that never started.
+Check the selected lane's worker logs for the job ID, AgentRun ID, and Kafka partition and offset. In `/workspace/view`, match `outstandingRequests` to each AgentRun and check `claimed` and `ageMs`. An unclaimed request is withdrawn at the shorter of `LLM_CLAIM_TIMEOUT_MS` and `LLM_REPLY_TIMEOUT_MS`. A claimed job retains ownership while the worker finishes, even beyond that threshold. Check the last tool call and the model endpoint timeout before intervening. Check for failed runs even if their teammates are still active.
 
 ### MCP tools do not appear
 

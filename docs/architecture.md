@@ -89,7 +89,7 @@ Lane-wide completion order can vary when `parallelism > 1`. `AGENT_RUN` uses `ag
 
 One active orchestrator owns its local lane workers and in-memory waiters. The worker commits the Kafka offset before claiming the job, then completes the waiter by `jobId` when the tool loop exits. It also publishes the result to the lane's single-partition reply topic. Lane worker parallelism is supported within that process.
 
-If the reply deadline expires before the request is claimed, the waiter withdraws the request. Once claimed, the job holds its AgentRun until the tool loop exits. A process crash after commit can leave external effects incomplete or unknown, and the committed request is skipped on restart.
+If a worker cannot commit the offset, it settles an unclaimed waiter immediately. The routine can retry this rejection once with a fresh job ID when Tack assigns the ID. A redelivery cannot claim the rejected job, and a failing redelivery cannot revoke an existing claim. An unclaimed request that never reaches a worker is withdrawn at the earlier of the claim and reply deadlines. Once claimed, the job holds its AgentRun until the tool loop exits. A process crash after commit can leave external effects incomplete or unknown, and the committed request is skipped on restart.
 
 ## Runtime boundaries
 

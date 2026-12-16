@@ -20,6 +20,21 @@ Confirm the application can read the selected Domain and the Architect can submi
 Use a distinct, short System and Component name, as the generated webhook DNS label is limited to
 63 characters. Do not start a second mission while the first still owns the workspace.
 
+For the Architect, verify that Developer Hub exposes
+`scaffolder-mcp-extras.get-scaffolder-task-logs` and permits the identity to read events for its
+submitted task ID. Check a known task through that identity before a mission. A submission
+receipt alone says nothing about the final publish step.
+
+For multiple services, check the provided and consumed APIs independently. Each pin belongs to
+one Registry group and artifact. Resolve the actual provider Service and port. In an isolated
+environment, verify the client can resolve cluster DNS and reach that specific provider.
+A catalog relationship alone grants no network access. Scope any required connectivity through
+the site's normal deployment configuration.
+
+For a browser goal, verify the QA sandbox can install the [browser dependencies](../src/main/java/us/nusun/tack/example/routine/QualityEngineerRoutine.java),
+launch Chromium with the sandbox proxy and access the HTTPS application using trusted certificates.
+Exercise real controls and inspect the visible state and network results after each action.
+
 ## Start Tack
 
 For a local Tack process that points at your configured services, copy the [example environment file](local-agent-identities.env.example) to `.env` and fill in the values. Run from the repository root with Kafka and your model endpoint available.
@@ -33,7 +48,7 @@ set +a
 ./mvnw quarkus:dev
 ```
 
-For a deployed Tack instance, use its HTTP endpoint or an authorized local port-forward. Supply the deployment's workspace write token to write to it.
+For a deployed Tack instance, use its authenticated HTTPS endpoint. Supply the deployment's workspace write token to write to it.
 
 ## Submit a Director-only mission
 
@@ -99,6 +114,24 @@ declare `application/hal+json` for a successful read and `application/problem+js
 errors. Return a structured value for Camel to serialize once. Test both success and
 error bodies, then repeat the assertions at the deployed Route. This is an application
 setting. Leave the template and its mock defaults intact.
+
+## Reconcile a partial scaffold
+
+Read the terminal event, failed step and original inputs before trying another submission.
+For a publish timeout followed by a repository conflict, inspect the original repository,
+branches, commits, hooks, catalog registration, Domain activation and System wiring. Check for
+pending tasks and PRs as well as merged changes.
+
+- If publication succeeded, reconcile the remaining native steps against that exact revision.
+  Escalate incomplete wiring or ambiguous ownership to the platform operator.
+- If only an unused empty repository remains, preserve it and its failure evidence. Resolve the
+  transport issue. Use a fresh unused name for the same responsibility if the product allows it.
+  When a fixed name is required, have the operator verify ownership and retire or rename the
+  empty repository before retrying the native golden path.
+- Verify the new default branch and generated files, registration, hooks and generated PRs.
+  For an API, review the authored contract before merging the wiring and compare the published
+  Registry bytes with the merged specification. For a Component, check its own API and each
+  consumed version in the generated build, then verify the initial build and mock on its Route.
 
 ## Recover interrupted work
 

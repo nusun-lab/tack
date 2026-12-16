@@ -151,7 +151,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         API draft, authored review, System wiring, publication proof or Component submission.
                         Never issue a DEV handoff for an API repository.
                         For a pending API PR check the Epic for the Developer's review of that PR head.
-                        For pending API publication, read the PipelineRun in the API's verified build namespace.
+                        For pending API publication, use tekton.dev/v1 PipelineRun and TaskRun only in
+                        the verified System build namespace. Do not search infrastructure namespaces.
                         Use its TaskRun for a missing source revision. Return the publication status and evidence
                         after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
                         the exact namespace for the next check. For pending System activation, check the generated PR in the
@@ -262,7 +263,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         System Component wiring. Skip established providers. If all exist, return their service
                         repositories and open PRs immediately. Never count an API repo as a Component.
                         For missing Components with merged API wiring, verify the needed API publications now.
-                        Check the API PipelineRun and TaskRuns in the development namespace. Confirm Spectral,
+                        Use tekton.dev/v1 PipelineRun and TaskRun in the System development namespace only.
+                        Never sleep in the sandbox or poll within this activity. Confirm Spectral,
                         Registry publication and Microcks import. Pending: return run name and resume after wait.
                         Failed: return exact failure. Only after success use sandbox_exec for publication proof.
                         Read schema-registry-group-id and schema-registry-artifact-id in each API catalog-info.yaml.

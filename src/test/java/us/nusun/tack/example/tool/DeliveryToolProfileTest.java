@@ -21,6 +21,24 @@ class DeliveryToolProfileTest {
     private final OpenShiftObservationToolProfile observer = new OpenShiftObservationToolProfile(URL, Optional.empty());
     private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
 
+    @Test
+    void liveChecksCanRecordEvidenceWithoutTheContributionToolset() {
+        var profiles = new QualitySourceControlWriteToolProfile(scm, kaneo, observer).toolProfiles();
+        var execute = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        var author = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        for (var profile : java.util.List.of(execute, author)) {
+            assertTrue(profile.allowsTool("sandbox", "sandbox_exec"));
+            assertTrue(profile.allowsTool("kaneo", "create_task_comment"));
+            assertTrue(profile.allowsTool("kaneo", "update_task_status"));
+            assertTrue(profile.allowsTool("gitea", "get_file_contents"));
+        }
+        assertTrue(execute.allowsTool("openshift", "pods_get"));
+        assertFalse(execute.allowsTool("gitea", "pull_request_write"));
+        assertTrue(author.allowsTool("gitea", "pull_request_write"));
+    }
+
     private ToolProfile profile(String id) {
         return hub.toolProfiles().stream().filter(p -> id.equals(p.id())).findFirst().orElseThrow();
     }

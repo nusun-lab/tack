@@ -278,6 +278,8 @@ A routine selects its default lane with `.defaultLane(...)` and can select a dif
 
 Use `direct:start-agent-run` with an `AgentRunRequest`, or `direct:start-agent-runs` with a list of requests. Call either route from a running routine with the current mission on the exchange. Tack validates the batch, prepares sandboxes for the admitted runs, records those runs, and publishes schedule events. The caller receives accepted handles before child execution completes. Publication order does not guarantee execution order.
 
+The batch route returns only accepted handles. If admission skips a singular request, `direct:start-agent-run` returns a handle with status `declined` and a null AgentRun ID. Check the current roster and capacity before deciding whether to request another run.
+
 To set a mission-specific capacity, set `AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY` to the maximum number of active runs. For one-run-per-persona staffing, set `AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY` to `true`. Active and completed roles are skipped during ordinary staffing in this mode. Set the request’s `reactivateAfter` to the persona’s latest completed run ID in the current mission to deliberately assign it more work. A failed role can be staffed again with an ordinary request. See [AgentRun scheduling](architecture.md#agentrun-scheduling).
 
 ## Explore the reference application
