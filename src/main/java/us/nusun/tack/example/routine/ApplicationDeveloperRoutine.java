@@ -54,9 +54,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose the highest-priority actionable focus from current evidence.
-                            - reconcile: this supplies update_task_status even though orientation lacks it.
-                              Choose it immediately if your in-review Story has merged or received feedback, or new evidence
-                              contradicts a Done Story. After merge reconcile the build. If still building, work another ready task or wait.
+                            - reconcile: use this for a merged in-review Story, review feedback or evidence contradicting
+                              a Done Story. It provides OpenShift reads and update_task_status. A pending build from a
+                              previous turn needs a fresh check here, even without a new message. Only a build just
+                              observed running in this turn warrants a wait or another ready task.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
@@ -174,7 +175,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Orientation lacks source and status tools by design. Route a merged Story to reconcile and
                         an eligible task to implementation. Only actual source-tool denials establish a blocker.
                         Read list_tasks with the verified projectId and your assigneeId. For an in-review Story check
-                        its exact PR for merge or feedback. Route pending code review to ARCH only. Check a handoff
+                        its exact PR for merge or feedback. If merged with an outstanding build check, read the
+                        named PipelineRun once (openshift resources_get, tekton.dev/v1, kind PipelineRun,
+                        development namespace). Report its current result. A completed or unknown build needs
+                        reconcile for the release check and status transition. Route pending code review to ARCH only. Check a handoff
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
                         concrete retest evidence requires more repair. For an assigned to-do Story or Defect, verify its
                         label and prerequisites. Report it as ready to claim when those and repository ownership are

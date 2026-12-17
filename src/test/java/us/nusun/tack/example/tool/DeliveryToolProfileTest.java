@@ -157,6 +157,9 @@ class DeliveryToolProfileTest {
             var action = assertInstanceOf(ToDefinition.class, route.getOutputs().getLast());
             assertEquals("tack:act?id=dev-orientation&toolProfile=" + review.id(), action.getUri());
         }
+        assertTrue(review.allowsTool("openshift", "resources_get"));
+        assertFalse(review.allowsTool("openshift", "resources_create_or_update"));
+        assertFalse(review.allowsTool("openshift", "pods_exec"));
         assertTrue(review.allowsTool("gitea", "pull_request_read"));
         assertTrue(review.allowsTool("gitea", "get_file_contents"));
         assertTrue(review.allowsTool("kaneo", "list_task_comments"));

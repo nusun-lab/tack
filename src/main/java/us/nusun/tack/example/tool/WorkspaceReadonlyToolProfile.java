@@ -52,7 +52,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile developerReview() {
-        return developerHub.addCatalogRead(ToolProfile.builder(CONTRACT_REVIEW_ID))
+        return observations.addTo(developerHub.addCatalogRead(ToolProfile.builder(CONTRACT_REVIEW_ID)))
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
                 .mcpServer(mattermost.definition())
