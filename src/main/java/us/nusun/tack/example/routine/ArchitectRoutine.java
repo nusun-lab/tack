@@ -81,7 +81,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        For EVERY required backend preserve two distinct records, marked missing until verified:
+                        Track the contracts and Components separately. A client-only Component consumes an existing API.
                         API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
                         and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
                         System wiring PR, build and running image). Missing Component is YOUR next provisioning job.
@@ -110,8 +110,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - contract: author or correct one existing draft with PO decisions. Empty paths need authoring
                           even when a generated System wiring PR is open. Keep that PR pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
-                        - provider: submit one Component only when its OWN API and each consumed API have separate
-                          verified publications. A consumer cannot provide its dependency in place of its own API.
+                        - provider: submit one missing Component after verifying publication of every API it serves or
+                          calls. A client-only Component needs only its dependencies. A UI Story alone does not
+                          require another service. Serve the UI from its owning Component unless separately deployed.
                           A wired starter needs Developer implementation. Continue the remaining topology.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
@@ -200,8 +201,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        In Domain %s identify one System for the whole product. Map each requested backend to a
-                        distinct API it owns and list any dependencies it calls. Use short unique lowercase names
+                        In Domain %s identify one System for the whole product. Map each API to the Component
+                        that serves it. List callers separately. A client-only Component needs no draft. Use short unique lowercase names
                         derived from the naming anchor (also for API and Component catalog names).
                         Check the exact catalog entity, System PRs and existing repository before creation.
                         A pending task, existing repo or PR calls for reconciliation. Never repeat a submission
@@ -239,7 +240,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
                         merge that activation. An API task creates a draft. Return its repository for contract work,
                         leave its System PR open until reviewed contract merge. For Component wiring confirm its
-                        own provided API and consumed versions in source and generated changes, merge when safe,
+                        provided API (if any) and consumed versions in the generated source. Merge when safe and
                         report exact implementation repo and pins to PM/DEV. Exit after one check if pending.
                         """))
                 .to("tack:act?id=architect-task&toolProfile=" + DeveloperHubToolProfile.TASK);
@@ -292,16 +293,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Submit ONE missing native Component. A successful Registry check is necessary for each pin.
                         First supply the standalone provider, then the consumer on the next pass. A pending Story
                         or absent DEV PR is expected. Read the verified System, exact API entities and template
-                        metadata. Confirm this Component's responsibility, its OWN API and all APIs it calls.
+                        metadata. Confirm the service boundary, any API it owns and the APIs it calls.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything. A backend owning requests provides its own
                         requests contract and consumes the inventory contract. Never reverse or duplicate those roles.
                         Check catalog, repository and pending System wiring first. Reuse existing work.
                         Submit component-golden-path with componentName, description, systemRef,
-                        implementationProfile="quarkus-camel-openapi", quarkusBuildTarget="jvm", implementsApi=true,
-                        apiRef and providedApiVersion for the OWN API. For each dependency provide consumedApis
+                        implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
+                        A provider sets implementsApi=true, apiRef and providedApiVersion for its own contract.
+                        A client-only Component sets implementsApi=false and omits both top-level API fields.
+                        In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
-                        Use full 40-character SHAs. Only a standalone service has an empty consumedApis array.
+                        Use full 40-character SHAs. Leave consumedApis empty when there are no dependencies.
                         Return taskId, Component, provided and consumed refs and versions. Stop on submission.
                         """))
                 .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)

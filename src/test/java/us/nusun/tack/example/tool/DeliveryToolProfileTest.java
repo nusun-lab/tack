@@ -97,6 +97,20 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void clientComponentCanConsumeAPublishedContractWithoutProvidingIt() {
+        String client = """
+                {"templateRef":"template:default/component-golden-path","values":{
+                 "implementsApi":false,"consumedApis":[{"apiRef":"api:default/catalog","version":"%s"}]}}
+                """.formatted("b".repeat(40));
+        assertNull(rejection(DeveloperHubToolProfile.PROVIDER, client));
+        assertNotNull(rejection(DeveloperHubToolProfile.GOLDEN_PATHS, client));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER, client.replace("false", "true")));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER, client.replace("false", "null")));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER,
+                client.replace("false", "false,\"apiRef\":\"api:default/catalog\"")));
+    }
+
+    @Test
     void provisioningSeparatesDraftAndPinnedProviderAndPreservesCredentialGuard() {
         String platform = DeveloperHubToolProfile.GOLDEN_PATHS;
         String provider = DeveloperHubToolProfile.PROVIDER;

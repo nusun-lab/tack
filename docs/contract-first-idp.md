@@ -17,8 +17,14 @@ through the platform's dependency pins after release. A Gitea installation also 
 
 The separate [team services](local-mcp-agent-identities.md) include
 the source MCP endpoint, six identities, work tracking, chat, observation and sandbox access.
-Choose the GitHub example settings for stock CF-IDP. The lab's Gitea and signed delivery settings
-are site-specific. Configure only one Tack instance and one gateway.
+Choose the GitHub example settings for stock CF-IDP. Configure only one Tack instance and one gateway.
+For development restart delivery, verify the CLI Task can pull its image. Check the ready Pod imageID
+against the successful build. No System image-selection commit is needed.
+
+A Component may consume a published API without providing one. Set `implementsApi` to false,
+omit the top-level `apiRef` and `providedApiVersion` and list the dependency in `consumedApis`.
+For a service that both exposes and calls APIs, keep its own contract separate from those dependencies.
+Verify the provider Service name and port before testing across Components.
 
 Verify the sandbox can run Java 21 and Maven, reach the approved registry and ruleset, and access
 the application Route with TLS verification. Require a workspace write token when exposing Tack.

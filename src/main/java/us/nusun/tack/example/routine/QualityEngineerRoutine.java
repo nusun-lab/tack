@@ -209,7 +209,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         initial build only proves starter availability. A pending PR allows test preparation.
                         Refresh any earlier running build. Read the build-and-push TaskRun IMAGE_DIGEST even
                         if the Deployment looks unchanged. Distinguish release provenance by clone COMMIT.
-                        Replace stale assumptions with the actual digest match.
+                        With restart delivery the Deployment keeps its latest tag. Match the ready Pod imageID
+                        after rollout. Do not wait for a System image-selection commit.
                         A merged change with an older image needs rollout. Report which prerequisite is pending
                         and return promptly. Never treat starter responses as an implementation defect.
                         Reuse integrated automated coverage from the linked Story or PR. Name the test source.

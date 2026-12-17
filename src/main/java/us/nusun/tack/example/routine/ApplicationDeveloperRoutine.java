@@ -34,7 +34,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Application Developer")
-                .main("Implement and validate assigned behavior in an existing provider repository.",
+                .main("Implement and validate assigned behavior in an existing Component repository.",
                         "direct:example-software-team-application-developer")
                 .subroutine("work-selection", "Select the next assigned implementation task.", "direct:example-software-team-application-developer-work-selection")
                 .subroutine("implementation", "Implement and validate one assigned task.", "direct:example-software-team-application-developer-implementation")
@@ -58,7 +58,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               Choose it immediately if your in-review Story has merged or received feedback, or new evidence
                               contradicts a Done Story. After merge reconcile the build. If still building, work another ready task or wait.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
-                              For a behavior change, choose this when the provider Component and its repository are verified.
+                              For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               This focus selects work and then supplies OpenShell and native source-write tools.
@@ -178,10 +178,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         by its ticket, thread, or verified channel. A merged Defect awaiting QA is a handoff until
                         concrete retest evidence requires more repair. For an assigned to-do Story or Defect, verify its
                         label and prerequisites. Report it as ready to claim when those and repository ownership are
-                        verified. The generated provider starts on main. An empty provider PR list is normal.
+                        verified. The generated Component starts on main. An empty Component PR list is normal.
                         You open the implementation PR. Work selection claims the Story before source work.
                         For a ready work item that names a repository, check its catalog-info.yaml for the Component,
-                        System and provided API. For a known Component ref, query its exact kind and name with verbose=true
+                        System and provided or consumed APIs. For a known Component ref, query its exact kind and name with verbose=true
                         to get its relationships and annotated repository. When ownership is missing, use the verified API's
                         spec.system or the Architect's System ref. Query that exact System with verbose=true and follow the
                         hasPart Component relation. Report a verified owner to PM for a planned Story.
@@ -232,7 +232,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        API PR and independent review with the exact reviewed head, and provider Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
+                        API PR and independent review with the exact reviewed head, and Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
                         and title paired with the parent outcome and concrete criteria. Keep the technical question,
                         branch/head/PR, validation, blockers and feedback.
                         """))
@@ -318,8 +318,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
                         Keep roughly 2–3 independent active coding units where available.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
-                        concrete task acceptance criteria, the owning provider Component and its repository, and validation
-                        target. If the provider for behavior work is unverified, return to orientation before claiming it.
+                        concrete task acceptance criteria, the owning Component and its repository, and validation
+                        target. If the Component for behavior work is unverified, return to orientation before claiming it.
                         Verify incoming prerequisites
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
@@ -361,7 +361,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=950")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose how to advance the assigned Story or Defect from the verified task context.
-                            - source: a behavior change with concrete acceptance criteria and a verified owning provider
+                            - source: a behavior change with concrete acceptance criteria and a verified owning Component
                               repository.
                             - investigation: the task explicitly asks for evidence on an exact technical sequencing or
                               integration question and identifies the affected work.
@@ -399,7 +399,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
                                         Open the verified implementation repository. Check its Git origin and read
                                         `git show origin/main:catalog-info.yaml` to verify kind: Component and the expected
-                                        System and provided API. A kind: API entry identifies the contract repository.
+                                        System and provided or consumed APIs. A kind: API entry identifies the contract repository.
                                         For a repository mismatch, stop immediately. Report the kind to PM and return
                                         to orientation. Never adapt a different application's scaffold or code an API repo.
                                         Use git status and git diff to recover work after a tool-pass limit. If a source path fails,
@@ -409,6 +409,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         Start with a small test or one direct handler. Write it to disk before planning
                                         the remaining operations. Keep each edit small enough to compile immediately.
                                         For UI work reuse existing backend handlers. Preserve the published paths.
+                                        A client-only Component calls the configured provider Service. Verify the Service and
+                                        port. Test against a fixture and use the live provider for deployed checks.
+                                        Apply contract dispatch guidance only to operations this Component provides.
                                         For CF-IDP, read the provider instructions near the top of the Component README if present.
                                         Check the exact published API version in the generated Maven configuration
                                         and verify the relevant paths and operation IDs against that artifact.

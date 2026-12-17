@@ -86,9 +86,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                     return "Use the platform focus for System and API provisioning.";
                 }
                 var values = request.path("values");
-                if (!values.path("implementsApi").asBoolean()
-                        || !values.path("providedApiVersion").asText().matches("[0-9a-f]{40}")) {
-                    return "Use implementsApi=true and the full verified publication clone COMMIT.";
+                if (!values.path("implementsApi").isBoolean()) {
+                    return "Set implementsApi to true for a provider or false for a client.";
+                }
+                if (values.path("implementsApi").asBoolean()) {
+                    if (!values.path("providedApiVersion").asText().matches("[0-9a-f]{40}")) {
+                        return "Use the verified publication clone COMMIT for the provided API.";
+                    }
+                } else if (values.hasNonNull("apiRef") || values.hasNonNull("providedApiVersion")) {
+                    return "For a client omit apiRef and providedApiVersion. List dependencies in consumedApis.";
                 }
             } else if ("openapi-specification-golden-path".equals(template)) {
                 if (request.path("values").hasNonNull("specificationFile")) {

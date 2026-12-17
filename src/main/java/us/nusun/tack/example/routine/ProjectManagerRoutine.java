@@ -238,11 +238,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Story coverage for the planning activity. No extra tasks for platform prerequisites.
                         The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
-                        For each ready provider, promote its existing planned Story instead of creating a
+                        For each ready Component, promote its existing planned Story instead of creating a
                         replacement. A ready to-do Epic is sufficient even before activation. For behavior work,
                         get the System ref from the verified API's spec.system or an Architect handoff. Query the exact System with verbose=true
-                        and follow its hasPart Component relation. Match the provided API and record that Component's
-                        annotated implementation repository. An API catalog entry and its Maven POM identify the contract
+                        and follow its hasPart Component relation. Match the contract to providesApis for a server
+                        or consumesApis for a client. Record the owning Component's annotated implementation repository.
+                        An API catalog entry and its Maven POM identify the contract
                         repository. A repository with catalog-info.yaml kind: API cannot own provider code.
                         If the Component is absent, ask ARCH once for Component provisioning and leave it planned.
                         As soon as a matching Component repo exists, set the existing planned Story's assignee to
