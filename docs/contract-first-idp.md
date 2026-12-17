@@ -4,12 +4,18 @@
 
 This application uses Tack to coordinate a Director-led software team on a Contract-First Internal Developer Platform. Configure Developer Hub, GitHub or Gitea, Kaneo, Mattermost, OpenShift observation, and OpenShell before submitting a mission. For a small exercise without these services, use the [Tack authoring tutorial](authoring.md#write-your-first-routine).
 
+See [qualification evidence and limits](cf-idp-qualification.md) for the tested source and workload revisions.
+
 ## Check the installation
 
 Use the [CF-IDP workshop bootstrap](https://github.com/contract-first-idp/platform-components/tree/v1.1.0)
 and the templates and charts it pins. Verify the Domain, Argo CD synchronization, Developer Hub
 catalog and a working default scaffold before involving agents. The v1.1.0 workshop uses templates
-v1.0.0 and charts v1.0.3. The separate [team services](local-mcp-agent-identities.md) include
+v1.0.0 and charts v1.0.3. The proposed 1.1.0 template and chart releases retain GitHub defaults. Adopt them
+through the platform's dependency pins after release. A Gitea installation also needs
+[the packaged modules and organization coverage](https://github.com/davgordo/backstage-gitea/blob/bf643716fe7e905e87ef54b37b8c7e661ff33e61/rhdh-packaging/README.md).
+
+The separate [team services](local-mcp-agent-identities.md) include
 the source MCP endpoint, six identities, work tracking, chat, observation and sandbox access.
 Choose the GitHub example settings for stock CF-IDP. The lab's Gitea and signed delivery settings
 are site-specific. Configure only one Tack instance and one gateway.
