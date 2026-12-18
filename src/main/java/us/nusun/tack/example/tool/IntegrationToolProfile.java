@@ -12,21 +12,21 @@ public class IntegrationToolProfile implements ToolProfileProvider {
     public static final String ID = "integration";
 
     private final KaneoMcpServer kaneo;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public IntegrationToolProfile(
             KaneoMcpServer kaneo,
-            GiteaMcpServer gitea) {
+            ScmMcpServer scm) {
         this.kaneo = kaneo;
-        this.gitea = gitea;
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -37,19 +37,27 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_task_by_ticket_id",
                         "get_task_relations",
                         "list_task_comments")
-                .allowTools(GiteaMcpServer.ID,
-                        "search_repos",
-                        "list_pull_requests",
-                        "pull_request_read",
-                        "pull_request_write",
-                        "get_commit")
+                .allowTools(scm.id(), scm.integrationTools())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
-                        - Use the exact PR and linked Kaneo project/ticket. The calling routine owns candidate selection.
-                        - Before each merge, compare the current PR diff, validation and any mismatch notes against the
-                          linked task's actual criteria. Hold a mismatched PR and surface the gap. A correctly scoped partial
+                        - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
+                        - Before each merge, compare the current PR diff and validation against the linked task or
+                          the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
+                          For a specification.yaml change require successful CF-IDP Spectral validation of this head.
+                          If missing or failed, return the exact PR and required check for the author to address.
+                          A generic OpenAPI validator cannot establish example validity. Hold API wiring while the
+                          contract is a draft or its required review is pending.
+                          For a missing runtime resource, read pom.xml at the contribution head first. In generated
+                          Camel providers Apicurio downloads the pinned contract at initialize. Maven packages
+                          target/generated-resources/openapi on the classpath. Check the pin, filename, resource
+                          mapping and passing tests before requesting any source change. Keep generated files out
+                          of Git. Once a concern is resolved, reuse matching review evidence and proceed now.
                           Verify current head, base, mergeability and conflicts.
-                          Use pull_request_write only for merges. Stop if Gitea already shows the PR closed or merged.
+                          Attempt a merge once for the verified head and base. On a persistent rejection, record the
+                          exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
+                          main into the same contribution branch and rerun checks. Wait for the changed head and validation.
+                          A method change, a recreated PR, or an approval comment leaves ancestry unchanged.
+                          Use only a normal merge of the verified head. Stop when the repository shows the PR closed or merged.
                         """)
                 .build());
     }

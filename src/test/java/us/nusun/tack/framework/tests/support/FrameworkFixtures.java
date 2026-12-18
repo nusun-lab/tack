@@ -146,7 +146,8 @@ public final class FrameworkFixtures {
             String lane, ChatModel model, McpClientFactory clients, TokenCountEstimator estimator,
             int memoryTokens, int maxToolCalls, LlmRouteSupport routeSupport) {
         var personas = personaCatalog();
-        var roster = missionRosterService(new AgentRunStore(), personas, routineCatalog());
+        var agentRuns = new AgentRunStore();
+        var roster = missionRosterService(agentRuns, personas, routineCatalog());
         var support = routeSupport == null
                 ? llmRouteSupport(new InFlightReplyManager(), new LlmDeadLetterFactory(), new LogTokens(false))
                 : routeSupport;
@@ -239,7 +240,7 @@ public final class FrameworkFixtures {
 
     public static LlmJobResult llmResult(String laneId, String content) {
         Instant now = Instant.now();
-        return new LlmJobResult(UUID.randomUUID(), LlmJobStatus.SUCCEEDED, laneId, LlmPassType.SYNTHESIS, "test", "test", "mock", content, content, now, now, now, 0, null);
+        return new LlmJobResult(UUID.randomUUID(), LlmJobStatus.SUCCEEDED, laneId, LlmPassType.SYNTHESIS, "test", "test", "mock", content, content, now, now, now, 0, null, null, null);
     }
 
     public static void set(Object target, String name, Object value) {

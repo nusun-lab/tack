@@ -12,8 +12,11 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = """
-            Reuse the verified Mattermost team and channel IDs. To recover, use list_teams and get_channel_by_name
-            with the channel named by the act or anchored to the current mission.
+            Use list_teams with {}. For get_channel_messages choose pagination OR since. Use root_id
+            only with a verified parent post in the same channel.
+            Reuse verified Mattermost team and channel IDs. Verify the exact Mission ID in the channel purpose.
+            Use exact name lookup from the verified project slug when available. If you need to list your
+            team's channels, use the recorded purpose to identify the channel for this mission.
             """;
 
     private final MattermostMcpServer mattermost;
@@ -31,6 +34,7 @@ public class TeamChatToolProfile implements ToolProfileProvider {
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
+                        "list_my_channels",
                         "get_channel",
                         "get_channel_by_name",
                         "get_channel_messages",

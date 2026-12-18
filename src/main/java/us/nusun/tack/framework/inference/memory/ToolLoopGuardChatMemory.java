@@ -128,8 +128,10 @@ public final class ToolLoopGuardChatMemory implements ChatMemory {
     }
 
     public static final class ToolCallBudgetExceededException extends ToolPassTerminatedException {
+        public static final String PREFIX = "TACK_RUNTIME_TOOL_BUDGET_EXHAUSTED: ";
+
         public ToolCallBudgetExceededException(int maxToolCalls, int acceptedToolCalls, int requestedToolCalls) {
-            super("TACK_RUNTIME_TOOL_BUDGET_EXHAUSTED: Tool-pass budget is " + maxToolCalls
+            super(PREFIX + "Tool-pass budget is " + maxToolCalls
                     + " individual tool calls. " + acceptedToolCalls + " have already been accepted and the model requested "
                     + requestedToolCalls + " more. The request was refused before execution and this tool pass was terminated.");
         }

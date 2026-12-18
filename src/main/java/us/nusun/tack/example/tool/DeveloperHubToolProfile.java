@@ -1,0 +1,123 @@
+package us.nusun.tack.example.tool;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import us.nusun.tack.framework.tool.McpServerDefinition;
+import us.nusun.tack.framework.tool.ToolProfile;
+import us.nusun.tack.framework.tool.ToolProfileProvider;
+
+import java.util.List;
+
+@ApplicationScoped
+public class DeveloperHubToolProfile implements ToolProfileProvider {
+    public static final String ID = "developer-hub-discovery";
+    public static final String SERVER = "developer-hub";
+    public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
+    public static final String PROVIDER = "developer-hub-provider";
+
+    public static final String TASK = "developer-hub-task";
+    public static final String CONTRACT = "developer-hub-contract";
+    public static final String PUBLICATION = "developer-hub-publication";
+    private static final String TASK_LOGS = "scaffolder-mcp-extras.get-scaffolder-task-logs";
+    private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
+    private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
+    private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
+    private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";
+    private final McpServerDefinition server;
+    private final ScmMcpServer scm;
+    private final OpenShiftObservationToolProfile observations;
+    private final MattermostMcpServer mattermost;
+    private final ObjectMapper mapper;
+    private final KaneoMcpServer kaneo;
+
+    public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
+                                   ScmMcpServer scm, OpenShiftObservationToolProfile observations,
+                                   MattermostMcpServer mattermost, ObjectMapper mapper, KaneoMcpServer kaneo) {
+        this.kaneo = kaneo;
+        this.scm = scm;
+        this.observations = observations;
+        this.mattermost = mattermost;
+        this.mapper = mapper;
+        server = McpServerDefinition.builder(SERVER).url(url).build();
+    }
+
+    @Override
+    public List<ToolProfile> toolProfiles() {
+        return List.of(addReads(ToolProfile.builder(ID)).build(),
+                provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
+                delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
+                delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
+                        .allowTools(scm.id(), scm.authoringTools()).build(),
+                observations.addTo(delivery(PUBLICATION)).allowTool("sandbox", "sandbox_exec").build());
+    }
+
+    private ToolProfile provisioning(String id) {
+        var profile = delivery(id);
+        if (PROVIDER.equals(id)) {
+            observations.addTo(profile);
+        }
+        return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
+                .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
+                .build();
+    }
+
+    private ToolProfile.Builder delivery(String id) {
+        return addReads(ToolProfile.builder(id))
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.deliveryReads())
+                .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "list_workspaces", "list_projects", "search", "list_tasks",
+                        "get_task", "list_task_comments")
+                .mcpServer(mattermost.definition())
+                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_by_name", "post_message");
+    }
+
+    private String templateRejection(String id, String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request == null || !request.isObject()) {
+                return "Supply a native scaffolder request object.";
+            }
+            if (request.has("secrets")) {
+                return "Use the platform's configured credentials. Caller-supplied scaffolder secrets are disabled.";
+            }
+            String ref = request.path("templateRef").asText();
+            String template = ref.substring(ref.lastIndexOf('/') + 1);
+            if (PROVIDER.equals(id)) {
+                if (!"component-golden-path".equals(template)) {
+                    return "Use the platform focus for System and API provisioning.";
+                }
+                var values = request.path("values");
+                if (!values.path("implementsApi").isBoolean()) {
+                    return "Set implementsApi to true for a provider or false for a client.";
+                }
+                if (values.path("implementsApi").asBoolean()) {
+                    if (!values.path("providedApiVersion").asText().matches("[0-9a-f]{40}")) {
+                        return "Use the verified publication clone COMMIT for the provided API.";
+                    }
+                } else if (values.hasNonNull("apiRef") || values.hasNonNull("providedApiVersion")) {
+                    return "For a client omit apiRef and providedApiVersion. List dependencies in consumedApis.";
+                }
+            } else if ("openapi-specification-golden-path".equals(template)) {
+                if (request.path("values").hasNonNull("specificationFile")) {
+                    return "Create the draft without specificationFile. Submit the contract through a reviewed API PR.";
+                }
+            } else if (!"system-golden-path".equals(template)) {
+                return "Return the receipt now. Only the provider activity submits a Component.";
+            }
+            return null;
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return "Supply a native scaffolder request object.";
+        }
+    }
+
+    ToolProfile.Builder addReads(ToolProfile.Builder profile) {
+        return addCatalogRead(profile).allowTool(SERVER, TECHDOCS);
+    }
+
+    ToolProfile.Builder addCatalogRead(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTool(SERVER, QUERY);
+    }
+}

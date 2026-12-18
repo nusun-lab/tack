@@ -1,8 +1,13 @@
 # The software team
 
-[Back to getting started](../README.md)
+[CF-IDP example quickstart](contract-first-idp.md) · [Software-team setup](local-mcp-agent-identities.md)
 
-The bundled example is a concrete Tack application, not part of the generic framework contract. It models a software team whose roles work concurrently through a shared project, conversation, and source repositories. [Run the example](../README.md#get-started) or [provision its services and identities](local-mcp-agent-identities.md).
+The bundled Tack application models a software team whose roles work concurrently through a shared project, a private channel, and source repositories.
+
+The Project Manager links a fresh assignment to its private Kaneo project and Mattermost channel by
+recording the exact Tack mission ID in the project description and channel purpose. Teammates search
+Kaneo for that ID and use the project slug to find the matching channel. During startup, an absent
+match means setup is pending. The mission ID is a collaboration reference for this assignment.
 
 ## Roles and responsibilities
 
@@ -11,13 +16,13 @@ The bundled example is a concrete Tack application, not part of the generic fram
 | Noah | `software-team/director` | Maintains mission coverage and mission/product viability |
 | Ethan | `software-team/product-owner` | Owns `epic` product outcomes through evidence-based acceptance |
 | Owen | `software-team/project-manager` | Owns delivery flow, `story` topology, dependencies, WIP, and handoffs |
-| Avery | `software-team/architect` | Owns repository architecture, integration, conflicts, and architecture-heavy engineering |
+| Avery | `software-team/architect` | Owns platform provisioning, contract publication, repository architecture, and PR integration |
 | Miles | `software-team/application-developer` | Owns assigned component `story` work and prioritized defect repairs |
-| Quinn | `software-team/quality-engineer` | Owns test engineering, system behavior evidence, defect recording, and retest closure |
+| Quinn | `software-team/quality-engineer` | Owns test engineering, deployed behavioral evidence, defect recording, and retest closure |
 
 ## Delivery model
 
-Give every mission a unique lowercase anchor word in the goal. The team uses it to locate and name the mission's project, channel, and repositories. Use a new anchor for a new experiment rather than reusing unrelated resources.
+Start the Director with a product goal and a unique mission ID. Use a distinct project name to make a new experiment easy to identify.
 
 Kaneo tasks carry exactly one classification label. Each task has its own attached label record.
 
@@ -28,33 +33,29 @@ Kaneo tasks carry exactly one classification label. Each task has its own attach
 
 Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-review`, and `done`. Only `done` satisfies completed-work prerequisites. Archived work requires a recorded reason. A `subtask` relation points from an Epic to its child, and a `blocks` relation points from prerequisite to dependent. PM verifies direction and repairs incorrect relations before feeding executable queues.
 
-PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and Gitea locators.
+PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-The Director keeps PM active, adds PO and ARCH after the project and channel are usable, and adds DEV and QA after the system/component repository map is established and a PO-owned Epic is `to-do` or `in-progress`. PO prepares the first product-ready Epic while ARCH publishes the smallest locally buildable repository baseline.
+The Director staffs unmet responsibilities from the live roster and considers what each role can prepare in parallel. The routine opts into one-run-per-persona admission, counts completed roles as covered, and can deliberately reactivate a role for new work. After three consecutive waits the Director checks for a blocked handoff. This check is advisory and does not restart work. While a whole-mission Product Owner run is active, a completion choice by the Architect returns to observation so the team retains an integrator.
 
-PM plans Story coverage and dependencies for ready and active Epics, including dedicated investigations for unresolved technical questions. PM can assign and promote the first executable Story under a `to-do` Epic once its repository, classification, parent, and dependencies are verified. The assigned engineer can claim it immediately. PO activates the Epic when that Story is ready or underway and downstream capacity supports delivery. PO normally keeps 2–3 active Epics with a deeper ready backlog. PM separately replenishes roughly 2–3 executable queued Stories for each engineer where the work supports it.
+A failed Director leaves staffing and mission completion uncovered. A failed QA run blocks acceptance while required behavioral checks remain open. Inspect the run history and outstanding requests. To replace a failed persona the Director uses ordinary staffing, omitting `reactivateAfter`. Only a completed run can be reactivated by ID. A declined admission leaves the existing roster in place.
 
-DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. Gitea is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`. After verified merge and validation, the assigned engineer completes a Story. A merged Defect returns to `in-progress` for QA retest, and QA closes it after passing evidence.
+The Product Owner can make an Epic ready while the Architect provisions the System. DEV can review the API before any provider Story exists. The Architect looks for the independent Developer assessment of the exact API PR head on the Epic before integration. Any later head needs fresh review. Native review and protected-branch requirements still apply. Developer and QA work still need the appropriate source or runtime evidence when a task reaches execution.
 
-QA maintains a separate executable Test queue and can author automation as soon as an Epic is product-ready. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. PO accepts an Epic only after its required work and Gherkin evidence are complete.
+PM plans Story coverage and dependencies for ready and active Epics, including dedicated investigations for unresolved technical questions. PM can assign and promote the first executable Story under a `to-do` Epic once its repository, classification, parent, and dependencies are verified. The assigned engineer can claim it immediately. PO activates the Epic when that Story is ready or underway and downstream capacity supports delivery. The Product Owner groups acceptance cases for one deliverable in the same Epic. The Project Manager keeps the ready Story queue tied to available work and engineering capacity.
 
-The repository model is deliberately simple:
+DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. The source host is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`. For a deployed service, the assigned engineer checks the merged source against the build and the running digest before closing the Story. A failed package returns to the implementation owner. A pending rollout leaves the Story in review. A merged Defect returns to `in-progress` for QA retest, and QA closes it after passing evidence.
 
-```text
-system-repo/
-├── README.md
-├── gitops/
-├── docs/
-└── tests/
-    └── system/
+QA maintains a separate executable Test queue and can author automation as soon as an Epic is product-ready. QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. While the whole-mission PO is active, DEV and ARCH return to observation if they try to finish early. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
 
-component-repo(s)/
-└── independently deployable application components
-    ├── <anchor>-service   # runtime service, including API implementations
-    └── <anchor>-api       # reserved for API specification/contract repositories
-```
+The platform establishes repository roles through its golden paths:
 
-The system repository is the canonical home for system GitOps, documentation, architecture decisions, and cross-component behavior tests. The example expects mission Git repositories under the `agent-workspace` organization.
+| Repository | Contents |
+| --- | --- |
+| System | System documentation, environment wiring and tests spanning components |
+| API | The version-controlled OpenAPI contract and its publication workflow |
+| Component | Provider implementation, component-level tests and the generated build configuration |
+
+A provider Story or Defect targets the verified Component repository. The Developer checks the work item, checkout origin and integrated base before editing. If a pass is interrupted, the Developer inspects the existing checkout and PR to recover the current state. Component-level QA automation stays with the owning source and cross-component tests belong with the System. Use catalog relationships and generated references to locate each repository. See [the delivery sequence](contract-first-idp.md#follow-the-delivery).
 
 ## Feedback loops
 
@@ -67,32 +68,41 @@ The system repository is the canonical home for system GitOps, documentation, ar
 ## Tool ownership
 
 - **Kaneo:** projects, label-classified tasks, relations, assignments, lifecycle, dependencies, priorities, blockers, and evidence comments.
-- **Gitea:** repositories, branches, commits, pull requests, releases, and integration evidence.
-- **OpenShell:** local repository contents, builds, tests, diffs, commits, conflict recovery, and pushes.
+- **GitHub or Gitea** repositories, branches, commits, pull requests, releases, and integration evidence.
+- **Developer Hub:** catalog, TechDocs, and native golden paths.
+- **OpenShift MCP:** read access to the provider Deployment, admitted Route, and build evidence allowed by the observer service.
+- **OpenShell:** local repository contents, builds, tests, diffs, commits, conflict recovery, pushes, and HTTPS behavioral checks.
 - **Mattermost:** the shared current-mission channel for ordinary questions, handoffs, blockers, decisions, and awareness; DMs are reserved for genuinely private exchanges.
 
-Gitea issue tracking, labels, milestones, and time tracking are intentionally excluded so Kaneo remains the delivery source of truth.
+The source host issue tracking, labels, milestones, and time tracking are intentionally excluded so Kaneo remains the delivery source of truth.
 
 ## Example tool profiles
 
 | Profile | Scope |
 | --- | --- |
-| `workspace-readonly` | Read-only orientation across Kaneo, Gitea, and Mattermost |
+| `workspace-readonly` | Read-only orientation across Kaneo, SCM, Mattermost and Developer Hub |
+| `workspace-observation` | Read-only workspace and OpenShift observation for Architect and QA |
+| `developer-hub-discovery` | Catalog and TechDocs discovery |
+| `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
+| `developer-hub-provider` | Architect Component submission with the published contract version |
+| `developer-contract-review` | Developer checks assignments, reads the API PR and records the assessment on the Epic in the same activity. No merge or task status writes. |
+| `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
-| `product-ownership` | PO Epic lifecycle/acceptance plus validation and prioritization of `defect` findings |
+| `product-ownership`, `product-epic-work`, `product-new-epic` | PO acceptance, refinement, defect triage and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
-| `source-control` | Read-only Gitea source discovery and evidence |
+| `source-control` | Read-only SCM source discovery and evidence |
 | `source-control-write` | DEV source writes in Architect-established component repositories |
-| `quality-source-control-write` | QA source writes in the Architect-established system repository |
+| `quality-source-control-write` | QA source writes and defect retesting |
+| `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
 | `project-documentation` | PM documentation writes to `docs/project-basics.md` in the system repository |
-| `architect-source-control-write` | ARCH source writes plus repository provisioning/conflict recovery |
-| `integration` | ARCH final pull-request integration authority |
+| `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
+| `integration` | ARCH pull-request inspection and integration under SCM permissions |
 | `team-chat` | Mattermost conversation and notifications |
 
-Routine authors should choose the narrowest profile that supports one coherent act. Ownership rules belong in tool surfaces and durable work semantics, not repeated ad hoc prompt conventions.
+Profiles expose capabilities for each Act. The backing services enforce resource permissions, and Kaneo holds durable work ownership and lifecycle state. See [authority and verification](cf-idp-native-authority.md).
 
 ## Source
 
-The [example package](../src/main/java/us/nusun/tack/example) contains the persona, routine, tool profile, and inference lane declarations. The workflow belongs to this application; you can use a different operating model in your own [Tack application](authoring.md).
+The [example package](../src/main/java/us/nusun/tack/example) contains the persona, routine, tool profile, and inference lane declarations. Define a different operating model using the [Tack authoring contract](authoring.md#the-authoring-contract).

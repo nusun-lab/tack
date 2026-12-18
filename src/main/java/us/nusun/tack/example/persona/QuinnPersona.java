@@ -1,6 +1,9 @@
 package us.nusun.tack.example.persona;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.example.tool.ScmMcpServer;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
+import us.nusun.tack.example.tool.OpenShiftObservationToolProfile;
 import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.persona.PersonaProvider;
 import us.nusun.tack.framework.persona.Persona;
@@ -12,8 +15,10 @@ public class QuinnPersona implements PersonaProvider {
     public static final String ID = "software-team/quinn";
 
     private final PersonaAccounts.Account account;
+    private final ScmMcpServer scm;
 
-    public QuinnPersona(PersonaAccounts accounts) {
+    public QuinnPersona(PersonaAccounts accounts, ScmMcpServer scm) {
+        this.scm = scm;
         this.account = accounts.accounts().get("quinn");
     }
 
@@ -35,8 +40,10 @@ public class QuinnPersona implements PersonaProvider {
                 .label("QA")
                 .color("38;2;196;153;255")
                 .identity("mattermost", account.token("mattermost"), "@qa-agent")
-                .identity("gitea", account.token("gitea"), "qa-agent")
+                .identity(scm.id(), account.token(scm.id()), scm.handle(account, "qa-agent"))
                 .identity("kaneo", account.token("kaneo"), account.email().orElse(""))
+                .identity(DeveloperHubToolProfile.SERVER, account.token(DeveloperHubToolProfile.SERVER), account.email().orElse(""))
+                .identity(OpenShiftObservationToolProfile.SERVER, account.token(OpenShiftObservationToolProfile.SERVER), "tack-quinn")
                 .build();
     }
 }

@@ -5,9 +5,14 @@ import java.util.List;
 
 public record ThoughtFrame(String id, String name, String context, int maxTokens, String content, Instant updatedAt,
                            List<Identifier> identifiers) {
-    public record Identifier(int reference, String label, String value) {
+    public record Identifier(int reference, String label, String value, String source) {
+        public Identifier(int reference, String label, String value) {
+            this(reference, label, value, null);
+        }
+
         String display() {
-            return "[" + reference + "] " + label + " = " + value;
+            String provenance = source == null ? "" : " (via " + source + ")";
+            return "[" + reference + "] " + label + " = " + value + provenance;
         }
     }
 

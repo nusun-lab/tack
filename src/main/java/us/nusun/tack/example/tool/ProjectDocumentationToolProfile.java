@@ -11,23 +11,20 @@ import java.util.List;
 public class ProjectDocumentationToolProfile implements ToolProfileProvider {
     public static final String ID = "project-documentation";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public ProjectDocumentationToolProfile(
-            GiteaMcpServer gitea) {
-        this.gitea = gitea;
+            ScmMcpServer scm) {
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(GiteaMcpServer.ID,
-                        "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "list_branches", "list_commits", "get_commit",
-                        "list_pull_requests", "pull_request_read", "pull_request_write")
+                .allowTools(scm.id(), scm.authoringTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                         Limit changes to docs/project-basics.md in the established system repository.
                         """)

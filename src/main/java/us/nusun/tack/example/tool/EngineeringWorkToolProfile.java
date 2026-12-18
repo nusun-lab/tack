@@ -11,21 +11,29 @@ import java.util.List;
 public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public static final String ID = "engineering-work";
 
+    public static final String RECONCILE = "engineering-reconcile";
+
+    private final OpenShiftObservationToolProfile observer;
     private final KaneoMcpServer kaneo;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public EngineeringWorkToolProfile(
-            KaneoMcpServer kaneo, GiteaMcpServer gitea) {
+            KaneoMcpServer kaneo, ScmMcpServer scm, OpenShiftObservationToolProfile observer) {
+        this.observer = observer;
         this.kaneo = kaneo;
-        this.gitea = gitea;
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(work(ID).build(), observer.addTo(work(RECONCILE)).build());
+    }
+
+    private ToolProfile.Builder work(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -38,9 +46,9 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                         "list_task_comments",
                         "update_task_status",
                         "create_task_comment")
-                .allowTools(GiteaMcpServer.ID, "search_repos", "list_pull_requests", "pull_request_read")
+                .allowTools(scm.id(), scm.pullRequestReads())
+                .allowTool(scm.id(), "get_file_contents")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
-                        + RepositoryWritingGuidance.DISCOVERY)
-                .build());
+                        + RepositoryWritingGuidance.DISCOVERY);
     }
 }

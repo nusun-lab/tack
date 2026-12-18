@@ -1,0 +1,178 @@
+package us.nusun.tack.example.tool;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.Model;
+import org.apache.camel.model.ToDefinition;
+import org.junit.jupiter.api.Test;
+import us.nusun.tack.example.routine.ApplicationDeveloperRoutine;
+import us.nusun.tack.framework.run.AgentRunStore;
+import us.nusun.tack.framework.tool.ToolProfile;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DeliveryToolProfileTest {
+    private static final String URL = "https://example.org/mcp";
+    private final ScmMcpServer scm = new ScmMcpServer("gitea", Optional.of(URL), Optional.empty());
+    private final KaneoMcpServer kaneo = new KaneoMcpServer(URL);
+    private final MattermostMcpServer chat = new MattermostMcpServer(URL);
+    private final OpenShiftObservationToolProfile observer = new OpenShiftObservationToolProfile(URL, Optional.empty());
+    private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
+
+    @Test
+    void liveChecksCanRecordEvidenceWithoutTheContributionToolset() {
+        var profiles = new QualitySourceControlWriteToolProfile(scm, kaneo, observer).toolProfiles();
+        var execute = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        var author = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        for (var profile : java.util.List.of(execute, author)) {
+            assertTrue(profile.allowsTool("sandbox", "sandbox_exec"));
+            assertTrue(profile.allowsTool("kaneo", "create_task_comment"));
+            assertTrue(profile.allowsTool("kaneo", "update_task_status"));
+            assertTrue(profile.allowsTool("gitea", "get_file_contents"));
+        }
+        assertTrue(execute.allowsTool("openshift", "pods_get"));
+        assertFalse(execute.allowsTool("gitea", "pull_request_write"));
+        assertTrue(author.allowsTool("gitea", "pull_request_write"));
+    }
+
+    private ToolProfile profile(String id) {
+        return hub.toolProfiles().stream().filter(p -> id.equals(p.id())).findFirst().orElseThrow();
+    }
+
+    private String rejection(String id, String arguments) {
+        return profile(id).argumentRejection("developer-hub", "scaffolder-mcp-extras.execute-template", arguments);
+    }
+
+    @Test
+    void planningRecordsScopeAndSeparateActivitiesVerifyTheRepositoryBeforeAssignmentAndClaim() {
+        var profiles = new DeliveryManagementToolProfile(kaneo, scm, hub, new ObjectMapper()).toolProfiles();
+        var plan = profiles.stream().filter(p -> DeliveryManagementToolProfile.PLANNING.equals(p.id())).findFirst().orElseThrow();
+        var assign = profiles.stream().filter(p -> DeliveryManagementToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
+        assertTrue(plan.allowsTool("kaneo", "create_task"));
+        assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
+        assertFalse(assign.allowsTool("kaneo", "create_task"));
+        String move = "{\"taskId\":\"id\",\"status\":\"%s\"}";
+        assertNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted("to-do")));
+        for (String state : java.util.List.of("in-progress", "in-review", "done")) {
+            assertNotNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted(state)));
+        }
+        assertNotNull(assign.argumentRejection("kaneo", "update_task_status", "{"));
+        for (String tool : new String[]{"update_task_status", "update_task_assignee"}) {
+            assertFalse(plan.allowsTool("kaneo", tool));
+            assertTrue(assign.allowsTool("kaneo", tool));
+        }
+        var work = new EngineeringWorkToolProfile(kaneo, scm, observer).toolProfiles();
+        var claim = work.getFirst();
+        var reconcile = work.stream().filter(p -> EngineeringWorkToolProfile.RECONCILE.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertFalse(claim.allowsTool("openshift", "resources_get"));
+        assertTrue(reconcile.allowsTool("openshift", "resources_get"));
+        assertTrue(reconcile.allowsTool("openshift", "pods_get"));
+        assertTrue(reconcile.allowsTool("kaneo", "update_task_status"));
+        assertFalse(reconcile.allowsTool("gitea", "pull_request_write"));
+        assertTrue(claim.allowsTool("gitea", "get_file_contents"));
+        assertTrue(assign.allowsTool("gitea", "get_file_contents"));
+        assertFalse(claim.allowsTool("gitea", "pull_request_write"));
+    }
+
+    @Test
+    void submittingObservingAndAuthoringHaveDistinctCapabilities() {
+        var submit = profile(DeveloperHubToolProfile.GOLDEN_PATHS);
+        var outcome = profile(DeveloperHubToolProfile.TASK);
+        var author = profile(DeveloperHubToolProfile.CONTRACT);
+        var publication = profile(DeveloperHubToolProfile.PUBLICATION);
+        for (var p : new ToolProfile[]{outcome, author, publication}) {
+            assertFalse(p.allowsTool("developer-hub", "scaffolder-mcp-extras.execute-template"));
+        }
+        assertTrue(outcome.allowsTool("developer-hub", "scaffolder-mcp-extras.get-scaffolder-task-logs"));
+        var component = profile(DeveloperHubToolProfile.PROVIDER);
+        assertTrue(component.allowsTool("openshift", "resources_get"));
+        assertFalse(component.allowsTool("openshift", "resources_create_or_update"));
+        assertFalse(component.allowsTool("gitea", "pull_request_write"));
+        assertFalse(submit.allowsTool("openshift", "resources_get"));
+        assertFalse(submit.allowsTool("sandbox", "sandbox_exec"));
+        assertFalse(submit.allowsTool("gitea", "pull_request_write"));
+        assertTrue(author.allowsTool("sandbox", "sandbox_exec"));
+        assertTrue(author.allowsTool("gitea", "pull_request_write"));
+        assertFalse(publication.allowsTool("gitea", "pull_request_write"));
+    }
+
+    @Test
+    void clientComponentCanConsumeAPublishedContractWithoutProvidingIt() {
+        String client = """
+                {"templateRef":"template:default/component-golden-path","values":{
+                 "implementsApi":false,"consumedApis":[{"apiRef":"api:default/catalog","version":"%s"}]}}
+                """.formatted("b".repeat(40));
+        assertNull(rejection(DeveloperHubToolProfile.PROVIDER, client));
+        assertNotNull(rejection(DeveloperHubToolProfile.GOLDEN_PATHS, client));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER, client.replace("false", "true")));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER, client.replace("false", "null")));
+        assertNotNull(rejection(DeveloperHubToolProfile.PROVIDER,
+                client.replace("false", "false,\"apiRef\":\"api:default/catalog\"")));
+    }
+
+    @Test
+    void provisioningSeparatesDraftAndPinnedProviderAndPreservesCredentialGuard() {
+        String platform = DeveloperHubToolProfile.GOLDEN_PATHS;
+        String provider = DeveloperHubToolProfile.PROVIDER;
+        String api = """
+                {"templateRef":"template:default/openapi-specification-golden-path","values":{}}
+                """;
+        String submission = """
+                {"templateRef":"template:default/component-golden-path","values":{
+                 "implementsApi":true,"providedApiVersion":"%s"}}
+                """;
+        String pinned = submission.formatted("a".repeat(40));
+        assertNull(rejection(platform, api));
+        assertNotNull(rejection(platform, api.replace("{}", "{\"specificationFile\":\"spec\"}")));
+        assertNotNull(rejection(provider, api));
+        assertNotNull(rejection(platform, pinned));
+        assertNotNull(rejection(provider, submission.formatted("latest")));
+        assertNotNull(rejection(provider, submission.formatted("abcdef1")));
+        assertNotNull(rejection(provider, pinned.replace("true", "false")));
+        assertNull(rejection(provider, pinned));
+        for (var id : new String[]{platform, provider}) {
+            assertNotNull(rejection(id, "{"));
+            assertNotNull(rejection(id, (platform.equals(id) ? api : pinned).replace("\"values\"", "\"secrets\":{},\"values\"")));
+        }
+    }
+
+    @Test
+    void developerOrientationCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() throws Exception {
+        var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
+        var integration = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
+        assertTrue(integration.allowsTool("gitea", "get_file_contents"));
+        assertFalse(integration.allowsTool("gitea", "push_files"));
+        var status = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.STATUS_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(status.allowsTool("kaneo", "get_task_relations"));
+        assertTrue(status.allowsTool("mattermost", "get_channel_messages"));
+        assertFalse(status.allowsTool("kaneo", "update_task_status"));
+        assertFalse(status.allowsTool("gitea", "get_file_contents"));
+        var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var route = context.getCamelContextExtension().getContextPlugin(Model.class)
+                    .getRouteDefinition("dev-orientation");
+            var action = assertInstanceOf(ToDefinition.class, route.getOutputs().getLast());
+            assertEquals("tack:act?id=dev-orientation&toolProfile=" + review.id(), action.getUri());
+        }
+        assertTrue(review.allowsTool("openshift", "resources_get"));
+        assertFalse(review.allowsTool("openshift", "resources_create_or_update"));
+        assertFalse(review.allowsTool("openshift", "pods_exec"));
+        assertTrue(review.allowsTool("gitea", "pull_request_read"));
+        assertTrue(review.allowsTool("gitea", "get_file_contents"));
+        assertTrue(review.allowsTool("kaneo", "list_task_comments"));
+        assertTrue(review.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(review.allowsTool("gitea", "pull_request_write"));
+        assertFalse(review.allowsTool("kaneo", "update_task_status"));
+        assertTrue(profile(DeveloperHubToolProfile.GOLDEN_PATHS).allowsTool("kaneo", "list_task_comments"));
+        assertFalse(profile(DeveloperHubToolProfile.GOLDEN_PATHS).allowsTool("kaneo", "create_task_comment"));
+        assertFalse(profiles.getFirst().allowsTool("kaneo", "create_task_comment"));
+    }
+}

@@ -1,12 +1,13 @@
 package us.nusun.tack.framework.sandbox;
 
-import static us.nusun.tack.framework.sandbox.OpenShellGrpcClient.WORKSPACE;
+import static us.nusun.tack.framework.sandbox.OpenShellGrpcClient.WORKSPACE_SCOPE;
 
 import io.grpc.StatusRuntimeException;
 import jakarta.enterprise.context.ApplicationScoped;
-import us.nusun.tack.framework.sandbox.grpc.DeleteSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.ListSandboxesRequest;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.DeleteSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ListSandboxesRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ListSandboxesResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,27 +36,27 @@ public class OpenShellLifecycleClient {
 
     private List<String> listTackSandboxNames() {
         List<String> names = new ArrayList<>();
-        int offset = 0;
+        String pageToken = "";
         while (true) {
-            List<Sandbox> page;
+            ListSandboxesResponse page;
             try {
                 page = openshell.controlStub().listSandboxes(ListSandboxesRequest.newBuilder()
-                        .setWorkspace(WORKSPACE)
-                        .setLimit(PAGE_SIZE)
-                        .setOffset(offset)
-                        .build()).getSandboxesList();
+                        .setWorkspaceScope(WORKSPACE_SCOPE)
+                        .setPageSize(PAGE_SIZE)
+                        .setPageToken(pageToken)
+                        .build());
             } catch (StatusRuntimeException e) {
                 throw new IllegalStateException("OpenShell failed to list sandboxes for reset: " + e.getStatus(), e);
             }
-            page.stream()
+            page.getSandboxesList().stream()
                     .filter(OpenShellLifecycleClient::isTackOwned)
                     .map(sandbox -> sandbox.getMetadata().getName())
                     .filter(name -> name != null && !name.isBlank())
                     .forEach(names::add);
-            if (page.size() < PAGE_SIZE) {
+            if (page.getNextPageToken().isEmpty()) {
                 return names;
             }
-            offset += page.size();
+            pageToken = page.getNextPageToken();
         }
     }
 
@@ -63,7 +64,8 @@ public class OpenShellLifecycleClient {
         try {
             openshell.controlStub().deleteSandbox(DeleteSandboxRequest.newBuilder()
                     .setName(name)
-                    .setWorkspace(WORKSPACE)
+                    .setAllowMissing(true)
+                    .setWorkspaceScope(WORKSPACE_SCOPE)
                     .build());
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() != io.grpc.Status.Code.NOT_FOUND) {

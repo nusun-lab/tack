@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
+    public static final String EPIC_WORK_ID = "product-epic-work";
     public static final String NEW_EPIC_ID = "product-new-epic";
 
     private final KaneoMcpServer kaneo;
@@ -22,11 +23,14 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(profile(ID).build(), profile(NEW_EPIC_ID)
-                .allowTools(KaneoMcpServer.ID, "create_task", "create_label")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
-                        + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
-                .build());
+        return List.of(
+                profile(ID).build(),
+                profile(EPIC_WORK_ID).allowTool(KaneoMcpServer.ID, "create_label").build(),
+                profile(NEW_EPIC_ID)
+                        .allowTools(KaneoMcpServer.ID, "create_task", "create_label")
+                        .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
+                                + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
+                        .build());
     }
 
     private ToolProfile.Builder profile(String id) {

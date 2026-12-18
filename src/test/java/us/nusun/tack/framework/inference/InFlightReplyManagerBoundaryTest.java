@@ -20,6 +20,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InFlightReplyManagerBoundaryTest {
     @Test
+    void rejectedAttemptCannotBeReclaimedOrCompleteItsReplacement() throws Exception {
+        var manager = new InFlightReplyManager();
+        var old = queuedJob(UUID.randomUUID());
+        var retry = queuedJob(UUID.randomUUID());
+        manager.register(old.jobId(), "qa");
+        assertFalse(manager.outstanding().getFirst().claimed());
+        assertTrue(manager.rejectUnclaimed(old, "commit failed"));
+        assertFalse(manager.claim(old.jobId()));
+        assertTrue(manager.outstanding().isEmpty());
+        assertEquals(LlmJobStatus.FAILED, manager.await(old.jobId(), 100).status());
+        manager.register(retry.jobId(), "qa");
+        manager.complete(LlmJobResult.succeeded(old, "model", "old", "old", Instant.now()));
+        assertFalse(manager.claim(old.jobId()));
+        assertTrue(manager.claim(retry.jobId()));
+        assertTrue(manager.outstanding().getFirst().claimed());
+        assertFalse(manager.rejectUnclaimed(retry, "duplicate lost partition"));
+        assertFalse(manager.claim(retry.jobId()));
+        manager.complete(LlmJobResult.succeeded(retry, "model", "new", "new", Instant.now()));
+        assertEquals("new", manager.await(retry.jobId(), 100).content());
+    }
+
+    @Test
     void successfulReplyCompletesAwaitAndCleansUpRegistration() throws Exception {
         InFlightReplyManager manager = new InFlightReplyManager();
         LlmJobEnvelope job = queuedJob(UUID.randomUUID());
@@ -79,7 +101,7 @@ class InFlightReplyManagerBoundaryTest {
         manager.register(job.jobId());
 
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> manager.await(job.jobId(), 1));
-        manager.complete(new LlmJobResult(job.jobId(), LlmJobStatus.SUCCEEDED, job.laneId(), job.passType(), job.requester(), job.role(), "mock", "late", "late", job.requestedAt(), Instant.now(), Instant.now(), 0, null));
+        manager.complete(new LlmJobResult(job.jobId(), LlmJobStatus.SUCCEEDED, job.laneId(), job.passType(), job.requester(), job.role(), "mock", "late", "late", job.requestedAt(), Instant.now(), Instant.now(), 0, null, null, null));
 
         assertTrue(failure.getMessage().contains("Timed out waiting for LLM reply"));
         assertFalse(manager.claim(job.jobId()));

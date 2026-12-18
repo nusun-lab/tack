@@ -1,11 +1,31 @@
 package us.nusun.tack.example.tool;
 
-final class RepositoryWritingGuidance {
+public final class RepositoryWritingGuidance {
     private RepositoryWritingGuidance() {}
 
+    public static String contractPreflight(String rulesUrl) {
+        String check = rulesUrl.isBlank()
+                ? "Save the CF-IDP project Spectral ruleset to /sandbox/cf-idp-ruleset.yaml before validating."
+                : "curl -fsS '%s' -o /sandbox/cf-idp-ruleset.yaml".formatted(rulesUrl);
+        return """
+                For specification.yaml changes use the same Spectral rules as the publication pipeline.
+                Keep all OpenAPI examples schema-valid. Put malformed requests in negative tests.
+                %s
+                Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml
+                on the exact proposed document. Fix errors. Commit, then run the same check on clean HEAD,
+                printing git rev-parse HEAD with the exit code, error and warning counts. Copy that receipt
+                from output. Re-read the PR after push to confirm the same head. Distinguish local lint
+                from later Tekton validation. Warnings alone do not require rejection.
+                """.formatted(check).stripTrailing();
+    }
+
     static final String DISCOVERY = """
-            Reuse verified Gitea owner/repo pairs. To recover, search by mission anchor and confirm the exact
-            repository and owner. For software-team missions the owner is agent-workspace.
+            Reuse verified SCM owner/repo pairs. To recover, search by mission anchor and confirm the exact
+            repository and owner. Copy the catalog or PR coordinates. Send repo as the bare name, owner separately.
+            A fork branch or head may exist only in the contributor repository. Read its files there.
+            For Gitea use list_pull_requests then pull_request_read with pull_number. Use get_repository_tree
+            for the root and relative file paths for contents. branch_read get and commit_read get_status
+            can be disabled. Retain denials and correct the locator or method before retrying.
             """;
 
     static final String REPOSITORY_GUIDANCE = DISCOVERY + """

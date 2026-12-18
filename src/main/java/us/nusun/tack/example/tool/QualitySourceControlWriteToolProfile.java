@@ -10,27 +10,49 @@ import java.util.List;
 @ApplicationScoped
 public class QualitySourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-source-control-write";
+    public static final String TEST_AUTHORING_ID = "quality-test-authoring";
+    public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
+    private final KaneoMcpServer kaneo;
+    private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public QualitySourceControlWriteToolProfile(
-            GiteaMcpServer gitea) {
-        this.gitea = gitea;
+            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
+        this.scm = scm;
+        this.kaneo = kaneo;
+        this.observations = observations;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
-                .mcpServer(gitea.definition())
+        return List.of(
+                sourceControl(ID).build(),
+                testRecords(sourceControl(TEST_AUTHORING_ID)),
+                testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
+                        .allowTool("sandbox", "sandbox_exec")
+                        .mcpServer(scm.definition())
+                        .allowTool(scm.id(), "get_file_contents")));
+    }
+
+    private ToolProfile testRecords(ToolProfile.Builder builder) {
+        return builder.mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "create_task_comment", "update_task_status")
+                .build();
+    }
+
+    private ToolProfile.Builder sourceControl(String id) {
+        return observations.addTo(ToolProfile.builder(id))
+                .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(GiteaMcpServer.ID,
-                        "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "list_branches", "list_commits", "get_commit",
-                        "list_pull_requests", "pull_request_read", "pull_request_write")
+                .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Keep QA source changes in the existing system repository.
-                        """)
-                .build());
+                        Keep Component tests in that Component. Put cross-service tests in the System repository.
+                        If a contribution branch push is denied, reuse your existing fork or request a fork
+                        of the verified upstream repository with the available fork tool. Push the same
+                        branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.
+                        Report any denied fork or PR alongside the actual behavioral result for the Test record.
+                        """);
     }
 }

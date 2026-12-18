@@ -6,7 +6,6 @@ import static us.nusun.tack.framework.routine.PrimitiveExecutor.currentRun;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.Exchange;
 import us.nusun.tack.framework.persona.PersonaCatalog;
-import us.nusun.tack.framework.inference.LlmJobResult;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.persona.Persona;
@@ -23,10 +22,10 @@ import java.util.Map;
 
 final class PrimitivePrompts {
     private static final String MEMORY_GUIDANCE = """
-            Write the updated semantic working memory as one plain-text paragraph with inline labels in `content`. It replaces the previous prose. The framework retains verified references separately.
-            Use these inline labels in order: Current state, Open conditions. Keep relevant established facts unless new evidence warrants a correction.
-            The reference lists already satisfy the thought purpose's need for exact retained locators. Summarize what is known about each relevant resource using its label.
-            In `content`, keep the facts and open conditions. Drop any old locator inventory. Replace every retained value with its label, even when earlier prose or observations repeat the value. Keep useful names and other uncaptured facts.
+            Write one short paragraph in `content` with Current state and Open conditions.
+            It replaces the previous prose. The framework retains verified references separately.
+            Keep relevant established facts unless new evidence warrants a correction. Incorporate relevant new observations.
+            Replace every retained value with its label. Drop any old locator inventory. Stop after the JSON object.
             """.strip();
 
     private final ObjectMapper objectMapper;
@@ -108,6 +107,7 @@ final class PrimitivePrompts {
 
                 Report briefly using these lines when applicable:
                 Verified / exact locators:
+                - Label: `exact value`. Use one bullet per locator and keep display names out of its value.
                 Changed: none, or the exact tool name followed by " — " and the confirmed change or new test result.
                 Unknown or blocked / next actionable condition:
                 """.formatted(
@@ -125,7 +125,7 @@ final class PrimitivePrompts {
                 safeText(request.prompt()));
     }
 
-    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, LlmJobResult toolResult,
+    String renderActSynthesisPrompt(Exchange exchange, ActRequest request, ThoughtFrame leaf, String observations,
                                     Instant observedAt, boolean reportedChange) {
         return """
                 %s
@@ -161,7 +161,8 @@ final class PrimitivePrompts {
                 Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
                 Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
-                Use one descriptive label and one bare value copied verbatim from successful evidence. Put names and associations in the label or prose. Capture a useful alternate locator as its own entry.
+                Copy the complete canonical locator from the source tool result when it has one. Prefer a resource URL or scoped reference over a bare number or name. Keep the repository, project, or namespace association with that locator.
+                Attribute reported state to the source that establishes it. A message or comment is evidence of what its author said. A locator’s tool provenance identifies where the framework found it. It does not certify claims about the resource. Verify the underlying state with the authoritative tool when it affects a decision.
                 Use labels in `content` and keep the locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
                 Return an empty array only when there is no new reusable locator. Omit credentials.
                 Use `invalidateIdentifiers` only for existing references superseded or disproved by evidence.
@@ -175,7 +176,7 @@ final class PrimitivePrompts {
                 renderAncestorThoughts(ThoughtStack.on(exchange).frames()),
                 safeText(request.prompt()),
                 observedAt,
-                safeText(toolResult.content()),
+                safeText(observations),
                 reportedChange,
                 MEMORY_GUIDANCE);
     }
@@ -286,6 +287,7 @@ final class PrimitivePrompts {
         Mission mission = exchange.getProperty("mission", Mission.class);
         return """
                 ## Mission-Level Context
+                Mission ID: %s
                 ### Mission:
                 %s
 
@@ -294,9 +296,21 @@ final class PrimitivePrompts {
 
                 ### Routine context:
                 %s""".formatted(
+                mission == null ? "(none)" : safeText(mission.id()),
                 mission == null ? "(none)" : safeText(mission.goal()),
                 renderAgentRunInput(currentRun(exchange)),
-                renderRoutineSummary(currentRoutine(exchange)));
+                renderRoutineSummary(currentRoutine(exchange))) + pendingObservations(exchange);
+    }
+
+    private static String pendingObservations(Exchange exchange) {
+        String pending = ThoughtStack.on(exchange).deferredContext();
+        if (pending.isBlank()) {
+            return "";
+        }
+        return "\n\n### Observations awaiting working-memory recovery\n"
+                + "The previous thought is unchanged. Use these newer observations as well. Verify uncertain outcomes "
+                + "before repeating an external operation. Incorporate relevant observations in the next memory update.\n"
+                + pending;
     }
 
     private String renderCurrentThought(ThoughtFrame frame) {

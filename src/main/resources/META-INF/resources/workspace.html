@@ -291,6 +291,8 @@
     function renderCounts(data) {
       const rows = [
         ['AgentRuns', arr(data.agentRunProjections).length],
+        ['Failed runs', arr(data.agentRunProjections).filter(p => p.status === 'failed').length],
+        ['Awaiting claim', arr(data.outstandingRequests).filter(r => !r.claimed).length],
         ['Personas', arr(data.personas).length],
         ['Routines', arr(data.routines).length],
         ['InferenceLanes', arr(data.inferenceLanes).length],
@@ -330,11 +332,13 @@
       const routine = obj(p.routine);
       const subroutine = obj(p.subroutine);
       const selected = p.agentRunId === selectedAgentRunId;
+      const job = arr(latest.outstandingRequests).find(r => r.agentRunId === p.agentRunId);
       return `<button type="button" class="agent-run-preview ${selected ? 'selected' : ''}" data-agent-run-select="${esc(p.agentRunId)}">
         <span class="agent-run-preview-title"><span class="persona-dot" style="background:${ansiToCss(persona.color)}"></span><strong>${esc(persona.name || persona.id || 'AgentRun')}</strong></span>
         <span class="agent-run-preview-meta">
           <span>${esc(routine.name || routine.id || '')}${subroutine.id ? ` / ${esc(subroutine.id)}` : ''}</span>
           <span><span class="label status ${p.status === 'failed' ? 'danger' : ''}">${esc(p.status)}</span></span>
+          ${job ? `<span title="${esc(job.jobId)}" class="label status ${!job.claimed && job.ageMs > 30000 ? 'danger' : ''}">${job.claimed ? 'Executing' : 'Awaiting claim'} ${Math.floor(job.ageMs / 1000)}s</span>` : ''}
           <span>${timeTag(p.updatedAt)}</span>
         </span>
       </button>`;

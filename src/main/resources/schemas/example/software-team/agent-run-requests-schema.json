@@ -8,7 +8,8 @@
         "type": "object",
         "properties": {
           "personaId": { "type": "string" },
-          "routineId": { "type": "string" }
+          "routineId": { "type": "string" },
+          "reactivateAfter": { "type": "string", "description": "Latest completed AgentRun ID when deliberately reactivating a role" }
         },
         "required": ["personaId", "routineId"],
         "additionalProperties": false

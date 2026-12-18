@@ -8,7 +8,9 @@ import org.apache.camel.ValidationException;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.jackson.JacksonDataFormat;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.model.RouteDefinition;
 import us.nusun.tack.framework.inference.lane.InferenceLaneRegistry;
+import us.nusun.tack.framework.inference.lane.PartitionKeyStrategy;
 import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory;
 import us.nusun.tack.framework.inference.lane.InferenceLaneDefinition;
 
@@ -65,8 +67,8 @@ public class LlmRoute extends RouteBuilder {
                 .doFinally()
                     .bean(routeSupport, "discardReply")
                 .end()
-                .bean(routeSupport, "logModelResponse")
                 .bean(routeSupport, "validateResponseSchema")
+                .bean(routeSupport, "logModelResponse")
                 .validate(body().isInstanceOf(LlmJobResult.class));
 
         for (InferenceLaneDefinition lane : lanes.allLanes()) {
@@ -89,13 +91,12 @@ public class LlmRoute extends RouteBuilder {
                 .to("langchain4j-agent:dynamic?agentFactory=#dynamicAgentFactory")
                 .log(
                         LoggingLevel.INFO,
-                        "LLM agent pass completed: "
+                        "LLM agent pass completed: jobId=${exchangeProperty.llmJob.jobId} "
                                 + "finishReason=${header.CamelLangChain4jAgentFinishReason} "
                                 + "inputTokens=${header.CamelLangChain4jAgentInputTokenCount} "
                                 + "outputTokens=${header.CamelLangChain4jAgentOutputTokenCount} "
                                 + "totalTokens=${header.CamelLangChain4jAgentTotalTokenCount}"
                 )
-                .bean(routeSupport, "requireAgentResponse")
                 .setBody(method(routeSupport, "succeededResult"));
 
         from("direct:execute-claimed-llm-job")
@@ -105,7 +106,7 @@ public class LlmRoute extends RouteBuilder {
                 .doCatch(ToolLoopGuardChatMemory.ToolPassTerminatedException.class)
                     .log(LoggingLevel.WARN, "${exception.message}")
                     .setBody(simple("${exception.message}"))
-                    .setBody(method(routeSupport, "succeededResult"))
+                    .setBody(method(routeSupport, "interruptedActionResult"))
                 .doCatch(Exception.class)
                     .setProperty("llmFailureMessage", simple("${exception.message}"))
                     .setBody(method(deadLetterFactory, "failedLlmResult"))
@@ -124,9 +125,17 @@ public class LlmRoute extends RouteBuilder {
         String routeSuffix = LlmRouteSupport.routeSuffix(laneId);
         String groupSuffix = routeSuffix.isBlank() ? "lane" : routeSuffix;
         String publishReplyUri = "direct:publish-llm-result-" + routeSuffix;
-        from("kafka:" + requestTopic
+        boolean pooled = lane.parallelism() > 1 && lane.partitionKeyStrategy() == PartitionKeyStrategy.JOB;
+        String workQueue = "seda:llm-lane-" + routeSuffix
+                + "?size=" + lane.parallelism() + "&concurrentConsumers=" + lane.parallelism()
+                + "&blockWhenFull=true&waitForTaskToComplete=Never&failIfNoConsumers=true";
+        if (pooled) {
+            executeJobs(from(workQueue).routeId("llm-lane-pool-" + routeSuffix)
+                    .autoStartup("{{llm.worker.enabled:true}}"), publishReplyUri);
+        }
+        var ingress = from("kafka:" + requestTopic
                 + "?groupId={{llm.consumer.group:llm-workers}}." + groupSuffix
-                + "&consumersCount=" + lane.parallelism()
+                + "&consumersCount=" + (pooled ? 1 : lane.parallelism())
                 + "&maxPollRecords=1"
                 + "&maxPollIntervalMs=900000"
                 + "&autoCommitEnable=false&allowManualCommit=true"
@@ -135,17 +144,25 @@ public class LlmRoute extends RouteBuilder {
                 .autoStartup("{{llm.worker.enabled:true}}")
                 .unmarshal(llmJson(LlmJobEnvelope.class))
                 .setProperty("llmJob", body())
-                .bean(routeSupport, "commitWorkerRequest")
-                .filter(method(routeSupport, "claimWorkerJob"))
-                    .to("direct:execute-claimed-llm-job")
-                    .to(publishReplyUri)
-                .end();
+                .bean(routeSupport, "commitWorkerRequest");
+        if (pooled) {
+            ingress.to(workQueue);
+        } else {
+            executeJobs(ingress, publishReplyUri);
+        }
 
         from(publishReplyUri)
                 .routeId("publish-llm-result-" + routeSuffix)
                 .setHeader(KafkaConstants.KEY, simple("${body.jobId}"))
                 .marshal(llmJson(LlmJobResult.class))
                 .to("kafka:" + replyTopic);
+    }
+
+    private void executeJobs(RouteDefinition route, String publishReplyUri) {
+        route.filter(method(routeSupport, "claimWorkerJob"))
+                .to("direct:execute-claimed-llm-job")
+                .to(publishReplyUri)
+                .end();
     }
 
     private static JacksonDataFormat llmJson(Class<?> type) {

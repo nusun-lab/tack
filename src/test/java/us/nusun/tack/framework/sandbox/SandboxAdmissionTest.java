@@ -13,43 +13,45 @@ import io.vertx.core.Vertx;
 import org.apache.camel.Exchange;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import us.nusun.tack.framework.persona.PersonaCatalog;
 import us.nusun.tack.framework.routine.RoutineCatalog;
 import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.run.Mission;
 import us.nusun.tack.framework.run.MissionRequest;
 import us.nusun.tack.framework.persona.Persona;
-import us.nusun.tack.framework.sandbox.grpc.AttachSandboxProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.AttachSandboxProviderResponse;
-import us.nusun.tack.framework.sandbox.grpc.CreateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.CreateSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxEvent;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxExit;
-import us.nusun.tack.framework.sandbox.grpc.ExecSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderProfileRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxPolicyStatusRequest;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxPolicyStatusResponse;
-import us.nusun.tack.framework.sandbox.grpc.GetSandboxRequest;
-import us.nusun.tack.framework.sandbox.grpc.NetworkEndpoint;
-import us.nusun.tack.framework.sandbox.grpc.ObjectMeta;
-import us.nusun.tack.framework.sandbox.grpc.OpenShellGrpc;
-import us.nusun.tack.framework.sandbox.grpc.PolicyStatus;
-import us.nusun.tack.framework.sandbox.grpc.Provider;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfile;
-import us.nusun.tack.framework.sandbox.grpc.ProviderProfileResponse;
-import us.nusun.tack.framework.sandbox.grpc.ProviderResponse;
-import us.nusun.tack.framework.sandbox.grpc.Sandbox;
-import us.nusun.tack.framework.sandbox.grpc.SandboxCondition;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPhase;
-import us.nusun.tack.framework.sandbox.grpc.SandboxPolicyRevision;
-import us.nusun.tack.framework.sandbox.grpc.SandboxResponse;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStatus;
-import us.nusun.tack.framework.sandbox.grpc.SandboxStreamEvent;
-import us.nusun.tack.framework.sandbox.grpc.UpdateConfigRequest;
-import us.nusun.tack.framework.sandbox.grpc.UpdateConfigResponse;
-import us.nusun.tack.framework.sandbox.grpc.UpdateProviderRequest;
-import us.nusun.tack.framework.sandbox.grpc.WatchSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.AttachSandboxProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.AttachSandboxProviderResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.CreateSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxExit;
+import us.nusun.tack.framework.sandbox.grpc.api.ExecSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderProfileRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxPolicyStatusRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxPolicyStatusResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.GetSandboxRequest;
+import us.nusun.tack.framework.sandbox.grpc.policy.NetworkEndpoint;
+import us.nusun.tack.framework.sandbox.grpc.data.ObjectMeta;
+import us.nusun.tack.framework.sandbox.grpc.api.OpenShellGrpc;
+import us.nusun.tack.framework.sandbox.grpc.api.PolicyStatus;
+import us.nusun.tack.framework.sandbox.grpc.data.Provider;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfile;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderProfileResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.ProviderResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.Sandbox;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxCondition;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPhase;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxPolicyRevision;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStatus;
+import us.nusun.tack.framework.sandbox.grpc.api.SandboxStreamEvent;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateConfigRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateConfigResponse;
+import us.nusun.tack.framework.sandbox.grpc.api.UpdateProviderRequest;
+import us.nusun.tack.framework.sandbox.grpc.api.WatchSandboxRequest;
 import us.nusun.tack.framework.run.AgentRunStore;
 import us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport;
 import us.nusun.tack.framework.tests.support.FrameworkFixtures;
@@ -69,6 +71,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -77,6 +80,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport.SCHEDULED_TOPIC;
 
 class SandboxAdmissionTest {
+    @Test
+    void dispatchesLargeUtf8HeredocOnceWithPipefailAndNoStdinLeakage() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.sandbox = Sandbox.newBuilder().setMetadata(ObjectMeta.newBuilder().setId("s-1").setName("sandbox"))
+                .setStatus(SandboxStatus.newBuilder().setPhase(SandboxPhase.SANDBOX_PHASE_READY)).build();
+        try (var fixture = new Fixture(gateway, 10)) {
+            var script = "cat >/dev/null\ncount=$(wc -c <<'EOF'\n" + "雪".repeat(12000)
+                    + "\nEOF\n)\ntest \"$count\" -eq 36001 || exit 1\n(exit 7) | tail -n 1";
+            assertEquals(7, fixture.openshell.exec("sandbox", script, "/sandbox").exitCode());
+            assertEquals(1, gateway.commands.get());
+        }
+    }
+
     @Test
     void retriesWorkspaceLookupBeforeDispatchButNeverRetriesAnAmbiguousExecution() throws Exception {
         Gateway gateway = new Gateway();
@@ -100,6 +116,49 @@ class SandboxAdmissionTest {
             gateway.failDispatchedExecution = true;
             assertThrows(IllegalStateException.class, () -> fixture.openshell.exec("sandbox", "true", "/sandbox"));
             assertEquals(3, gateway.commands.get());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Status.Code.class, names = {"UNAVAILABLE", "DEADLINE_EXCEEDED"})
+    void transientGatewayOutageRetriesTheReadBeforeAdmittingTheChildRun(Status.Code failureCode) throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.lookupFailureCode = failureCode;
+        try (var fixture = new Fixture(gateway, 10)) {
+            gateway.unavailableLookups.set(12);
+            var failed = fixture.admit(false).getException();
+            var unavailable = assertInstanceOf(SandboxAdmissionDeferredException.class, failed);
+            assertTrue(unavailable.getMessage().contains(failureCode.name())
+                    || unavailable.getMessage().contains("DEADLINE_EXCEEDED"));
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertEquals(0, gateway.creates.get());
+
+            int previousLookups = gateway.lookups.get();
+            gateway.unavailableLookups.set(1);
+            assertNull(fixture.admit(false).getException());
+            assertEquals(previousLookups + 2, gateway.lookupsAtCreation.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
+        }
+    }
+
+    @Test
+    void resumesPolicyObservationWithoutWritingAnotherRevisionOrSchedulingTwice() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.policyReadTimeouts.set(1);
+        try (var fixture = new Fixture(gateway, 10)) {
+            var failure = assertInstanceOf(SandboxAdmissionDeferredException.class, fixture.admit(false).getException());
+            assertTrue(failure.getMessage().contains("DEADLINE_EXCEEDED"));
+            assertEquals(1, gateway.policyWrites.get());
+            assertEquals(1, gateway.creates.get());
+            assertTrue(fixture.store.runs().isEmpty());
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+
+            assertNull(fixture.admit(false).getException());
+            assertEquals(1, gateway.policyWrites.get());
+            assertEquals(1, gateway.creates.get());
+            assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
         }
     }
 
@@ -137,10 +196,44 @@ class SandboxAdmissionTest {
     }
 
     @Test
-    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGit() throws Exception {
+    void preparingASandboxDoesNotBlockAdmissionForAnotherMission() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.gatePreparation = true;
+        try (var fixture = new Fixture(gateway, 10);
+             var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = executor.submit(() -> fixture.admit(true));
+            gateway.readiness.awaitEntry();
+            var duplicate = executor.submit(() -> fixture.admit(true));
+            try {
+                var other = executor.submit(() -> fixture.camel.createProducerTemplate().request("direct:start-mission", exchange -> {
+                    exchange.getIn().setHeader("requestId", "other");
+                    exchange.getIn().setBody(new MissionRequest("Observe", List.of(
+                            new AgentRunRequest("observer", FrameworkFixtures.ROUTINE_A, Map.of()))));
+                }));
+                assertNull(other.get(2, TimeUnit.SECONDS).getException());
+                assertEquals(1, fixture.store.activeRunCount("other"));
+                assertTrue(fixture.store.runsByMission(fixture.mission.id()).isEmpty());
+                assertFalse(pending.isDone());
+                assertFalse(duplicate.isDone());
+            } finally {
+                gateway.readiness.release();
+                gateway.packages.release();
+                gateway.git.release();
+                gateway.maven.release();
+            }
+            assertNull(pending.get(5, TimeUnit.SECONDS).getException());
+            assertInstanceOf(IllegalArgumentException.class, duplicate.get(5, TimeUnit.SECONDS).getException());
+            assertEquals(1, fixture.store.activeRunCount(fixture.mission.id()));
+            assertEquals(2, fixture.kafka.sentTopics().size());
+        }
+    }
+
+    @Test
+    void initialAndLaterAdmissionsWaitForReadinessPolicyAndGitAcrossTransientStatusLocks() throws Exception {
         for (boolean initial : List.of(true, false)) {
             Gateway gateway = new Gateway();
             gateway.gatePreparation = true;
+            gateway.policyStatusLocks.set(1);
             try (var fixture = new Fixture(gateway, 10);
                  var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 var request = executor.submit(() -> fixture.admit(initial));
@@ -172,6 +265,56 @@ class SandboxAdmissionTest {
                 assertNull(request.get(5, TimeUnit.SECONDS).getException());
                 assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
             }
+        }
+    }
+
+    @Test
+    void confirmedStorageFailureDefersAdmissionBeforeProviderPublication() throws Exception {
+        for (boolean existing : List.of(false, true)) {
+            Gateway gateway = new Gateway();
+            if (existing) {
+                gateway.provider = Provider.getDefaultInstance();
+            }
+            try (var fixture = new Fixture(gateway, 10)) {
+                gateway.providerFailure = Status.UNAVAILABLE.withDescription(
+                        "credential storage failed before provider publication");
+                assertInstanceOf(SandboxAdmissionDeferredException.class, fixture.admit(false).getException());
+                assertTrue(fixture.store.runs().isEmpty());
+                assertTrue(fixture.kafka.sentTopics().isEmpty());
+                assertEquals(0, gateway.creates.get());
+
+                gateway.providerFailure = null;
+                assertNull(fixture.admit(false).getException());
+                assertEquals(List.of(SCHEDULED_TOPIC), fixture.kafka.sentTopics());
+            }
+        }
+    }
+
+    @Test
+    void unknownProviderWriteOutcomeIsNeverTreatedAsSafeDeferral() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.provider = Provider.getDefaultInstance();
+        gateway.providerFailure = Status.UNAVAILABLE.withDescription("connection closed");
+        try (var fixture = new Fixture(gateway, 10)) {
+            var failure = assertInstanceOf(IllegalStateException.class, fixture.admit(false).getException());
+            assertFalse(failure instanceof SandboxAdmissionDeferredException);
+            assertTrue(fixture.kafka.sentTopics().isEmpty());
+        }
+    }
+
+    @Test
+    void githubUsesItsOwnCredentialAndIgnoresTheTaskRepositoryHost() throws Exception {
+        Gateway gateway = new Gateway();
+        gateway.gitHost = "github.com";
+        try (var fixture = new Fixture(gateway, 4, "github")) {
+            assertNull(fixture.admit(true).getException());
+            assertEquals("tack-github", gateway.provider.getType());
+            assertEquals(Set.of("GITHUB_TOKEN"), gateway.provider.getCredentialsMap().keySet());
+            assertTrue(gateway.rules.contains("tack-github"));
+            assertTrue(gateway.gitCommand.contains("credential.https://github.com.helper"));
+            assertTrue(gateway.gitCommand.contains("$GITHUB_TOKEN"));
+            assertFalse(gateway.gitCommand.contains("git.example"));
+            assertFalse(gateway.gitCommand.contains("test-token"));
         }
     }
 
@@ -215,7 +358,7 @@ class SandboxAdmissionTest {
 
             gateway.markReady();
             gateway.failPolicy = true;
-            assertFailure(fixture, true, "stage=developer package policy", "test policy rejection");
+            assertFailure(fixture, true, "stage=network policy", "test policy rejection");
             assertEquals(0, gateway.gitExecutions.get());
 
             gateway.failPolicy = false;
@@ -246,13 +389,18 @@ class SandboxAdmissionTest {
         private final Mission mission = new Mission("sandbox-test", "Build", List.of(), "active", Instant.now());
 
         private Fixture(Gateway gateway, long provisionSeconds) throws Exception {
+            this(gateway, provisionSeconds, "gitea");
+        }
+
+        private Fixture(Gateway gateway, long provisionSeconds, String platform) throws Exception {
             server = ServerBuilder.forPort(0).addService(gateway).build().start();
             channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext().build();
             openshell = new OpenShellGrpcClient(true, 4, provisionSeconds, 4, "test-image");
             FrameworkFixtures.set(openshell, "stub", OpenShellGrpc.newBlockingStub(channel));
 
-            var developer = Persona.builder("developer").name("Developer").identity("gitea", "test-token", "dev").build();
-            var personas = new PersonaCatalog(List.of(developer));
+            var developer = Persona.builder("developer").name("Developer").identity(platform, "test-token", "dev").build();
+            var observer = Persona.builder("observer").name("Observer").withoutSandbox().build();
+            var personas = new PersonaCatalog(List.of(developer, observer));
             var routines = new RoutineCatalog(List.of(AgentRunRouteTestSupport.routine(
                     FrameworkFixtures.ROUTINE_A, "direct:fixture-routine")));
             var projections = FrameworkFixtures.projectionManager(FrameworkFixtures.projectionStore());
@@ -321,7 +469,13 @@ class SandboxAdmissionTest {
         private final AtomicInteger creates = new AtomicInteger();
         private final AtomicInteger watches = new AtomicInteger();
         private final AtomicInteger lookups = new AtomicInteger();
+        private final AtomicInteger lookupsAtCreation = new AtomicInteger();
         private final AtomicInteger lookupLocks = new AtomicInteger();
+        private final AtomicInteger unavailableLookups = new AtomicInteger();
+        private volatile Status.Code lookupFailureCode = Status.Code.UNAVAILABLE;
+        private final AtomicInteger policyStatusLocks = new AtomicInteger();
+        private final AtomicInteger policyReadTimeouts = new AtomicInteger();
+        private final AtomicInteger policyWrites = new AtomicInteger();
         private final AtomicInteger commands = new AtomicInteger();
         private final AtomicInteger gitExecutions = new AtomicInteger();
         private final AtomicInteger providerCreations = new AtomicInteger();
@@ -331,7 +485,10 @@ class SandboxAdmissionTest {
         private final CountDownLatch watchCancelled = new CountDownLatch(1);
         private final Set<String> rules = ConcurrentHashMap.newKeySet();
         private volatile Sandbox sandbox;
+        private String gitHost = "git.example";
+        private volatile String gitCommand;
         private volatile Provider provider;
+        private volatile Status providerFailure;
         private volatile boolean gatePreparation;
         private volatile boolean holdReadiness;
         private boolean keepReadyWatchOpen;
@@ -348,6 +505,10 @@ class SandboxAdmissionTest {
         @Override
         public void getSandbox(GetSandboxRequest request, StreamObserver<SandboxResponse> response) {
             lookups.incrementAndGet();
+            if (unavailableLookups.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(lookupFailureCode.toStatus().withDescription("gateway readiness").asRuntimeException());
+                return;
+            }
             if (lookupLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
                 response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
                         .asRuntimeException());
@@ -364,6 +525,7 @@ class SandboxAdmissionTest {
         @Override
         public void createSandbox(CreateSandboxRequest request, StreamObserver<SandboxResponse> response) {
             creates.incrementAndGet();
+            lookupsAtCreation.set(lookups.get());
             sandbox = Sandbox.newBuilder()
                     .setMetadata(ObjectMeta.newBuilder().setId("gateway-id").setName(request.getName()))
                     .setSpec(request.getSpec())
@@ -376,6 +538,8 @@ class SandboxAdmissionTest {
 
         @Override
         public void watchSandbox(WatchSandboxRequest request, StreamObserver<SandboxStreamEvent> response) {
+            assertEquals("default", request.getWorkspaceScope().getWorkspace());
+            assertEquals(sandbox.getMetadata().getName(), request.getSandbox());
             if (keepReadyWatchOpen) {
                 ((ServerCallStreamObserver<SandboxStreamEvent>) response).setOnCancelHandler(watchCancelled::countDown);
             }
@@ -412,7 +576,7 @@ class SandboxAdmissionTest {
         @Override
         public void getProviderProfile(GetProviderProfileRequest request, StreamObserver<ProviderProfileResponse> response) {
             send(response, ProviderProfileResponse.newBuilder().setProfile(ProviderProfile.newBuilder()
-                    .addEndpoints(NetworkEndpoint.newBuilder().setHost("git.example").setPort(443))).build());
+                    .addEndpoints(NetworkEndpoint.newBuilder().setHost(gitHost).setPort(443))).build());
         }
 
         @Override
@@ -427,12 +591,20 @@ class SandboxAdmissionTest {
         @Override
         public void createProvider(CreateProviderRequest request, StreamObserver<ProviderResponse> response) {
             providerCreations.incrementAndGet();
+            if (providerFailure != null) {
+                response.onError(providerFailure.asRuntimeException());
+                return;
+            }
             provider = request.getProvider();
             send(response, ProviderResponse.newBuilder().setProvider(provider).build());
         }
 
         @Override
         public void updateProvider(UpdateProviderRequest request, StreamObserver<ProviderResponse> response) {
+            if (providerFailure != null) {
+                response.onError(providerFailure.asRuntimeException());
+                return;
+            }
             provider = request.getProvider();
             send(response, ProviderResponse.newBuilder().setProvider(provider).build());
         }
@@ -445,13 +617,23 @@ class SandboxAdmissionTest {
 
         @Override
         public void updateConfig(UpdateConfigRequest request, StreamObserver<UpdateConfigResponse> response) {
+            policyWrites.incrementAndGet();
             request.getMergeOperationsList().forEach(operation -> rules.add(operation.getAddRule().getRuleName()));
             send(response, UpdateConfigResponse.newBuilder().setVersion(rules.size()).build());
         }
 
         @Override
         public void getSandboxPolicyStatus(GetSandboxPolicyStatusRequest request, StreamObserver<GetSandboxPolicyStatusResponse> response) {
-            if (gatePreparation && !rules.contains("tack-gitea")) {
+            if (policyReadTimeouts.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.DEADLINE_EXCEEDED.withDescription("policy read deadline").asRuntimeException());
+                return;
+            }
+            if (policyStatusLocks.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
+                response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
+                        .asRuntimeException());
+                return;
+            }
+            if (gatePreparation) {
                 packages.block();
             }
             var revision = SandboxPolicyRevision.newBuilder().setStatus(PolicyStatus.POLICY_STATUS_LOADED);
@@ -463,7 +645,8 @@ class SandboxAdmissionTest {
 
         @Override
         public void execSandbox(ExecSandboxRequest request, StreamObserver<ExecSandboxEvent> response) {
-            if ("s-1".equals(request.getSandboxId())) {
+            assertEquals("default", request.getWorkspaceScope().getWorkspace());
+            if ("sandbox".equals(request.getSandbox())) {
                 commands.incrementAndGet();
                 if (failDispatchedExecution) {
                     response.onError(Status.INTERNAL.withDescription("workspace lookup failed: (code: 5) database is locked")
@@ -471,7 +654,13 @@ class SandboxAdmissionTest {
                     return;
                 }
                 try {
-                    int exitCode = new ProcessBuilder(request.getCommandList()).start().waitFor();
+                    assertTrue(request.getCommandList().stream().allMatch(arg ->
+                            arg.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 32768));
+                    Process process = new ProcessBuilder(request.getCommandList()).start();
+                    try (var input = process.getOutputStream()) {
+                        request.getStdin().writeTo(input);
+                    }
+                    int exitCode = process.waitFor();
                     send(response, ExecSandboxEvent.newBuilder().setExit(ExecSandboxExit.newBuilder().setExitCode(exitCode)).build());
                 } catch (IOException | InterruptedException failure) {
                     response.onError(failure);
@@ -489,6 +678,7 @@ class SandboxAdmissionTest {
                 send(response, ExecSandboxEvent.newBuilder().setExit(ExecSandboxExit.getDefaultInstance()).build());
                 return;
             }
+            gitCommand = request.getCommand(2);
             gitExecutions.incrementAndGet();
             if (gatePreparation) {
                 git.block();

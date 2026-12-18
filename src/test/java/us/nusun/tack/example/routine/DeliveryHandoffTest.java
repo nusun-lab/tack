@@ -1,0 +1,224 @@
+package us.nusun.tack.example.routine;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.Model;
+import us.nusun.tack.framework.routine.TackHeaders;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import us.nusun.tack.framework.persona.PersonaAccounts;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunRequest;
+import us.nusun.tack.framework.run.AgentRunStore;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+class DeliveryHandoffTest {
+    @ParameterizedTest
+    @CsvSource({"gitea__pull_request_write,true", "github__merge_pull_request,true", "gitea__pull_request_read,false"})
+    void integrationWritesTriggerPublicationReconciliation(String tool, boolean check) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-integration")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-focus-publication").setProperty("reconciled", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-after-integration", exchange ->
+                        exchange.setProperty("lastSuccessfulTools", List.of(tool)));
+                assertFalse(result.isFailed());
+                assertEquals(check, result.getProperty("reconciled", false, Boolean.class));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ready,ready,1", "pending,pending,1", "rolling,ready,2", "rolling,rolling,2", "rolling,failed,2"})
+    void refreshesOnlyAnActiveRolloutOnceBeforeDisposition(String initial, String result, int expected)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-check-release")).toList());
+            var events = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-assess-release").process(exchange -> {
+                        assertEquals("test-7", exchange.getProperty("selected"));
+                        exchange.setProperty("decision.qa-release-ready.result", events.isEmpty() ? initial : result);
+                        events.add("check");
+                    });
+                    from("direct:qa-wait-rollout").process(exchange -> events.add("wait"));
+                    from("direct:qa-after-release").setBody(exchangeProperty("decision.qa-release-ready.result"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var outcome = producer.request("direct:qa-check-release", exchange ->
+                        exchange.setProperty("selected", "test-7"));
+                assertFalse(outcome.isFailed());
+                assertEquals(result, outcome.getMessage().getBody());
+                assertEquals(expected == 1 ? List.of("check") : List.of("check", "wait", "check"), events);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ready,behavior", "failed,feedback", "author,coverage"})
+    void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-after-release")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-test-behavior").setBody(constant("behavior"));
+                    from("direct:qa-author-coverage").setBody(constant("coverage"));
+                    from("direct:qa-build-feedback").setBody(constant("feedback"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:qa-after-release", exchange ->
+                        exchange.setProperty("decision.qa-release-ready.result", state));
+                assertFalse(result.isFailed());
+                assertEquals(target, result.getMessage().getBody());
+            }
+        }
+    }
+
+    @Test
+    void initialWaitChecksForUnplannedScopeBeforeSleeping() throws Exception {
+        var account = new PersonaAccounts.Account() {
+            public Optional<String> email() { return Optional.empty(); }
+            public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
+        };
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account)));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("pm-focus-wait")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:pm-focus-planning").setBody(constant("planning"));
+                    from("direct:pm-focus-refresh").setBody(constant("refresh"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals("planning", producer.requestBody("direct:pm-focus-wait", "wait"));
+            }
+        }
+    }
+
+    @Test
+    void submittedTemplateMovesToObservationButMetadataReadDoesNot() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-submission")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-focus-task").setProperty("observed", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (String tool : List.of("fetch-template-metadata", "execute-template")) {
+                    var result = producer.request("direct:architect-after-submission", exchange ->
+                            exchange.setProperty("lastSuccessfulTools",
+                                    List.of("developer_hub__scaffolder-mcp-extras." + tool)));
+                    assertFalse(result.isFailed());
+                    assertEquals(tool.equals("execute-template"), result.getProperty("observed", false, Boolean.class));
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,1", "1,2", "2,3", "10,3"})
+    void onlyBudgetStopsResumeInTheSameTask(int stops, int expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("dev-code")).toList());
+            var prompts = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:dev-code-pass").process(exchange -> {
+                        assertEquals("task-2", exchange.getProperty("selected"));
+                        prompts.add(exchange.getMessage().getHeader(TackHeaders.PROMPT, String.class));
+                        exchange.setProperty("act.dev-delivery-step.interrupted", true);
+                        exchange.setProperty("act.dev-delivery-step.budgetExhausted", prompts.size() <= stops);
+                    });
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:dev-code", exchange -> {
+                    exchange.setProperty("selected", "task-2");
+                    exchange.getMessage().setHeader(TackHeaders.PROMPT, "initial");
+                });
+                assertFalse(result.isFailed());
+                assertEquals(expected, prompts.size());
+                assertEquals("initial", prompts.getFirst());
+                assertFalse(prompts.stream().skip(1).anyMatch("initial"::equals));
+                assertEquals(stops >= expected, result.getProperty("act.dev-delivery-step.budgetExhausted"));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"architect,architect", "dev,application-developer"})
+    void earlyEngineeringExitReturnsToObservationWhileProductOwnerIsActive(String role, String routine) throws Exception {
+        var runs = new AgentRunStore();
+        var po = new AgentRun("po", "here", "director", new AgentRunRequest("po", ProductOwnerRoutine.ID, Map.of()));
+        runs.putRun(po);
+        runs.putRun(new AgentRun("other", "elsewhere", "director",
+                new AgentRunRequest("po", ProductOwnerRoutine.ID, Map.of())));
+        var engineer = new AgentRun(role, "here", "director", new AgentRunRequest(role, "software-team/" + routine, Map.of()));
+
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(role.equals("dev") ? new ApplicationDeveloperRoutine(runs)
+                    : new ArchitectRoutine(runs, "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals(role + "-focus-complete")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:" + role + "-focus-wait").setProperty("observing", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                String key = "decision." + routine + "-mission-complete.result";
+                for (String status : new String[]{"accepted", "scheduled", "running", "complete"}) {
+                    po.status(status);
+                    var result = producer.request("direct:" + role + "-focus-complete", exchange -> {
+                        exchange.setProperty("agentRun", engineer);
+                        exchange.setProperty(key, "no");
+                    });
+                    assertFalse(result.isFailed());
+                    boolean done = "complete".equals(status);
+                    assertEquals(done ? "yes" : "no", result.getProperty(key));
+                    assertEquals(!done, result.getProperty("observing", false, Boolean.class));
+                }
+            }
+        }
+    }
+}
