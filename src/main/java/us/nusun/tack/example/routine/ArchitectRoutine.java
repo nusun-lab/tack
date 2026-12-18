@@ -227,7 +227,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-task")
                 .routeId("architect-focus-task")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Resolve one submitted task using get-scaffolder-task-logs with its exact taskId. Inspect
+                        Resolve one submitted task using get-scaffolder-task-logs. Copy the UUID from the verified
+                        execute-template taskId. A bracketed reference number is a local index. Never send it
+                        or guess an ID. A failed log read does not establish submission failure. Inspect
                         the LAST completion event message and failed step. A task ID only acknowledges submission.
                         Pending: retain ID and next check, yield. Failed: record exact step, reason, repo/branches
                         and residual resources. Report once in the verified mission channel. An empty repo after
@@ -254,7 +256,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         the intended reservation ID on release AND completion, including after re-reservation.
                         Define all browser-facing operations the product needs. Prefer simple JSON and explicit
                         error bodies. Author specification.yaml on a Git branch with unique operationIds, required
-                        requests, responses and valid examples. Use sandbox_exec for git and validation.
+                        requests, responses and valid examples. Omit servers until a serving Route is known.
+                        An EventListener or webhook URL receives build events and cannot serve this API.
+                        Use sandbox_exec for git and validation.
                         %s
                         Read git rev-parse HEAD and label lint output with the real head after commit. Push the
                         branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
@@ -289,6 +293,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        One Component submission and its outcome. Keep the API refs, clone commits and the
+                        exact taskId from execute-template through the task check. Report the repository
+                        and wiring or the failed step and changed prerequisite.
+                        """))
+                .to("tack:thought-enter?name=architect-component&maxTokens=850")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Submit ONE missing native Component. A successful Registry check is necessary for each pin.
                         First supply the standalone provider, then the consumer on the next pass. A pending Story
@@ -304,11 +314,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A client-only Component sets implementsApi=false and omits both top-level API fields.
                         In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
-                        Use full 40-character SHAs. Leave consumedApis empty when there are no dependencies.
+                        Immediately before submission read the successful publication clone TaskRun (tekton.dev/v1)
+                        for each API in the development namespace. Copy its full COMMIT directly from results.
+                        A teammate message or remembered SHA may have a transcription error. If a version failed
+                        retrieval, compare it to the actual result before retrying. Leave consumedApis empty
+                        when there are no dependencies.
                         Return taskId, Component, provided and consumed refs and versions. Stop on submission.
                         """))
                 .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
-                .to("direct:architect-after-submission");
+                .to("direct:architect-after-submission")
+                .to("tack:thought-exit?name=architect-component");
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")

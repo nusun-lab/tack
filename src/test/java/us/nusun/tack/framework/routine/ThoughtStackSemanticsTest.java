@@ -13,6 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThoughtStackSemanticsTest {
     @Test
+    void aChildCanKeepTheNewReceiptWhileTheParentReferenceBudgetIsFull() {
+        var stack = new ThoughtStack();
+        stack.push(frame("parent", 34));
+        capture(stack, List.of(candidate("project", "Kx41_Z"), candidate("task", "ABC-14")));
+        var parent = stack.leaf();
+        var receipt = "3aaba681-a57e-4684-b185-c25139330e75";
+        var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("t3")
+                .toolName("submit").isError(false).text(receipt).build()));
+        var answer = answer(List.of(candidate("submission", receipt)));
+        stack.synthesize(parent, answer, evidence, Instant.now());
+        assertEquals(parent.identifiers(), stack.leaf().identifiers());
+        stack.push(frame("submission", 100));
+        stack.synthesize(stack.leaf(), answer, evidence, Instant.now());
+        assertEquals(receipt, stack.leaf().identifiers().getFirst().value());
+        assertEquals(parent.identifiers(), stack.parentOfLeaf().identifiers());
+    }
+
+    @Test
     void newThoughtFramesHaveUpdatedAtMetadata() {
         ThoughtFrame frame = new ThoughtFrame("t1", "scope-name", "Purpose", 100, "content");
 

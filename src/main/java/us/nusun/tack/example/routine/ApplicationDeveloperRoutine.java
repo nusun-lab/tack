@@ -164,7 +164,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         even without an assigned Story. Use its exact repository from the mission or verified channel.
                         The System wiring PR is separate. Review the API PR that changes specification.yaml.
                         If the current head lacks your Epic review, complete it in this activity. Read the actual
-                        diff, file at head and Spectral receipt. Compare operations, schemas, examples, statuses and
+                        diff, file at head and Spectral receipt. Reject webhook URLs in servers. An API can
+                        omit servers until deployment. Compare operations, schemas, examples, statuses and
                         media types with the Epic. Recheck the head and Epic comments. Use create_task_comment
                         on the Epic once with owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES.
                         Compare each validated SHA with the actual head. Request correction for inaccurate receipts.

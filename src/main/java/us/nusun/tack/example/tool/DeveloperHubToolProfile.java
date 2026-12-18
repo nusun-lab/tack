@@ -54,7 +54,11 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile provisioning(String id) {
-        return delivery(id).allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
+        var profile = delivery(id);
+        if (PROVIDER.equals(id)) {
+            observations.addTo(profile);
+        }
+        return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
                 .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
                 .build();
     }

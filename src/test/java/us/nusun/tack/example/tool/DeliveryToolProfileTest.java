@@ -89,6 +89,11 @@ class DeliveryToolProfileTest {
             assertFalse(p.allowsTool("developer-hub", "scaffolder-mcp-extras.execute-template"));
         }
         assertTrue(outcome.allowsTool("developer-hub", "scaffolder-mcp-extras.get-scaffolder-task-logs"));
+        var component = profile(DeveloperHubToolProfile.PROVIDER);
+        assertTrue(component.allowsTool("openshift", "resources_get"));
+        assertFalse(component.allowsTool("openshift", "resources_create_or_update"));
+        assertFalse(component.allowsTool("gitea", "pull_request_write"));
+        assertFalse(submit.allowsTool("openshift", "resources_get"));
         assertFalse(submit.allowsTool("sandbox", "sandbox_exec"));
         assertFalse(submit.allowsTool("gitea", "pull_request_write"));
         assertTrue(author.allowsTool("sandbox", "sandbox_exec"));
