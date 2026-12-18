@@ -22,6 +22,23 @@ class DeliveryToolProfileTest {
     private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
 
     @Test
+    void productExperienceAndDocumentationHaveSeparateCapabilities() {
+        var experience = new ProductOwnershipToolProfile(kaneo).toolProfiles().stream()
+                .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();
+        assertTrue(experience.allowsTool("sandbox", "sandbox_exec"));
+        assertTrue(experience.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(experience.allowsTool("kaneo", "update_task_status"));
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var docs = new ProjectDocumentationToolProfile(provider).toolProfiles().getFirst();
+            assertTrue(docs.allowsTool("sandbox", "sandbox_exec"));
+            assertTrue(docs.allowsTool(provider.id(), provider == scm ? "repo_write" : "fork_repository"));
+            assertTrue(docs.allowsTool(provider.id(), provider == scm ? "pull_request_write" : "create_pull_request"));
+            assertFalse(docs.allowsTool("kaneo", "update_task_status"));
+        }
+    }
+
+    @Test
     void liveChecksCanRecordEvidenceWithoutTheContributionToolset() {
         var profiles = new QualitySourceControlWriteToolProfile(scm, kaneo, observer).toolProfiles();
         var execute = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID.equals(p.id()))
@@ -71,6 +88,7 @@ class DeliveryToolProfileTest {
                 .findFirst().orElseThrow();
         assertFalse(claim.allowsTool("openshift", "resources_get"));
         assertTrue(reconcile.allowsTool("openshift", "resources_get"));
+        assertTrue(reconcile.allowsTool("sandbox", "sandbox_exec"));
         assertTrue(reconcile.allowsTool("openshift", "pods_get"));
         assertTrue(reconcile.allowsTool("kaneo", "update_task_status"));
         assertFalse(reconcile.allowsTool("gitea", "pull_request_write"));

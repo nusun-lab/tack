@@ -83,11 +83,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
                             - planning: a to-do or in-progress Epic without full Story coverage REQUIRES planning.
-                              Zero Stories is a planning gap. Plan every backend and UI even if provisioning failed.
+                              Replan when design, implementation or product decisions change the work.
+                              Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
                             - active-flow: assign DEV and move a planned Story to to-do when its Component exists. Resolve a real
                               dependency or route new review evidence. Avoid repeated status audits and nudges.
-                            - documentation: the mission requires a project guide and it is missing or stale.
+                            - documentation: maintain System project basics from the first available repository.
+                              Use waits to publish them, then refresh for new repositories or pages. Verify
+                              the PR is integrated before finishing. Other work may proceed independently.
                             - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
                               Route contract PR review to DEV on the Epic and provider review and all merges to ARCH.
                               If a reviewer is missing ask the Director to staff that role.
@@ -192,9 +195,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         "Exact system repository, mission project and channel locators, project-basics changes and docs PR."))
                 .to("tack:thought-enter?name=pm-project-basics-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the system README and architecture docs. Maintain only docs/project-basics.md as compact mission
-                        navigation with the mission anchor, verified Kaneo project, Mattermost channel, SCM repository map,
-                        and role responsibilities. Reuse the docs branch/PR and leave integration to Architect.
+                        Maintain docs/project-basics.md in the System with the mission anchor, verified
+                        Kaneo project, private channel, repository map and role responsibilities. Link it
+                        from docs/index.md. Link existing product.md and architecture.md pages as they land.
+                        Enable Backstage TechDocs on this System by adding backstage.io/techdocs-ref: dir:.
+                        under metadata.annotations in catalog-info.yaml, preserving all existing fields.
+                        Include mkdocs.yml with site_name and plugins: [techdocs-core]. Prefer automatic
+                        page discovery. If nav already exists, include all present pages and verify links.
+                        Leave deployments, templates and other authors' pages alone. Share the PR with ARCH.
                         """))
                 .to("tack:act?id=pm-project-basics&toolProfile=" + ProjectDocumentationToolProfile.ID)
                 .to("direct:pm-awareness")
@@ -279,11 +287,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
+                        Read any Architect technical backlog comments and fold concrete work into
+                        relevant criteria or an investigation with a clear decision to make.
                         When PO reconciles acceptance, align the affected existing Stories and hand any premature
                         completion back to the assigned engineer. Raise unresolved product intent with PO.
                         In this activity cover the full journey before promotion. Create planned behavior Stories
-                        even when the provider does not yet exist. One per backend, plus browser behavior explicitly
-                        in its serving backend Story or a separate UI Story. Include cross-service tests, concurrency
+                        even when the provider does not yet exist. Split by independently testable user
+                        outcomes, risk and delivery order. A repository can support several Stories.
+                        Group changes that only make sense together. Name the owning Component and
+                        distinguish the smallest usable journey from later refinements. Revisit boundaries
+                        and dependencies after technical findings. Reuse overlapping work and preserve
+                        completed history. Include browser behavior, cross-service tests, concurrency
                         and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
@@ -322,6 +336,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .choice()
                     .when(exchangeProperty("act.pm-planning.outcome").isNull())
                         .to("direct:pm-focus-planning")
+                    .when(exchangeProperty("act.pm-project-basics.outcome").isNull())
+                        .to("direct:pm-focus-documentation")
                     .otherwise()
                         .delay(120000)
                         .to("direct:pm-focus-refresh")

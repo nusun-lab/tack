@@ -27,7 +27,8 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(work(ID).build(), observer.addTo(work(RECONCILE)).build());
+        return List.of(work(ID).build(), observer.addTo(work(RECONCILE))
+                .allowTool("sandbox", "sandbox_exec").build());
     }
 
     private ToolProfile.Builder work(String id) {

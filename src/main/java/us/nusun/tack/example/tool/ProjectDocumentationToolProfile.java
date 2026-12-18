@@ -24,9 +24,16 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(scm.id(), scm.authoringTools())
+                .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Limit changes to docs/project-basics.md in the established system repository.
+                        Use the established System repository exclusively. Read its catalog-info.yaml to confirm
+                        kind System. Write only your assigned pages and navigation. Describe verified current
+                        behavior, decisions and limitations. Kaneo holds intent, priorities, status and evidence.
+                        Mattermost handles coordination. Link rather than duplicate those records.
+                        Contribute via a branch on your existing fork, creating a fork only if required.
+                        Use <login>:<branch> as head on the upstream PR. For direct contributors a topic
+                        branch upstream is fine. Inspect the diff and links. Reuse your open docs PR, avoid
+                        empty commits and return its exact upstream locator for Architect integration.
                         """)
                 .build());
     }

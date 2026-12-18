@@ -48,7 +48,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Keep Component tests in that Component. Put cross-service tests in the System repository.
+                        QA commits only to tests/ in the System repository, including single-service cases.
+                        Verify kind System in catalog-info.yaml before writing. Developer owns Component tests.
                         If a contribution branch push is denied, reuse your existing fork or request a fork
                         of the verified upstream repository with the available fork tool. Push the same
                         branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.

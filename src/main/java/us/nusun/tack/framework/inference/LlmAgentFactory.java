@@ -188,7 +188,7 @@ public class LlmAgentFactory {
                             if (memoryUpdate) {
                                 int configured = request.maxOutputTokens() == null
                                         ? settings.maxOutputTokens() : request.maxOutputTokens();
-                                effectiveRequest.maxOutputTokens(Math.min(configured, 2_048));
+                                effectiveRequest.maxOutputTokens(Math.min(configured, 3_072));
                             }
                             if (responseFormat != null) {
                                 effectiveRequest.responseFormat(responseFormat);

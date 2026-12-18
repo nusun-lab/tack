@@ -3,6 +3,7 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.ProductOwnershipToolProfile;
+import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -35,6 +36,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .main("Own epic product outcomes from definition through evidence-based acceptance.",
                         "direct:example-software-team-product-owner")
                 .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-refine-epic")
+                .subroutine("experience", "Use the deployed product and assess a user journey.", "direct:po-focus-experience")
+                .subroutine("documentation", "Maintain the System user guide.", "direct:po-focus-documentation")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
                 .subroutine("defect-triage", "Validate QA defects and decide product priority.",
@@ -62,8 +65,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             Choose exactly one highest-value Product Owner focus.
                             - defect-triage: a QA-created planned defect needs product validation, Epic association,
                               priority, or rejection with clarified test intent.
-                            - acceptance: one in-progress Epic has all required Story and Test children done and
-                              evidence for a product decision. Wait for the assignee to reconcile in-review work.
+                            - experience: use the deployed product yourself as soon as a real journey is
+                              available. Return after material UI changes. Do this before acceptance.
+                            - documentation: use delivery waits to maintain the System user guide when
+                              facts are available or change. Reuse the open PR. Check its integration.
+                            - acceptance: review a to-do or in-progress Epic when required children are done.
+                              Also choose this to confirm existing acceptance before finishing the mission.
+                              Wait for the assignee to reconcile in-review work.
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
                               lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
                               Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
@@ -78,18 +86,15 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - coordination: a fresh product question needs a concise response, or a recorded product
                               decision needs a handoff that will help a named teammate act sooner.
                             - refresh: current evidence leaves a specific product decision open and a targeted read can settle it.
-                            - complete: all required mission outcomes are represented by epic tasks, every
-                              required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
-                              defect, or viability question remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
                             Own the Epic lifecycle. A chat announcement or request that someone else close an Epic leaves it open.
-                            Group acceptance cases for the same deliverable. Wait when product-ready Epics have reached
-                            to-do or later and the only remaining gaps are delivery or QA evidence.
+                            Group acceptance cases for the same deliverable. Activate assigned work before waiting.
                             """))
                     .to("tack:decide?id=po-focus&lane=low-pass&choices=defect-triage,acceptance,refine-epic,create-epic,"
-                            + "project-setup,qa-feedback,viability,coordination,refresh,complete,wait")
-                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "refine-epic", "create-epic", "qa-feedback", "coordination"))
+                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,refresh,wait")
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
+                            "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -106,8 +111,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
                         Once active, keep project, Epic and channel IDs. Check recent questions and the Epic's
                         get_task_relations for unresolved children. Inspect a specific new decision or blocker.
-                        If required work is pending, record its ID and status and stop. When ready, route to Epic
-                        acceptance for the full review of closure, implementation and deployed QA evidence.
+                        Check newly deployed Stories for a usable Route. If product behavior is available,
+                        name a journey to try or a guide update. If no other work can advance, record
+                        the pending dependency and stop. When ready, route to Epic acceptance.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
@@ -123,6 +129,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Compare the user journeys with current product experience and feedback. Clarify
+                        and reprioritize Epics. Combine duplicates, split separate outcomes or retire
+                        superseded scope with rationale, links and a PM handoff. Never drop required work.
                         Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
                         filed Epic matches the mission and has no epic label, attach it with create_label (epic, #7c3aed)
                         on the existing task, verify the label, and retain its ticket. For a label lookup that reports
@@ -147,7 +156,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
                         the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
                         while repository provisioning, channel access and delivery staffing are pending.
-                        Cover the complete user journey in one Epic when it is one product. Decide all authority
+                        Record the product vision in Kaneo. Name the intended users and the long-term
+                        value. Distinguish this working milestone from market readiness. Keep future
+                        possibilities separate from required delivery. Group one coherent user journey per Epic. Decide all authority
                         and identity rules now before moving to to-do. For a display-name reservation product
                         define whose name authorizes each cancellation and handoff, how names compare, what the
                         browser must show, and how stale, concurrent and unauthorized requests leave state intact.
@@ -177,6 +188,29 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
                 .to("tack:thought-exit?name=po-defect-triage-focus");
 
+        from("direct:po-focus-documentation")
+                .routeId("po-focus-documentation")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Maintain docs/product.md in the System. Explain what users can actually do,
+                        how to start and recover from common errors, with fictional examples and known
+                        limits. Verify against the integrated behavior and your own experience.
+                        If only a starter exists, leave unsupported claims out and return after delivery.
+                        PM owns navigation. Report the docs PR and any newly discovered product questions.
+                        """))
+                .to("tack:act?id=po-documentation&toolProfile=" + ProjectDocumentationToolProfile.ID);
+
+        from("direct:po-focus-experience")
+                .routeId("po-focus-experience")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use the current deployed product as a first-time user. Find the exact Route in
+                        the Story or Test receipts under the Epic. Use unique fictional inputs. Try a
+                        primary journey and recovery from a mistake. For UI work, inspect rendered labels,
+                        feedback and usability on a phone-sized viewport. Record the Route, revision,
+                        actions and observed outcome on the Epic. Separate usability gaps that affect
+                        the agreed journey from future opportunities. Leave QA verdicts with QA.
+                        """ + BrowserGuidance.JOURNEY))
+                .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID);
+
         from("direct:po-focus-acceptance")
                 .routeId("po-focus-acceptance")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
@@ -186,13 +220,19 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-acceptance-focus&maxTokens=500")
                 .to("direct:po-epic-acceptance")
+                .to("direct:po-check-closure")
                 .to("tack:thought-exit?name=po-acceptance-focus");
 
         from("direct:po-epic-acceptance")
                 .routeId("po-epic-acceptance")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Accept the selected in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
+                        Read the selected Epic and its comments. Activate it with update_task_status if still to-do
+                        with assigned work. Accept only when current QA evidence demonstrates its Gherkin, required Story
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
+                        Require the Final verification Test on the deployed implementation and your own
+                        observed use. A done assessment may have FAILED. Require fresh passing evidence
+                        for failed cases and the full journey after repair. If your own evaluation is
+                        missing, return to experience with the live Route before deciding.
                         Use get_task_relations on this Epic now. Check the targetTask status of each required subtask.
                         If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
                         in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
@@ -205,7 +245,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Match the QA result to the published API version, deployed source and image digest. For a
                         reviewed contract verify the independent Epic review and merge order. If evidence is missing,
                         keep the Epic in-progress and name the gap and owner. Otherwise explicitly record acceptance
-                        with the tested revision and result on the Epic, then move it to done.
+                        with the tested revision and result on the Epic, then move it to done. Reuse an existing
+                        matching acceptance comment. Read back the Epic with get_task. Report the observed status,
+                        PO acceptance comment and any other required Epics or product decisions still open.
+                        Accept only this milestone. Name limits to further adoption explicitly.
                         """))
                 .to("tack:act?id=po-epic-acceptance&toolProfile=" + ProductOwnershipToolProfile.ID);
 
@@ -247,9 +290,18 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-product-awareness&toolProfile=" + TeamChatToolProfile.ID);
 
-        from("direct:po-focus-complete")
-                .routeId("po-focus-complete")
-                .setProperty("decision.product-owner-mission-complete.result", constant("yes"));
+        from("direct:po-check-closure")
+                .routeId("po-check-closure")
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.contains("kaneo__get_task_relations") && tools.contains("kaneo__get_task")
+                        && (tools.contains("kaneo__create_task_comment") || tools.contains("kaneo__list_task_comments")))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Did this review verify that every required Epic is already done in Kaneo with an
+                            explicit PO acceptance comment and no open product decision or blocking work?
+                            Answer no for merely ready children, a plan to accept, or missing read-back evidence.
+                            """))
+                    .to("tack:decide?id=product-owner-mission-complete&lane=low-pass")
+                .end();
 
         from("direct:po-focus-project-setup")
                 .routeId("po-focus-project-setup")
@@ -258,7 +310,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
-                .delay(120000)
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.po-experience.outcome") != null
+                            && exchange.getProperty("act.po-documentation.outcome") == null)
+                        .to("direct:po-focus-documentation")
+                    .otherwise()
+                        .delay(120000)
+                .end()
                 .to("direct:po-focus-refresh");
     }
 }

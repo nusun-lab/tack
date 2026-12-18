@@ -35,7 +35,15 @@ Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-re
 
 PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-The Director staffs unmet responsibilities from the live roster and considers what each role can prepare in parallel. The routine opts into one-run-per-persona admission, counts completed roles as covered, and can deliberately reactivate a role for new work. After three consecutive waits the Director checks for a blocked handoff. This check is advisory and does not restart work. While a whole-mission Product Owner run is active, a completion choice by the Architect returns to observation so the team retains an integrator.
+The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. DEV and ARCH remain available for implementation and review while the whole-mission PO is active.
+
+## Using delivery waits
+
+PM plans independently testable user outcomes, revisiting Story boundaries and genuine prerequisites after design and user feedback. PO maintains the product vision and required milestone in Kaneo, records decisions and distinguishes future opportunities from required delivery. ARCH records actionable risks on the Epic for PM to decompose and tests design alternatives locally when a decision warrants it.
+
+Maintain current documentation in the generated System via ordinary contributor PRs. PM owns `docs/project-basics.md`, `docs/index.md` and navigation, including `mkdocs.yml` and the System's `backstage.io/techdocs-ref: dir:.` annotation. PO owns `docs/product.md` and ARCH owns `docs/architecture.md`. Document what exists, including actual limitations. Keep plans, work state and evidence in Kaneo. Use Mattermost for coordination. TechDocs rendering requires the installation's reader, generator and publisher. Check the processed entity and rendered links separately.
+
+With OpenShell enabled, provide capacity for five sandboxes. PM and PO require SCM identities with contributor or fork access. PO, DEV and QA need browser dependencies and HTTPS reachability for the deployed application. DEV exercises the rendered slice during release reconciliation. PO independently tries a user journey, including recovery from an error, before the acceptance review. Both report what they actually saw.
 
 A failed Director leaves staffing and mission completion uncovered. A failed QA run blocks acceptance while required behavioral checks remain open. Inspect the run history and outstanding requests. To replace a failed persona the Director uses ordinary staffing, omitting `reactivateAfter`. Only a completed run can be reactivated by ID. A declined admission leaves the existing roster in place.
 
@@ -45,7 +53,13 @@ PM plans Story coverage and dependencies for ready and active Epics, including d
 
 DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. The source host is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`. For a deployed service, the assigned engineer checks the merged source against the build and the running digest before closing the Story. A failed package returns to the implementation owner. A pending rollout leaves the Story in review. A merged Defect returns to `in-progress` for QA retest, and QA closes it after passing evidence.
 
-QA maintains a separate executable Test queue and can author automation as soon as an Epic is product-ready. QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. While the whole-mission PO is active, DEV and ARCH return to observation if they try to finish early. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
+QA owns black-box tests exclusively under `tests/` in the System repository. Component tests stay with DEV. Start an Epic assessment with reusable fixtures and offline checks while implementation is pending. Split only when test needs differ. After deployment QA runs the applicable System checks. This is an agent activity. No additional deployment trigger is installed.
+
+Each Epic also gets a **Final verification** Test. Execute it after required Stories are done and deployed. A finished assessment may report FAIL. Record that result, file the defect, and repeat verification after repair. A blocked check remains open. Only current passing evidence supports acceptance.
+
+PO completion is reachable through the acceptance review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
+
+QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. While the whole-mission PO is active, DEV and ARCH return to observation if they try to finish early. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
 
 The platform establishes repository roles through its golden paths:
 
@@ -88,6 +102,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-contract-review` | Developer checks assignments, reads the API PR and records the assessment on the Epic in the same activity. No merge or task status writes. |
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
+| `product-experience` | PO sandbox and Kaneo observations without status changes |
 | `product-ownership`, `product-epic-work`, `product-new-epic` | PO acceptance, refinement, defect triage and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
@@ -96,7 +111,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `source-control-write` | DEV source writes in Architect-established component repositories |
 | `quality-source-control-write` | QA source writes and defect retesting |
 | `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
-| `project-documentation` | PM documentation writes to `docs/project-basics.md` in the system repository |
+| `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
 | `integration` | ARCH pull-request inspection and integration under SCM permissions |
 | `team-chat` | Mattermost conversation and notifications |

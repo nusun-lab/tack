@@ -75,7 +75,7 @@ When these controls interrupt a pass, the Act carries a bounded set of observati
 
 Thoughts retain selected resource references separately from working prose. Tack verifies newly proposed values against observed tool results, can expand a unique numbered structured link, and preserves its source tool when known. A reference establishes where Tack saw a value. Verify the resource's current state with its owning service. References and prose share the thought budget, and consolidation retains eligible child references that fit.
 
-Synthesis and consolidation cap output at 2,048 tokens or the selected lane’s lower output limit. These passes get one tool-free retry for malformed output and eligible transient failures. If recovery still fails, Tack keeps the previous validated thought and carries bounded observations forward, including into the parent when exiting a child. This recovery leaves executed tool calls in place. Monitor `MEMORY_UPDATE_RETRY`, `MEMORY_UPDATE_DEFERRED`, and the Act's reported outcome in the workspace.
+Synthesis and consolidation cap output at 3,072 tokens or the selected lane’s lower output limit. These passes get one tool-free retry for malformed output and eligible transient failures. If recovery still fails, Tack keeps the previous validated thought and carries bounded observations forward, including into the parent when exiting a child. This recovery leaves executed tool calls in place. Monitor `MEMORY_UPDATE_RETRY`, `MEMORY_UPDATE_DEFERRED`, and the Act's reported outcome in the workspace.
 
 ## Inference Lane Parallelism
 

@@ -114,12 +114,51 @@ class DeliveryHandoffTest {
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:pm-focus-planning").setBody(constant("planning"));
+                    from("direct:pm-focus-documentation").setBody(constant("docs"));
                     from("direct:pm-focus-refresh").setBody(constant("refresh"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
                 assertEquals("planning", producer.requestBody("direct:pm-focus-wait", "wait"));
+                var planned = producer.request("direct:pm-focus-wait", exchange ->
+                        exchange.setProperty("act.pm-planning.outcome", "SUCCEEDED"));
+                assertFalse(planned.isFailed());
+                assertEquals("docs", planned.getMessage().getBody());
+            }
+        }
+    }
+
+    @Test
+    void closureDecisionNeedsEpicRelationsStatusAndCommentEvidence() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("po-check-closure")).toList());
+            var filter = model.getRouteDefinition("po-check-closure").getOutputs().getFirst();
+            var decide = (org.apache.camel.model.ToDefinition) filter.getOutputs().getLast();
+            decide.setUri("direct:review");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:review").setProperty("reviewed", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (String comment : List.of("kaneo__create_task_comment", "kaneo__list_task_comments")) {
+                    var required = List.of("kaneo__get_task", "kaneo__get_task_relations", comment);
+                    for (int i = 0; i <= required.size(); i++) {
+                        var tools = new java.util.ArrayList<>(required);
+                        if (i < required.size()) {
+                            tools.remove(i);
+                        }
+                        var result = producer.request("direct:po-check-closure", exchange ->
+                                exchange.setProperty("lastSuccessfulTools", tools));
+                        assertFalse(result.isFailed());
+                        assertEquals(tools.equals(required), result.getProperty("reviewed", false, Boolean.class));
+                    }
+                }
             }
         }
     }

@@ -59,7 +59,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Mission history, newest first. Only accepted, scheduled and running roles cover work.
                             Replace a failed required role promptly unless a newer run covers it. A failed QA
                             leaves verification uncovered. Failed engineering leaves its PRs or merges uncovered.
-                            A failed PO leaves acceptance uncovered. Use staffing for these gaps.
+                            An open Epic ready for acceptance needs a live PO. A completed run has exited
+                            and cannot act. Reactivate a completed PO for missing acceptance. Use staffing
+                            for these gaps.
                             Current AgentRuns:
                             ${header.directorRoster}
 
@@ -68,6 +70,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                               A Developer or QA PR awaiting integration with no active Architect requires staffing now.
                               Reactivate the Architect even if its provisioning run completed. PO, PM and QA lack
                               merge tools. Waiting for their response cannot cover the missing integration role.
+                            - milestone: after staffing, set one clear direction in the mission channel.
+                              Later recognize a concrete new achievement once, credit its owners and set
+                              the next outcome. Skip unchanged progress. Staffing outranks celebration.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -80,7 +85,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
-                    .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,complete,wait")
+                    .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,complete,wait")
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
@@ -140,6 +145,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         ID in reactivateAfter. Leave it unset for ordinary staffing. For pending Developer or QA
                         PRs, select the Architect's whole-mission routine when no Architect is active. Use the
                         latest completed Architect run ID from this mission history for reactivation.
+                        Likewise reactivate a completed PO if an Epic is ready but still unaccepted.
                         Return {"agentRuns":[]} when no start is useful.
                         """))
                 .removeHeader("directorRoster")
@@ -172,12 +178,30 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:act?id=director-guidance&toolProfile=" + TeamChatToolProfile.ID)
                 .to("tack:thought-exit?name=director-guidance-focus");
 
+        from("direct:director-focus-milestone")
+                .routeId("director-focus-milestone")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use only the verified private mission channel. Check recent messages for duplication.
+                        At kickoff explain the user outcome and priority. At a verified milestone such as
+                        a reviewed contract in use, a working journey or PO acceptance, recognize specific
+                        contributions and explain their impact. Keep it short. Never infer acceptance
+                        from passing checks. If nothing changed or the channel is absent, skip the post.
+                        Retain the last milestone for deduplication.
+                        """))
+                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.ID);
+
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")
                 .setProperty("decision.director-mission-complete.result", constant("yes"));
 
         from("direct:director-focus-wait")
                 .routeId("director-focus-wait")
-                .delay(120000);
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.director-orientation.outcome") != null
+                            && exchange.getProperty("act.director-milestone.outcome") == null)
+                        .to("direct:director-focus-milestone")
+                    .otherwise()
+                        .delay(120000)
+                .end();
     }
 }

@@ -28,6 +28,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .name("Quality Engineer")
                 .main("Engineer system-level behavioral evidence for Epic completion.",
                         "direct:example-software-team-quality-engineer")
+                .subroutine("foundation", "Prepare reusable black-box coverage in the System.", "direct:qa-focus-foundation")
                 .subroutine("test-engineering", "Own and execute system behavior test work.",
                         "direct:qa-focus-test-engineering")
                 .subroutine("defect-retest", "Retest repaired product defects and close proven fixes.",
@@ -62,15 +63,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               by an open defect.
                             - test-review: reconcile a merged Test PR before rechecking an unchanged blocker.
                               Also choose this for review feedback or closure without integration.
-                            - test-engineering: an assigned to-do/in-progress Test has actionable authoring or execution work.
-                            - test-planning: a non-planned test lacks QA ownership; a dependency-ready planned Test
-                              can enter the executable queue; a Test needs QE-owned reset to to-do after PO rejected its
-                              linked Defect and clarified intent; a recorded PO decision changes Test intent; an obsolete
-                              Test should be archived; or a verified ready or active Product Owner Epic
-                              lacks sufficient test coverage and QA has room for roughly 2-3 active and 2-3 queued
-                              executable test units.
-                            - epic-evidence: one active Epic's implementation/test work is sufficiently settled to publish
-                              a current acceptance-evidence summary for PO.
+                            - foundation: prioritize a missing or incomplete System suite once Epic intent
+                              and System repo exist. Author while contracts or implementation are pending.
+                            - test-engineering: run available black-box checks or explore changed behavior.
+                              Run Final verification after all required Stories are done and deployed.
+                            - test-planning: an Epic lacks an assessment or Final verification, a dependency
+                              has cleared, or scope, test ownership or regression needs changed.
+                            - epic-evidence: publish results on the Epic once per material change.
+                              After publication leave acceptance to PO. Never repost unchanged results.
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
                             - refresh: a known project, Test, PR or runtime fact may have changed and needs a targeted read.
                               Check the current Kaneo project when an earlier pass found no Epic. Refresh before repeating
@@ -85,7 +85,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             after merge could already be the intended release. Never wait for a second rollout.
                             """))
                     .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,"
-                            + "test-planning,epic-evidence,coordination,refresh,complete,wait")
+                            + "foundation,test-planning,epic-evidence,coordination,refresh,complete,wait")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()
                 .end()
@@ -113,24 +113,31 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Own Test lifecycle. Resolve your Kaneo user and repair any verified active Test ownership gap.
-                        For new coverage, find an existing ready or active Product Owner Epic and compare its child
-                        relations with its Gherkin. Add planned Tests with a test label, Epic subtask relation, observable
-                        scenario and yourself assigned. If the Epic is missing, report the gap for the Product Owner.
-                        State the observable product behavior. Use an HTTP method or path only when it comes from the
-                        selected published contract. Leave protocol details for Test execution when the contract is unknown.
-                        Cover each service and the full cross-service workflow. Include competing writers, rejected
-                        self-requests, stale cancellation AND handoff after re-reservation, and actual browser use
-                        when requested. Plan the browser Test now even when implementation is pending.
-                        Group scenarios sharing one endpoint, state and build into one executable Test with
-                        separately identifiable expected results. Reconcile affected Tests with the Epic decision.
-                        Promote dependency-ready work to maintain roughly 2–3 active Test units and 2–3 executable to-do
-                        Tests where practical. Authoring can run before implementation; gate execution when behavior is unavailable.
-                        In-review or deployment-only waits do not consume active execution capacity. Surface ambiguity to PO.
-                        When PO rejects a linked Defect and clarifies intent, return its Test to to-do when that retest
-                        is actionable. Leave integration-only waits in-review. Archive obsolete Tests with a reason.
+                        Find one ready or active Epic. Read its Gherkin and existing children first.
+                        Default to two QA-owned Test tasks per Epic, independent of Story count. Attach
+                        the test label, Epic subtask relation and yourself as assignee to each.
+                        1. System assessment, to-do immediately. Build a reusable black-box suite in
+                        the System, exercise available behavior early and record scope and limitations.
+                        Split only for distinct fixtures, timing or risks that need separate evidence.
+                        2. Final verification, planned. Promote to to-do after required Stories are done
+                        and their implementations deployed. Rerun after fixes or relevant release changes.
+                        Cover the full user journey, UX, negative and concurrency cases, recovery and
+                        state isolation where relevant. Record expected outcomes from PO decisions and
+                        published contracts. Surface ambiguous results. Reuse tickets, avoid duplicates.
+                        Completed execution and result are separate. A blocked or unexecuted check is pending.
                         """))
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID);
+
+        from("direct:qa-focus-foundation")
+                .routeId("qa-focus-foundation")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Find the assigned Epic assessment. Claim it and retain the verified System
+                        repository if known. Authoring can look it up when still unknown.
+                        Identify available criteria, fixtures, reviewed paths and any open test PR. Report
+                        the Test ID and one missing slice of automation. Do not wait for deployment.
+                        """))
+                .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.ID)
+                .to("direct:qa-author-coverage");
 
         from("direct:qa-focus-test-review")
                 .routeId("qa-focus-test-review")
@@ -164,11 +171,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-engineering")
                 .routeId("qa-test-engineering")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Select only. Execution, browser access and release checks are in the next activities.
                         Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
                         ticket and ONLY its required components. Skip integration-only waits. Once selected,
                         avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
                         owning repository and done prerequisites before claiming to-do. A ready Epic permits early test
-                        authoring. A done Epic permits a clarified retest after PO rejects a related Defect and records
+                        authoring. For an in-progress Test with confirmed parent and scope, return it immediately.
+                        A done Epic permits a clarified retest after PO rejects a related Defect and records
                         expected behavior. Use the dedicated status tool.
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
@@ -198,6 +207,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-assess-release")
                 .routeId("qa-assess-release")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        For Final verification confirm all required Stories are done before checking the
+                        deployments. If any is open, report pending immediately and leave Final planned.
                         Determine the stage of the one selected Test. For a single service ignore all other
                         services and Tests. Resolve the System's actual development namespace from Domain
                         configuration (often <system>-dev) and pass it to every OpenShift call. Locate its
@@ -213,7 +224,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         after rollout. Do not wait for a System image-selection commit.
                         A merged change with an older image needs rollout. Report which prerequisite is pending
                         and return promptly. Never treat starter responses as an implementation defect.
-                        Reuse integrated automated coverage from the linked Story or PR. Name the test source.
+                        Inspect the System test suite and its exact merged revision. Component tests are
+                        supporting evidence only. Run applicable System checks after Component deployment.
                         Identify missing automation only for a specific uncovered requirement. A live check
                         pending execution needs no separate test PR. Return the compact release receipt for
                         each ready service and the exact selected Test ID for immediate use in execution.
@@ -221,7 +233,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify the selected Test only. ready: all services needed by THIS Test are live
+                        Classify the selected Test only. Final verification with any open required Story
+                        is pending. For early assessment, ready includes an available slice that can be
+                        exercised now. For Final, ready requires all relevant services to be live
                         at implemented revisions, even when another Test is blocked. failed: the current
                         implementation build failed. author: specific required automated coverage is missing
                         and can be written now. rolling: required PR merged, build or rollout in progress.
@@ -259,9 +273,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-author-coverage")
                 .routeId("qa-author-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Author and validate the one missing automated check for the selected Test. Reuse
-                        any existing work. Single-Component tests belong in that Component and end-to-end
-                        checks spanning services in the System. Keep live checks opt-in for normal builds.
+                        Confirm the selected Test and System repository before writing. Search by anchor
+                        when needed. Verify kind System in catalog-info.yaml. If missing, name
+                        the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
+                        Build one reusable black-box suite with a documented entry point, parameterized
+                        Routes, independent data, bounded waits and observable assertions. Start with
+                        fixture setup and executable offline self-checks, then add real cases from the
+                        reviewed contract and rendered controls. Run available checks now. Never guess
+                        paths or claim deployment coverage from a mock. Reuse existing suites and branches.
                         Verify checkout and base, test, push and open or update the PR. Record the actual
                         command, result, PR and head on the Test. Move to in-review only for an open PR.
                         Hand off to Architect for review. Keep the Test open for integrated behavioral QA.
@@ -271,7 +290,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-behavior")
                 .routeId("qa-test-behavior")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Execute ONLY the selected Test now. Start with the actual Route and unique inputs.
+                        Execute the selected assessment now. Run the integrated System suite against each
+                        applicable changed deployment. For Final verification require all implementation
+                        Stories done and deployed, and run the full integrated suite and browser journey.
+                        For early checks report exactly which slice or starter was exercised. Probe one
+                        plausible failure outside the scripted path, including confusing UX or recovery.
+                        Start with the actual Route and unique inputs.
                         Reuse the release receipt just verified. Recover missing fields only, from the exact
                         Pod, tekton.dev/v1 TaskRun, Maven pin or published contract. Check the current image
                         if a rollout intervened. Do not repeat repository discovery or inspect application
@@ -286,34 +310,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         start separate curl processes with timeouts, each writing its own response. Save each
                         PID from $! and wait for those PIDs only. Check both exit codes.
                         execFileSync inside Promise.all serializes them. Verify overlaps and a single winner.
-                        Record exact Registry versions from the two Maven pins for cross-service results. Capture actual requests, state before
+                        Record exact Registry versions from the relevant Maven pins for cross-service results. Capture actual requests, state before
                         and after invalid operations, and any status mismatch. After a second reservation attempt
                         the first reservation's delayed cancel and complete, then verify the new holder on both
                         services and complete the intended handoff. Send competing requests concurrently.
-                        For a browser Test use sandbox_exec and a headless browser against the live HTTPS Route.
-                        In /sandbox/ui run npm install --fetch-retries=1 --fetch-timeout=25000 --ignore-scripts
-                        --no-audit --no-fund puppeteer-core@23.11.1
-                        @sparticuz/chromium@131.0.1 (create the directory first). The image lacks NSS. From the
-                        FIRST launch use AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x node test.cjs to select
-                        this package's bundled AL2023 native libraries. In test.cjs use
-                        const p=require('puppeteer-core'), c=require('@sparticuz/chromium'); inside async use
-                        const browser=await p.launch({executablePath:await c.executablePath(),args:c.args.filter(
-                        a=>!a.startsWith('--disable-web-security')).concat(process.env.HTTPS_PROXY ?
-                        ['--proxy-server='+process.env.HTTPS_PROXY] : []),headless:true,pipe:true}).
-                        Keep requests on the application Route. Verify the exact HTTPS URL with curl -fsS
-                        first. If Chromium alone reports ERR_CERT_AUTHORITY_INVALID behind OpenShell,
-                        verify the issuer is the OpenShell Sandbox CA. For this browser session only,
-                        derive its public key pin from the mounted CA, never from the remote server:
-                        openssl x509 -in /run/openshell-supervisor-ca/material/ca.crt -pubkey -noout |
-                          openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64
-                        Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
-                        Never use a blanket certificate exception. Report the scoped exception with QA evidence.
-                        Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
-                        fill actual controls and click buttons. Arm waitForResponse for the specific method and
-                        URL before clicking. Wait for the resulting visible ID and state in the relevant row.
-                        Network idle or a stale success message cannot prove the action. Inspect page
-                        HTML or repository for selectors. Close the browser. No mocked responses or direct API
-                        substitutes. If blocked preserve the browser error and leave this Test open.
+                        """ + BrowserGuidance.JOURNEY + """
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected
                         writes leave prior state unchanged. Compare actual status, response Content-Type and body
                         with the pinned contract for each status. Record the exact media type. If the request schema
@@ -334,8 +335,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         open and name the gap for the separate authoring activity. No PRs in this pass.
                         Before closure compare the saved comment with the native results. Each Git SHA has
                         40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
-                        Move the Test to done when its behavioral checks pass and its required automation is integrated.
-                        Move it to in-review when a required PR is open. The Product Owner owns Epic acceptance.
+                        Record PASS or FAIL separately from status. When the scoped assessment is executed
+                        and required automation integrated, mark done even on FAIL. File or link each product
+                        failure for triage. Missing execution is pending. Rerun Final after repair before
+                        recommending acceptance. Keep reusable test code in the System via authoring.
+                        Use in-review only for an open required test PR. The Product Owner owns Epic acceptance.
                         """))
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
 
@@ -390,7 +394,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Update the selected defect and its originating test with the retest evidence. DEFECT FIXED:
                         ${exchangeProperty.decision.qa-defect-fixed.result}
                         Act only on a selected Defect and verified originating Test.
-                        If yes, close the Defect as done and close the Test only when its own integrated automation and
+                        If yes, return a previously executed Final verification to to-do for a full rerun
+                        after the repair. Close the Defect as done and close other Tests only when their integrated automation and
                         required behavior evidence are complete. If no, keep the Defect in-progress and move its Test to
                         in-review when its required QA PR is open. Record pending evidence or the concrete retest failure
                         for PM, Architect and the repair engineer.
@@ -410,7 +415,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Assess the active Epic against its PO-authored Given/When/Then acceptance using current integrated
                         Story implementation plus test/system behavior evidence. Read only child work/evidence needed.
                         Add a concise evidence comment on the Epic when results change: behaviors proven, tests/executions supporting
-                        them, unresolved gaps, and open defect findings. PO owns the acceptance decision and Epic status.
+                        them, exact tested revisions, failures, unresolved gaps and limitations. Distinguish
+                        completed assessments from passing results. A failed Final requires repair and rerun. PO owns the acceptance decision and Epic status.
                         """))
                 .to("tack:act?id=qa-epic-evidence&toolProfile=" + QualityManagementToolProfile.ID)
                 .to("tack:thought-exit?name=qa-epic-evidence-focus");
@@ -436,7 +442,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-wait")
                 .routeId("qa-focus-wait")
-                .delay(120000)
-                .to("direct:qa-focus-refresh");
+                .choice()
+                    .when(exchange -> Boolean.TRUE.equals(exchange.getProperty("act.qa-test-planning.durableProgress"))
+                            && exchange.getProperty("act.qa-foundation-context.outcome") == null)
+                        .to("direct:qa-focus-foundation")
+                    .otherwise()
+                        .delay(120000)
+                        .to("direct:qa-focus-refresh")
+                .end();
     }
 }

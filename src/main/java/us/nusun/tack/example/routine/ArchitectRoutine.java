@@ -7,6 +7,7 @@ import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
+import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
 import us.nusun.tack.example.tool.RepositoryWritingGuidance;
 import us.nusun.tack.example.tool.SourceControlToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
@@ -57,6 +58,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         "direct:architect-platform-discovery")
                 .subroutine("repository-architecture", "Establish the system and component repository model.",
                         "direct:architect-repository-architecture")
+                .subroutine("design", "Revisit decisions and maintain the System design.", "direct:architect-focus-design")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
                         "direct:architect-focus-integration")
                 .subroutine("implementation", "Execute assigned architecture-heavy engineering work.",
@@ -104,6 +106,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         YOU must supply the missing Components. No Story assignment or DEV PR is needed for this.
                         Missing Component after API wiring: publication first, then provider. Repeat for each backend.
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
+                        Start with the simplest boundaries that satisfy the mission. Separate ownership
+                        or extract services only for demonstrated needs. Preserve required deployment boundaries.
+                        - design: during review or build waits, capture the first real design in the System.
+                          Revisit when integration, experiments, DEV or QA feedback change a decision.
+                          Track your design PR through integration before finishing.
                         - platform: submit one missing System or API draft. Every backend that exposes its own API
                           needs its own draft, even a consumer of an existing provider.
                         - task: reconcile an existing Scaffolder task by ID, including generated wiring.
@@ -139,7 +146,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
+                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,implementation,design,coordination,complete,wait")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
@@ -171,6 +178,26 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         decision affecting the interface when they could change the next action. Report exact locators.
                         """))
                 .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
+
+        from("direct:architect-focus-design")
+                .routeId("architect-focus-design")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Maintain docs/architecture.md in the System. Inspect deployed or integrated
+                        boundaries and data flows. Record decisions and alternatives with actual tradeoffs.
+                        Consider reliability, operability and latency. Explain failure recovery, compatibility
+                        and migration for real state or interface changes. Be explicit about unhandled
+                        failures. Run a small local experiment when it can resolve a material uncertainty.
+                        Revisit decisions after reviews, implementation and exploratory testing. Keep
+                        technical follow-up out of docs. Return specific risks and coaching for the team.
+                        """))
+                .to("tack:act?id=architect-design&toolProfile=" + ProjectDocumentationToolProfile.ID)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        For new findings only, record technical backlog on the related Kaneo Epic with
+                        risk, affected behavior, observable completion criterion and priority recommendation.
+                        Check existing work first. PM decomposes Stories. Ask PO about uncertain quality
+                        requirements. Skip the comment if no new finding needs work.
+                        """))
+                .to("tack:act?id=architect-design-followup&toolProfile=" + EngineeringWorkToolProfile.ID);
 
         from("direct:architect-focus-repository-architecture")
                 .routeId("architect-focus-repository-architecture")
@@ -451,7 +478,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         deployable Component must come from its Component golden path and use its published, authored contract.
                         Hold handwritten provisioning substitutes and record the missing platform prerequisite.
                         Check that the receiving repository owns the changed behavior. Redirect application code
-                        submitted to a contract or configuration repository to its owning provider. Review the oldest
+                        submitted to a contract or configuration repository to its owning Component.
+                        A client-only Component consumes the published API without providing its own. Review the oldest
                         safe PRs first and keep independent changes moving when another PR needs work.
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
@@ -459,7 +487,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and applicable repository requirements. For provider code check tests against the pinned
                         contract, including response media types and closed request schemas. A default test that
                         calls another service on localhost must start its own fixture for the clean build pod.
-                        Return gaps to the author. For a QA PR check actual execution: synchronous curl calls
+                        Coach the author on material design or test gaps and identify follow-up for design.
+                        Review System docs for accuracy and working links. Merge useful QA foundations
+                        in the System before implementation with offline checks. Do not require the future
+                        deployed behavior for that PR. QA contributes tests only to System. Review
+                        concurrency claims against actual execution: synchronous curl calls
                         in Promise.all are serial. Merge valid coverage before Test closure. Other Tests awaiting
                         another Component are independent of this PR.
                         Apply actual CI and approval requirements and let the repository host
@@ -535,7 +567,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .delay(120000)
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
+                            && exchange.getProperty("act.architect-design.outcome") == null)
+                        .to("direct:architect-focus-design")
+                    .otherwise()
+                        .delay(120000)
+                .end()
                 .to("direct:architect-orientation");
     }
 }

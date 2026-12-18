@@ -1,0 +1,32 @@
+package us.nusun.tack.example.routine;
+
+final class BrowserGuidance {
+    private BrowserGuidance() {}
+
+    static final String JOURNEY = """
+            For a browser journey use sandbox_exec and a headless browser against the live HTTPS Route.
+            Reuse /sandbox/ui or create it. If missing dependencies, run this there as one command:
+            npm install --fetch-retries=1 --fetch-timeout=25000 --ignore-scripts --no-audit --no-fund puppeteer-core@23.11.1 @sparticuz/chromium@131.0.1
+            The image lacks NSS. From the
+            FIRST launch use AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x node test.cjs to select
+            this package's bundled AL2023 native libraries. In test.cjs use
+            const p=require('puppeteer-core'), c=require('@sparticuz/chromium'); inside async use
+            const browser=await p.launch({executablePath:await c.executablePath(),args:c.args.filter(
+            a=>!a.startsWith('--disable-web-security')).concat(process.env.HTTPS_PROXY ?
+            ['--proxy-server='+process.env.HTTPS_PROXY] : []),headless:true,pipe:true}).
+            Keep requests on the application Route. Verify the exact HTTPS URL with curl -fsS
+            first. If Chromium alone reports ERR_CERT_AUTHORITY_INVALID behind OpenShell,
+            verify the issuer is the OpenShell Sandbox CA. For this browser session only,
+            derive its public key pin from the mounted CA, never from the remote server:
+            openssl x509 -in /run/openshell-supervisor-ca/material/ca.crt -pubkey -noout |
+              openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+            Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
+            Never use a blanket certificate exception. Record use of this scoped exception.
+            Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
+            fill actual controls and click buttons. Arm waitForResponse for the specific method and
+            URL before clicking. Wait for the resulting visible ID and state in the relevant row.
+            Network idle or a stale success message cannot prove the action. Inspect page
+            HTML or repository for selectors. Close the browser. No mocked responses or direct API
+            substitutes. If blocked preserve the browser error and identify the unverified step.
+            """;
+}

@@ -103,6 +103,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         without other services running.
                         A merged PR with failed build requires a new fix PR from current main.
                         Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
+                        Exercise your deployed slice directly with unique inputs. For rendered UI
+                        use the browser recipe below. Confirm a real interaction and service response
+                        on the current image. If a dependency is still a starter, exercise available
+                        behavior, identify what remains unproven and revisit once deployed.
+                        """ + BrowserGuidance.JOURNEY + """
                         For a merged Story, match each criterion to the integrated change and checks. When verified,
                         record the merge SHA and validation on your Story, use update_task_status to move it to done
                         and read it back. PO waits for this before acceptance. If a criterion is missing, return it to
@@ -438,9 +443,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         path segments and verify a client can follow the returned link.
                                         Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
                                         capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
-                                        Implement a coherent slice and automated tests together. For dependent services use
+                                        Own Component design and automated tests. Refactor the affected code
+                                        when it simplifies the next change. Keep a coherent edit-test-fix cycle
+                                        together. Checkpoint before switching concerns. For dependent services use
                                         java.net.http.HttpClient with a configurable URL (same namespace http://<component>:8080,
-                                        confirm the Service name). Use exact pinned schemas, propagate errors and change local
+                                        read the actual Service name from the provider wiring or cluster
+                                        and check client properties against it before packaging. An API
+                                        name can differ from its provider Service). Use exact pinned schemas, propagate errors and change local
                                         state only on successful downstream operations. Tekton runs mvn -B clean verify in
                                         a fresh pod with no other application on localhost. Start a JDK HttpServer fixture
                                         inside tests or use an injected fake. See the generated README fixture. Inject a
@@ -459,8 +468,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         early startupOrder(2), (3), ... before OpenAPI. Use {id} for a path parameter.
                                         Read Exchange.HTTP_METHOD, HTTP_QUERY and path parameters from message headers.
                                         Verify the HTML, proxy GET/POST and original API over HTTP together on a cold start.
-                                        Show real responses and errors. Document the entry URL and controls. Hand browser
-                                        execution to QA. Do not spend this coding pass installing browsers.
+                                        Show real responses and errors. Give the entry URL and controls in the PR.
+                                        Exercise rendered UI yourself during reconciliation. QA tests independently.
                                         Commit the validated changes on the local task branch. Stop at a local checkpoint.
                                         Report exact path, branch, HEAD, git status and test command/result. Packaging has a
                                         separate source-write activity. On a test failure keep the checkout for repair.
