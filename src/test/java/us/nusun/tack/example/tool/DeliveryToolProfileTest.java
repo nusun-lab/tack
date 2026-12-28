@@ -68,6 +68,8 @@ class DeliveryToolProfileTest {
         for (var profile : java.util.List.of(execute, author)) {
             assertTrue(profile.allowsTool("sandbox", "sandbox_exec"));
             assertTrue(profile.allowsTool("kaneo", "create_task_comment"));
+            assertTrue(profile.allowsTool("kaneo", "get_task"));
+            assertTrue(profile.allowsTool("kaneo", "list_task_comments"));
             assertTrue(profile.allowsTool("kaneo", "update_task_status"));
             assertTrue(profile.allowsTool("gitea", "get_file_contents"));
         }
@@ -129,6 +131,8 @@ class DeliveryToolProfileTest {
         assertTrue(reconcile.allowsTool("sandbox", "sandbox_exec"));
         assertTrue(reconcile.allowsTool("openshift", "pods_get"));
         assertTrue(reconcile.allowsTool("kaneo", "update_task_status"));
+        assertTrue(reconcile.allowsTool("kaneo", "list_tasks"));
+        assertFalse(reconcile.allowsTool("kaneo", "search"));
         assertFalse(reconcile.allowsTool("gitea", "pull_request_write"));
         assertTrue(claim.allowsTool("gitea", "get_file_contents"));
         assertTrue(assign.allowsTool("gitea", "get_file_contents"));

@@ -12,7 +12,11 @@ final class KaneoWorkGuidance {
 
     static final String TASKS = """
             Keep workspaceId, projectId and actual task IDs separately. Never pass a ticket as taskId.
-            Every search needs workspaceId, even for defects. Without it use list_tasks on the known project.
+            Stay inside the verified mission project. Scope every list_tasks by projectId and task search by
+            workspaceId AND projectId. Never search other projects for work, even for failures. Empty is valid.
+            Before a write verify the target task belongs to this project. Discard unrelated workspace hits.
+            Copy opaque IDs verbatim from successful results. After Task not found discard the bad ID,
+            resolve the ticket in this project and retain the corrected ID. Never retry the failed spelling.
             Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
             (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
             For a known title or subject, use search with both exact workspaceId (required at runtime) and
@@ -33,6 +37,8 @@ final class KaneoWorkGuidance {
             reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
             with evidence for the actual behavior. PO owns Epic activation and acceptance. Only done satisfies
             prerequisites. Archive abandoned work with a reason. Use dedicated status and assignment tools.
+            QA closes an executed assessment once its required automation is integrated, independent of
+            PASS/FAIL and without waiting for Epic acceptance. A failed outcome still requires disposition.
             Relations point from Epic to child (subtask) or prerequisite to dependent (blocks).
             """;
 

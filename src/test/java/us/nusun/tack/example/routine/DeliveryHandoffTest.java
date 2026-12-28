@@ -122,7 +122,7 @@ class DeliveryHandoffTest {
     void refreshesOnlyAnActiveRolloutOnceBeforeDisposition(String initial, String result, int expected)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new QualityEngineerRoutine());
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
                     .filter(route -> !route.getId().equals("qa-check-release")).toList());
@@ -153,7 +153,7 @@ class DeliveryHandoffTest {
     @CsvSource({"execute,behavior", "build-failed,feedback", "author,coverage"})
     void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new QualityEngineerRoutine());
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
                     .filter(route -> !route.getId().equals("qa-after-release")).toList());
@@ -181,7 +181,7 @@ class DeliveryHandoffTest {
             public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
         };
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account)));
+            context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account), new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
                     .filter(route -> !route.getId().equals("pm-focus-wait")).toList());
@@ -297,8 +297,8 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"architect,architect", "dev,application-developer"})
-    void earlyEngineeringExitReturnsToObservationWhileProductOwnerIsActive(String role, String routine) throws Exception {
+    @CsvSource({"architect,architect", "dev,application-developer", "director,director", "qa,qa", "pm,project-manager"})
+    void teammatesStayAvailableAcrossProductReviews(String role, String routine) throws Exception {
         var runs = new AgentRunStore();
         var po = new AgentRun("po", "here", "director", new AgentRunRequest("po", ProductOwnerRoutine.ID, Map.of()));
         runs.putRun(po);
@@ -307,8 +307,17 @@ class DeliveryHandoffTest {
         var engineer = new AgentRun(role, "here", "director", new AgentRunRequest(role, "software-team/" + routine, Map.of()));
 
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(role.equals("dev") ? new ApplicationDeveloperRoutine(runs)
-                    : new ArchitectRoutine(runs, "domain", "docs", "rules"));
+            var account = new PersonaAccounts.Account() {
+                public Optional<String> email() { return Optional.empty(); }
+                public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
+            };
+            context.addRoutes(switch (role) {
+                case "dev" -> new ApplicationDeveloperRoutine(runs);
+                case "director" -> new DirectorRoutine(runs);
+                case "pm" -> new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account), runs);
+                case "qa" -> new QualityEngineerRoutine(runs);
+                default -> new ArchitectRoutine(runs, "domain", "docs", "rules");
+            });
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
                     .filter(route -> !route.getId().equals(role + "-focus-complete")).toList());
@@ -336,34 +345,21 @@ class DeliveryHandoffTest {
     }
 
     @Test
-    void successfulWorkWithoutAChangeReceiptStillAdvancesIdleTurns() throws Exception {
+    void architectOnlyRevisitsMissingOrInterruptedDesign() throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ProductOwnerRoutine());
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("po-review-on-wait", "architect-review-on-wait");
+            var keep = List.of("architect-review-on-wait");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
             var calls = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    for (String name : List.of("po-focus-refine-epic", "po-focus-experience",
-                            "po-focus-documentation", "architect-focus-design")) {
-                        from("direct:" + name).process(e -> calls.add(name));
-                    }
+                    from("direct:architect-focus-design").process(e -> calls.add("architect-focus-design"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var po = producer.request("direct:po-review-on-wait", e -> {
-                    e.setProperty("act.po-scope-gap.outcome", "FAILED");
-                    e.setProperty("act.po-scope-gap.durableProgress", false);
-                });
-                assertTrue(calls.isEmpty());
-                po.setProperty("act.po-scope-gap.outcome", "SUCCEEDED");
-                producer.send("direct:po-review-on-wait", po);
-                assertEquals(List.of("po-focus-refine-epic"), calls);
-                calls.clear();
-
                 var arch = producer.request("direct:architect-review-on-wait",
                         e -> e.setProperty("act.architect-provider.outcome", "SUCCEEDED"));
                 assertEquals(List.of("architect-focus-design"), calls);
@@ -380,19 +376,20 @@ class DeliveryHandoffTest {
     }
 
     @Test
-    void waitingRolesReachVerificationAndDocumentationWithoutAnotherFocusDecision() throws Exception {
+    void idleTurnsConsumeNewHandoffsOnlyOnce() throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
-            context.addRoutes(new QualityEngineerRoutine());
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             context.addRoutes(new ProductOwnerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-review-on-wait", "po-after-experience");
+            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-focus-wait");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
+            model.getRouteDefinition("po-focus-wait").getOutputs().removeFirst(); // skip the real two-minute delay
             var events = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-engineering", "qa-focus-test-planning",
-                            "po-focus-refine-epic", "po-focus-experience", "po-focus-documentation")) {
+                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-review",
+                            "qa-focus-test-planning", "po-focus-refresh")) {
                         from("direct:" + name).process(e -> events.add(name));
                     }
                 }
@@ -400,27 +397,43 @@ class DeliveryHandoffTest {
             context.start();
             try (var producer = context.createProducerTemplate()) {
                 producer.sendBody("direct:dev-check-handoffs", "before package");
-                producer.sendBody("direct:po-review-on-wait", "before epic");
                 producer.sendBody("direct:qa-wait-review", "before foundation");
-                producer.request("direct:dev-check-handoffs", e -> e.setProperty("act.dev-package.outcome", "SUCCEEDED"));
-                producer.request("direct:qa-wait-review", e -> e.setProperty("act.qa-author-coverage.outcome", "PARTIAL"));
-                assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-engineering"), events);
-                events.clear();
-                var idle = producer.request("direct:qa-wait-review", e -> {
-                    e.setProperty("act.qa-author-coverage.outcome", "SUCCEEDED");
-                    e.setProperty("decision.qa-has-test-work.result", "no");
-                });
-                producer.send("direct:qa-wait-review", idle);
-                assertEquals(List.of("qa-focus-test-planning", "qa-focus-test-engineering"), events);
-                events.clear();
-                var exchange = producer.request("direct:po-review-on-wait", e -> e.setProperty("act.po-epic-work.outcome", "SUCCEEDED"));
-                for (int count = 0; count < 3; count++) {
-                    producer.send("direct:po-review-on-wait", exchange);
+                var dev = producer.request("direct:dev-check-handoffs",
+                        e -> e.setProperty("act.dev-package.outcome", "SUCCEEDED"));
+                producer.send("direct:dev-check-handoffs", dev);
+                var qa = producer.request("direct:qa-wait-review",
+                        e -> e.setProperty("act.qa-author-coverage.outcome", "SUCCEEDED"));
+                producer.send("direct:qa-wait-review", qa);
+                producer.request("direct:po-focus-wait", e -> e.setProperty("act.po-epic-work.outcome", "SUCCEEDED"));
+                assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-review",
+                        "qa-focus-refresh", "po-focus-refresh"), events);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"invest,po-next-increment,false", "rest,po-product-awareness,true", "resume,none,false"})
+    void investmentDeterminesWhetherTheProductOwnerFinishes(String choice, String expected, boolean done) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("po-after-review")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:po-next-increment").setBody(constant("po-next-increment"));
+                    from("direct:po-product-awareness").setBody(constant("po-product-awareness"));
                 }
-                assertEquals(List.of("po-focus-refine-epic", "po-focus-experience", "po-focus-documentation"), events);
-                events.clear();
-                producer.sendBody("direct:po-after-experience", "reviewed");
-                assertEquals(List.of("po-focus-refine-epic", "po-focus-documentation"), events);
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:po-after-review", e -> {
+                    e.setProperty("decision.po-investment.result", choice);
+                    e.getMessage().setBody("none");
+                });
+                assertFalse(result.isFailed());
+                assertEquals(expected, result.getMessage().getBody());
+                assertEquals(done, "yes".equals(result.getProperty("productReviewComplete")));
             }
         }
     }

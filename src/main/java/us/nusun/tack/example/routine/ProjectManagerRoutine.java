@@ -1,6 +1,8 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.DeliveryManagementToolProfile;
 import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
@@ -23,7 +25,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
     private final String engineeringIdentities;
 
-    public ProjectManagerRoutine(PersonaAccounts accounts) {
+    private final AgentRunStore runs;
+
+    public ProjectManagerRoutine(PersonaAccounts accounts, AgentRunStore runs) {
+        this.runs = runs;
         engineeringIdentities = """
 
                 Reuse verified engineer IDs. Resolve missing IDs by exact Kaneo email: DEV %s, ARCH %s.
@@ -98,7 +103,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
                             - wait: none of the other actions is useful now.
                             Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
-                            failed write. An empty Epic queue calls for Product Owner scope before Story planning.
+                            failed write. After acceptance, check for the next PO Epic by project before waiting.
+                            An empty Epic queue calls for Product Owner scope before Story planning.
                             Use the lifecycle columns verified in Kaneo. The PM owns Story planning, assignment and
                             promotion to to-do. QA owns all System test scripts, including browser checks,
                             and the Test queue. Keep work on those scripts with QA through integration.
@@ -281,6 +287,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        Select the latest unaccepted, ready PO Epic. Reuse the SAME System on later increments.
                         Decompose one existing PO Epic into Developer Stories only. Preserve exact Epic and Story IDs,
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
@@ -311,7 +318,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         completed history. Include browser behavior, cross-service tests, concurrency
                         and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
-                        Create the smallest useful set. Each Story needs one owning Component. A single
+                        Walk a real user journey before deciding the split. Separate independently demonstrable
+                        behavior, even within one Component. Avoid one catch-all ticket per repository.
+                        Each Story needs one owning Component. A single
                         coherent service change can cover several related operations and failure cases.
                         System docs, QA and provisioning need no engineering Stories. Use the actual API
                         owner for service behavior and the consumer for UI. An API repo is never a Component.
@@ -344,7 +353,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-focus-complete")
                 .routeId("pm-focus-complete")
-                .setProperty("decision.project-manager-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:pm-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.project-manager-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")

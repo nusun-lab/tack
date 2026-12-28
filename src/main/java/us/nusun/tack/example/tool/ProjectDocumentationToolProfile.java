@@ -32,7 +32,9 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
                         a fresh branch from upstream main for any revision. Inspect only the relevant pages
                         and the System wiring. Use a single shell command to check the diff and local links.
                         Confirm kind System in catalog-info.yaml. Write only your assigned pages and navigation.
+                        Write only for a material change in user steps, system design, navigation or recovery.
                         Describe current behavior, decisions, limitations and how to repeat the checks.
+                        Skip status updates, release chronology and suite counts. Batch related corrections.
                         Explain how to find the running revision. Pod names, build receipts, test reports
                         and acceptance next steps expire quickly and belong in Kaneo. Keep coordination
                         in Mattermost. Link to the records instead of copying them into the handbook.

@@ -83,7 +83,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Start with open work. Keep assigned tickets, failed checks after merge, unresolved
+                        For each new Epic in this project, check the journey against the existing contracts,
+                        service boundaries and deployed behavior. Reuse existing repositories, extending the
+                        reviewed API first when a new capability requires it. Start with open work. Keep assigned tickets, failed checks after merge, unresolved
                         feedback and open System or Component PRs at the top with the next action for each.
                         Replace stale conclusions on fresh evidence. Compress completed work to locators.
                         Track contracts and Components separately. A client-only Component consumes an existing API.
@@ -306,8 +308,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work on ONE provisioned API repository. Read the product-ready Epic including identity,
                         authorization and state transitions before authoring. Ask PO about unresolved behavior.
-                        Read dependent API schemas and align IDs. The owner of a reservation must atomically match
-                        the intended reservation ID on release AND completion, including after re-reservation.
+                        Read dependent API schemas and align IDs. Walk each actor from entry to completion
+                        and recovery. Which operation supplies every view field and authority? Distinguish
+                        what each caller receives from what the view renders. Protect changes with current
+                        resource identity or version atomically, including stale retries after replacement.
                         Define all browser-facing operations the product needs. Prefer simple JSON and explicit
                         error bodies. Author specification.yaml on a Git branch with unique operationIds, required
                         requests, responses and valid examples. Omit servers until a serving Route is known.
@@ -505,6 +509,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-review")
                 .routeId("architect-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        Review critical behavior end to end. For UI changes inspect what the actual client
+                        receives, including bundled data. For test changes compare assertions with their
+                        stated coverage. Request a specific correction if a prohibited outcome would pass.
                         Resolve one review and its related wiring. Preserve exact selected SCM owner/repo/PR, linked Kaneo
                         work, head/base, mergeability, validation evidence, and any concrete blocker across selection,
                         conflict recovery, and final merge. Exact locators are the most important memory in this scope.

@@ -35,7 +35,15 @@ Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-re
 
 PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-For software delivery, the Director starts all five teammates at kickoff so QA can prepare before implementation. The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. DEV and ARCH remain available for implementation and review while the whole-mission PO is active.
+For software delivery, the Director starts all five teammates at kickoff so QA can prepare before implementation. The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. All five teammates stay available while the whole-mission PO is active.
+
+## From a first release to a better product
+
+State in the mission whether the team should deliver a bounded outcome or continue improving a product. Start with a small, useful journey. Keep a short ranked outlook on the current Epic in Kaneo. One next opportunity and up to three later ideas are enough. An idea does not put work in the delivery queue.
+
+After confirming acceptance, the whole-mission PO compares the shipped experience with the needs of a returning user. Consider observed friction, alternative solutions, expected value and implementation risk. Missing requirements belong to the current delivery. For a worthwhile improvement, open one new Epic in the same project, explain the expected change for users and protect existing journeys. PM and QA plan against the new Epic. Leave the accepted history intact.
+
+For a bounded assignment or when further work needs new evidence, the PO records what would justify another investment and finishes. The team can then conclude its remaining responsibilities. This is a decision to stop active work. It does not schedule an automatic restart. A standalone acceptance assignment never starts another increment.
 
 ## Using delivery waits
 
@@ -43,9 +51,9 @@ For a handbook correction on an existing System, the PO's standalone `documentat
 
 Before the first Component attempt, the Architect follows integration writes with a publication check. After that attempt, the Architect selects publication explicitly for new API wiring or a missing contract version. Reviewing a handbook change can then lead straight back to design work. Every Component submission still requires verified pins for its provided and consumed APIs.
 
-After an implementation cycle or a wait, DEV checks for previously packaged work that now needs a release decision. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
+After packaging, DEV checks the handoff once. Use reconciliation when a release decision is due. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
 
-After QA has started coverage, a wait returns to Test selection and release checks. PO uses waiting turns to revisit the Epic, try the product and maintain the user guide. A browser session with a recorded observation leads directly to product refinement and documentation. Keep the Epic unchanged when the evidence supports it. Explain material changes to acceptance criteria and their effect on existing work. The Architect can resume design work after an interrupted documentation attempt.
+QA revisits a new test-code handoff once and otherwise refreshes the relevant dependency. PO uses a recorded browser observation to refine the product and selects guide maintenance when a user journey changes. Keep the Epic unchanged when the evidence supports it. Explain material changes to acceptance criteria and their effect on existing work. The Architect can resume design work after an interrupted documentation attempt.
 
 Release lookup and browser instructions are available through the relevant tool profiles. A live URL can be recovered from OpenShift even when a teammate has not yet posted it. Use the reviewed specification and Registry version to understand API behavior.
 
@@ -67,9 +75,9 @@ QA owns black-box tests exclusively under `tests/` in the System repository. Com
 
 QA plans a **Final verification** Test for each Epic while implementation is underway. After an empty Test selection, QA uses its next idle turn to revisit coverage. A suspected defect on a live slice is ready for early assessment even before a fix exists. Record PASS or FAIL, file confirmed defects and repeat verification after repair. Execute Final verification after required Stories are done and deployed. A blocked check remains open. Only current passing evidence supports acceptance.
 
-PO completion is reachable through the acceptance review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
+PO acceptance opens the product review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
 
-QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. While the whole-mission PO is active, DEV and ARCH return to observation if they try to finish early. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
+QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
 
 The platform establishes repository roles through its golden paths:
 

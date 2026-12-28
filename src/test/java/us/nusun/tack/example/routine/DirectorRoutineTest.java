@@ -26,7 +26,7 @@ class DirectorRoutineTest {
         var deferred = constructor.newInstance("sandbox lookup is temporarily unavailable", null);
 
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new DirectorRoutine());
+            context.addRoutes(new DirectorRoutine(new us.nusun.tack.framework.run.AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
                     .filter(route -> !route.getId().equals("director-admit-staff"))

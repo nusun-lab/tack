@@ -85,8 +85,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-reconcile-assignment")
                 .routeId("dev-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check your in-review tasks and any assigned Story with reported build failure, including
-                        a recently closed one. Use list_tasks, get_task and list_task_comments.
+                        Work only in the verified mission project. Use projectId + assigneeId + in-review
+                        with list_tasks. An empty queue ends this act unless a specific current-project
+                        ticket has new failure evidence. No general search for work. Verify get_task.projectId
+                        and assignee before any comment, status change or repository investigation.
                         Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
                         Prefer the oldest merged work with an unresolved criterion or missing status transition.
                         Skip open PRs in favor of merged ones. With no in-review work or new failure stop
@@ -154,14 +156,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
-                .delay(60000)
-                .to("direct:dev-check-handoffs")
+                .delay(120000)
                 .to("direct:dev-focus-refresh");
 
-        // A second opportunity to reconcile even when the focus selector keeps choosing new work.
+        // Reconcile a fresh package once. Subsequent checks depend on observable assignment state.
         from("direct:dev-check-handoffs")
                 .routeId("dev-check-handoffs")
                 .filter(exchangeProperty("act.dev-package.outcome").isNotNull())
+                    .removeProperty("act.dev-package.outcome")
                     .to("direct:dev-reconcile-assignment")
                 .end();
 
@@ -187,7 +189,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         on the Epic once with owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES.
                         Compare each validated SHA with the actual head. Request correction for inaccurate receipts.
                         Allow reported warnings when policy permits. Check dependent operations have compatible IDs.
-                        State changes on an existing reservation must target that reservation even after replacement.
+                        Walk every actor through the journey and a refresh using only the proposed responses.
+                        Check how each screen obtains its data and what must never reach that client.
+                        Identify missing transitions and stale-operation hazards before approving.
                         Review is complete only when your comment exists for that head. A changed head needs fresh
                         review. Leave all merges to ARCH and honor the source host's separate approval requirements.
                         Orientation lacks source and status tools by design. Route a merged Story to reconcile and
@@ -475,8 +479,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         execution to deployed QA. Validate with the same Maven
                                         command and no manually started servers. If a previous merge failed package, fix
                                         the failure before continuing new work. Preserve real coverage in the default suite.
-                                        Compare the expected reservation ID inside the same atomic transition that releases or
-                                        completes it. Exercise simultaneous contenders and stale requests after re-reservation.
+                                        Check the expected identity or version inside the atomic transition. Exercise concurrent
+                                        requests and stale retries. Keep restricted data out of client assets and responses.
                                         For a browser Story serve the page and same-origin proxy through the owning service.
                                         Camel OpenAPI can shadow static files and later routes. Put the HTML in
                                         src/main/resources/META-INF/resources/index.html and serve it explicitly with

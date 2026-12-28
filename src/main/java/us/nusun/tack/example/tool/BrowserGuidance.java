@@ -27,7 +27,11 @@ final class BrowserGuidance {
             fill actual controls and click buttons. Arm waitForResponse for the specific method and
             URL before clicking. Read Puppeteer HTTPResponse with await response.json() or
             await response.text() directly. There is no response.clone(). Surface read errors.
-            Wait for the resulting visible ID and state in the relevant row.
+            Wait for the resulting visible ID and state in the relevant row. Exercise repeat actions
+            and interrupted sessions. Capture page errors throughout. For withheld data check what the
+            client actually receives, including initial HTML, scripts, storage and response bodies.
+            A hidden control or absent field in one API response cannot establish that boundary.
+            Assert the specific forbidden data is absent, and fail an unreadable or empty capture.
             Use separate launches for isolated devices. After a refresh find controls again in the
             current row. Keep the normal browser journey separate from an HTTP race test.
             Network idle or a stale success message cannot prove the action. Inspect page

@@ -49,7 +49,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
 
     private ToolProfile testRecords(ToolProfile.Builder builder) {
         return builder.mcpServer(kaneo.definition())
-                .allowTools(KaneoMcpServer.ID, "create_task_comment", "update_task_status")
+                .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments", "create_task_comment", "update_task_status")
                 .build();
     }
 
@@ -62,6 +62,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         + OpenShiftObservationToolProfile.RELEASE + ROUTE_CHECKS + BrowserGuidance.JOURNEY + """
                         Implement the browser journey as an executable script. Provide a documented base URL
                         option and local self-check. Derive selectors from served HTML or the current UI source.
+                        Match each claimed check to a real assertion. For a negative claim include a positive
+                        control proving that the observation works. Test that bad input to the assertion fails.
                         Missing controls or skipped assertions must be reported as uncovered. Remove temporary
                         skips when the feature lands. Verify unique values round-trip and unknown IDs do not
                         return examples. A scripted HTTP client cannot prove interactions with a rendered page.

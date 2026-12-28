@@ -1,6 +1,8 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.QualityManagementToolProfile;
 import us.nusun.tack.example.tool.QualitySourceControlWriteToolProfile;
@@ -17,6 +19,12 @@ import java.util.List;
 public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/quality-engineer";
 
+
+    private final AgentRunStore runs;
+
+    public QualityEngineerRoutine(AgentRunStore runs) {
+        this.runs = runs;
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -55,14 +63,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value QA focus.
+                            Choose exactly one highest-value QA focus. After acceptance, check the current
+                            project for a new Epic. Give each new Epic its own assessment and Final.
+                            An executed Test without an open required PR needs your closure now, before wait.
                             - defect-retest: an in-progress defect has merged-fix evidence and needs QA retest.
                             - defect-feedback: an implemented revision has reproducible product-failure evidence.
                               A starter's expected example responses are never grounds for a Defect.
-                              Check for existing issues. File only new product failures not already represented
-                              by an open defect.
-                            - test-review: reconcile a merged Test PR before rechecking an unchanged blocker.
-                              Also choose this for review feedback or closure without integration.
+                              Confirm a discrepancy in delivered behavior first. A planned Story or an in-flight
+                              contract amendment is a dependency. Never duplicate it as a Defect.
+                            - test-review: reconcile a Test awaiting closure, PR merge, review feedback or revision.
+                              You own this even when a teammate says the PO or Architect must close your Test.
                             - foundation: prioritize a missing or incomplete System suite once Epic intent
                               and System repo exist. Author while contracts or implementation are pending.
                               Choose this to publish required reruns that exist only in your sandbox.
@@ -151,7 +161,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:thought-enter?name=qa-test-review-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned test-labeled Test using its exact SCM PR. Leave an open required
+                        Reconcile one assigned Test using its Epic, latest execution comment and required SCM PR.
+                        If the scoped checks ran against the applicable revision and required automation is
+                        integrated, close the Test now with update_task_status and read it back. Record the
+                        verdict separately. FAIL still completes an executed assessment and needs defect handling.
+                        PO acceptance, Architect disposition and PM permission are never Test prerequisites.
+                        Never rerun unchanged checks solely to obtain closure. Leave an open required
                         test-code PR in-review while waiting for integration. After verified integration, resume
                         in-progress when behavior still needs execution. Concrete source feedback or unmerged closure
                         also returns it to in-progress for revision. Move to done only when required automation is
@@ -179,7 +194,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Read your assessment and Final verification with their Epic. A missing Final
                         must not block early checks. Report missing Tests for planning. If all required
                         Stories are done and deployed, promote planned Final to to-do now. Check all
-                        statuses. When an assessment PR merged, move its Test back to in-progress.
+                        statuses. A merged assessment PR with current integrated evidence needs test-review.
+                        Only missing execution or a relevant change warrants returning to in-progress.
                         Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
                         ticket and ONLY its required components. Skip integration-only waits. Once selected,
                         avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
@@ -309,9 +325,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For a single-service Test use only its own service. Exercise both real services for
                         cross-component tests. Use the Route access and concurrency guidance in your tools.
                         Record exact Registry versions from the relevant Maven pins for cross-service results. Capture actual requests, state before
-                        and after invalid operations, and any status mismatch. After a second reservation attempt
-                        the first reservation's delayed cancel and complete, then verify the new holder on both
-                        services and complete the intended handoff. Send competing requests concurrently.
+                        and after invalid operations, and any status mismatch. Verify delayed actions cannot mutate
+                        a replacement or later state. Send competing requests concurrently where applicable.
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected
                         writes leave prior state unchanged. Compare actual status, response Content-Type and body
                         with the pinned contract for each status. Record the exact media type. If the request schema
@@ -339,7 +354,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         recommending acceptance. Keep reusable test code in the System via authoring.
                         Use in-review only for an open required test PR. The Product Owner owns Epic acceptance.
                         """))
-                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
+                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID)
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.contains("kaneo__create_task_comment") && !tools.contains("kaneo__update_task_status"))
+                    .to("direct:qa-focus-test-review")
+                .end();
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
@@ -436,7 +455,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-complete")
                 .routeId("qa-focus-complete")
-                .setProperty("decision.qa-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:qa-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.qa-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:qa-wait-review")
                 .routeId("qa-wait-review")
@@ -445,7 +470,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .removeProperty("decision.qa-has-test-work.result")
                         .to("direct:qa-focus-test-planning")
                     .when(exchangeProperty("act.qa-author-coverage.outcome").isNotNull())
-                        .to("direct:qa-focus-test-engineering")
+                        .removeProperty("act.qa-author-coverage.outcome")
+                        .to("direct:qa-focus-test-review")
                     .otherwise()
                         .to("direct:qa-focus-refresh")
                 .end();

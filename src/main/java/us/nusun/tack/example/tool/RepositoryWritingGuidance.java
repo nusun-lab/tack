@@ -30,7 +30,8 @@ public final class RepositoryWritingGuidance {
             Reuse verified SCM owner/repo pairs. To recover, search by mission anchor and confirm the exact
             repository and owner. Copy the catalog or PR coordinates. Send repo as the bare name, owner separately.
             A fork branch or head may exist only in the contributor repository. Read its files there.
-            For Gitea use list_pull_requests then pull_request_read with pull_number. Use get_repository_tree
+            For Gitea use list_pull_requests then pull_request_read with method=get and pull_number.
+            Include method on pull_request_write. Recheck the base after a sibling PR merges. Use get_repository_tree
             for the root and relative file paths for contents. branch_read get and commit_read get_status
             can be disabled. Retain denials and correct the locator or method before retrying.
             """;

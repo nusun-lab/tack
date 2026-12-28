@@ -1,6 +1,8 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
@@ -24,6 +26,12 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
 
+    private final AgentRunStore runs;
+
+    public DirectorRoutine(AgentRunStore runs) {
+        this.runs = runs;
+    }
+
     @Override
     public List<RoutineDefinition> routines() {
         return List.of(routine());
@@ -44,7 +52,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-director")
                 .routeId("example-software-team-director")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Mission outcomes, roster and capacity, staffing decisions and escalations. Preserve complete
+                        Product direction, latest Epic, actual user progress, next investment, roster gaps,
+                        unresolved cross-role decisions and last recognition sent. Preserve complete
                         references for evidence that affects a decision. Distinguish verified state from reports.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
@@ -67,7 +76,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Current AgentRuns:
                             ${header.directorRoster}
 
-                            Choose exactly one highest-value Director focus.
+                            Choose exactly one highest-value Director focus. Acceptance ends a milestone.
+                            Keep the team available through PO investment review. A new Epic reuses the team.
+                            Never restart a completed PO solely because all work was accepted.
+                            After staffing, prioritize a milestone over waiting for every material new outcome.
+                            If two owners are waiting on each other, choose guidance and break the cycle now.
                             - staffing: an active or imminent delivery responsibility lacks an owner on the roster.
                               A Developer or QA PR awaiting integration with no active Architect requires staffing now.
                               Reactivate the Architect even if its provisioning run completed. PO, PM and QA lack
@@ -112,9 +125,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         The next decision receives fresh role coverage automatically. Keep the project, Epic IDs
-                        and channel ID. Check recent channel messages for a new escalation and the specific open
-                        Epic for PO acceptance. Discover missing IDs only once available. Leave child tasks and
-                        delivery tracking with their owners. If unchanged, record the pending dependency and stop.
+                        and channel ID. Once known, skip workspace/team discovery. Check the latest project Epics
+                        and recent channel messages for a changed decision or new user value. Look for a first
+                        working journey, an accepted increment or two owners waiting on one another.
+                        Compare the next investment with the vision. Identify the people and impact of an
+                        unrecognized milestone. If unchanged, report the single pending dependency and stop.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
@@ -160,7 +175,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-focus-guidance")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         One true Director-level escalation: mission interpretation, product viability, staffing, or a
-                        cross-role conflict no existing role owns. Ordinary delivery flow is explicitly out of scope.
+                        cross-role conflict no existing role owns. An ownership cycle needs your intervention.
+                        QA closes executed Tests after integration regardless of verdict. PO decides acceptance
+                        separately. Direct the named owner to the next action. Challenge low-value churn.
                         """))
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
@@ -185,7 +202,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Use only the verified private mission channel. Check recent messages for duplication.
                         At kickoff explain the user outcome and priority. At a verified milestone such as
                         a reviewed contract in use, a working journey or PO acceptance, recognize specific
-                        contributions and explain their impact. Keep it short. Never infer acceptance
+                        contributions and explain their impact. Evaluate the proposed next investment.
+                        Set one user-centered priority or explain why the team can rest. Give credit by name.
+                        Keep it short. Never infer acceptance
                         from passing checks. If nothing changed or the channel is absent, skip the post.
                         Retain the last milestone for deduplication.
                         """))
@@ -193,7 +212,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")
-                .setProperty("decision.director-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:director-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.director-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:director-focus-wait")
                 .routeId("director-focus-wait")

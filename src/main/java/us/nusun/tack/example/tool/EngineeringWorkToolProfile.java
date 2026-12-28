@@ -28,6 +28,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(work(ID).build(), observer.addTo(work(RECONCILE))
+                .denyTool(KaneoMcpServer.ID, "search")
                 .allowTool("sandbox", "sandbox_exec").build());
     }
 

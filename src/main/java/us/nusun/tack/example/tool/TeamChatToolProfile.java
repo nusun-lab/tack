@@ -12,7 +12,8 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = """
-            Reuse verified Mattermost IDs. Confirm the Mission ID in the channel purpose.
+            Use list_teams with exactly {} only for a missing team ID. It accepts no parameters.
+            Skip team and channel discovery when the channel ID is known. Reuse verified Mattermost IDs. Confirm the Mission ID in the channel purpose.
             Invalid channel_id or channel not found? Copy the exact 26-character id from list_my_channels
             for this team and mission. Never guess, insert or delete characters. If that exact ID fails,
             stop chat reads for this activity and use Kaneo or SCM. Retain any denied list_teams result.
