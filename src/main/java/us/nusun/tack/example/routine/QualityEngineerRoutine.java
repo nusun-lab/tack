@@ -216,33 +216,22 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         For Final verification confirm all required Stories are done before checking the
                         deployments. If any is open, report pending immediately and leave Final planned.
-                        Determine the stage of the one selected Test. For a single service ignore all other
-                        services and Tests. Resolve the System's actual development namespace from Domain
-                        configuration (often <system>-dev) and pass it to every OpenShift call. Locate its
-                        behavior PR, merge SHA, actual successful build clone COMMIT, IMAGE_DIGEST, ready
-                        pod imageID and Route. Record Registry version from the implementation pom.xml,
-                        separately from specification info.version and pre-merge PR SHA.
-                        Use the release lookup in tool guidance. Discover Routes from the cluster even
-                        without a teammate's base URL. Supply the URL to the suite yourself. A generated
-                        initial build only proves starter availability. A pending PR allows test preparation.
-                        Refresh any earlier running build. Read the build-and-push TaskRun IMAGE_DIGEST even
-                        if the Deployment looks unchanged. Distinguish release provenance by clone COMMIT.
-                        With restart delivery the Deployment keeps its latest tag. Match the ready Pod imageID
-                        after rollout. Do not wait for a System image-selection commit.
-                        A merged change with an older image needs rollout. Report which prerequisite is pending
-                        and return promptly. Never treat starter responses as an implementation defect.
-                        Inspect the System test suite and its exact merged revision. Component tests are
-                        supporting evidence only. Run applicable System checks after Component deployment.
-                        Identify missing automation only for a specific uncovered requirement. A live check
-                        pending execution needs no separate test PR. Return the compact release receipt for
-                        each ready service and the exact selected Test ID for immediate use in execution.
+                        Return the selected Test ID, early or Final, and one release receipt per required
+                        service using tool guidance. Recheck the ready Pod and Route. Reuse verified
+                        PR, clone COMMIT, IMAGE_DIGEST and Registry pin for the same image. Look up
+                        missing or changed fields once. Ignore unrelated services and open work.
+                        A starter permits preparation. A required merged change on an older image
+                        needs rollout. For either, name the prerequisite and return promptly.
+                        Carry applicable System checks and merged revision into execution. Skip
+                        application source inspection and selector discovery here. A reported defect
+                        on a live implementation is ready to reproduce before a fix exists.
                         For independent local non-platform tests use their documented revision and runtime.
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose the NEXT ACTION for this one Test. No previous result is required.
                         - execute: the selected behavior can be exercised on the live implementation.
-                          A deployed slice and no test results means execute now. Ignore unrelated open
+                          Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
                         - author: automation for a specific required behavior is missing.
                         - failed: implementation build failed.

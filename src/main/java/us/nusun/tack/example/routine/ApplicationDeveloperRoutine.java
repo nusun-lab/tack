@@ -96,9 +96,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         own criteria. Downstream UI and Final verification do not gate a provider Story.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
-                        For a merged CF-IDP service, check its PipelineRun in the actual development namespace
-                        (<system>-dev for dev unless configured otherwise). Specify namespace on every call.
-                        Use tekton.dev/v1 for PipelineRun and TaskRun. Read the PipelineRun once.
+                        For a merged CF-IDP service follow the per-Component release guidance.
+                        Read its PipelineRun once.
                         Missing or running build: leave in-review and END this activity immediately with
                         its name, status and next check. No polling Pods or TaskRuns to wait for a build.
                         On completion match the clone TaskRun COMMIT to the merge, or to a later main

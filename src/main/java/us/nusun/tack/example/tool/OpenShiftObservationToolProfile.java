@@ -17,7 +17,9 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
             "resources_get", "resources_list", "pods_get", "pods_list_in_namespace");
 
     static final String RELEASE = """
-            Use the verified development namespace on every OpenShift read. Use route.openshift.io/v1 Route
+            Scope every OpenShift read to the development namespace. Resolve it from the System
+            and Domain namespaceSuffix (often <system>-dev). Avoid cluster-wide or Namespace lists.
+            Use route.openshift.io/v1 Route
             (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
             Keep one receipt per Component. Select its PipelineRun by repository and merged revision.
             Filter TaskRuns by tekton.dev/pipelineRun=<run>. Match clone COMMIT to that revision and

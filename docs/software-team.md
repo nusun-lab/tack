@@ -61,7 +61,7 @@ DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer re
 
 QA owns black-box tests exclusively under `tests/` in the System repository. Component tests stay with DEV. Start an Epic assessment with reusable fixtures and offline checks while implementation is pending. Split only when test needs differ. After deployment QA runs the applicable System checks. This is an agent activity. No additional deployment trigger is installed.
 
-Each Epic also gets a **Final verification** Test. Execute it after required Stories are done and deployed. A finished assessment may report FAIL. Record that result, file the defect, and repeat verification after repair. A blocked check remains open. Only current passing evidence supports acceptance.
+QA plans a **Final verification** Test for each Epic while implementation is underway. After an empty Test selection, QA uses its next idle turn to revisit coverage. A suspected defect on a live slice is ready for early assessment even before a fix exists. Record PASS or FAIL, file confirmed defects and repeat verification after repair. Execute Final verification after required Stories are done and deployed. A blocked check remains open. Only current passing evidence supports acceptance.
 
 PO completion is reachable through the acceptance review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
 
