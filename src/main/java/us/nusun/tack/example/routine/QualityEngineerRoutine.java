@@ -229,14 +229,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose the NEXT ACTION for this one Test. No previous result is required.
+                        Choose the NEXT ACTION for this one Test. Release inspection is read-only.
+                        The execute activity supplies sandbox_exec for the suite and browser.
                         - execute: the selected behavior can be exercised on the live implementation.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
                         - author: automation for a specific required behavior is missing.
                         - build-failed: a named implementation PipelineRun has a failed build step.
                           A behavioral FAIL belongs to defect-feedback or retest.
-                        - rolling: merge done and required build or rollout is in progress.
+                        - rolling: required build or rollout still in progress. A matching ready
+                          Pod means rollout is complete, even when tests have not run.
                         - blocked: a concrete prerequisite prevents execution, such as starter-only
                           behavior or an open required PR. Name the missing prerequisite.
                         """))
@@ -330,8 +332,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Before closure compare the saved comment with the native results. Each Git SHA has
                         40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
                         Record PASS or FAIL separately from status. When the scoped assessment is executed
-                        and required automation integrated, mark done even on FAIL. File or link each product
-                        failure for triage. Missing execution is pending. Rerun Final after repair before
+                        and required automation integrated, mark done even on FAIL. Hand new failures
+                        to defect-feedback for filing. Missing execution is pending. Rerun Final after repair before
                         recommending acceptance. Keep reusable test code in the System via authoring.
                         Use in-review only for an open required test PR. The Product Owner owns Epic acceptance.
                         """))
