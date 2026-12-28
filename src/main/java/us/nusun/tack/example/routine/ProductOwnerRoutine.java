@@ -129,7 +129,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Revisit actual user journeys at each new contract, prototype and QA finding.
+                        Read the same Epic and its discussion. Revisit the initial product assumptions against the
+                        latest contract review, prototype, builder questions and test findings. Put material
+                        decisions from chat into Kaneo so they survive the conversation. Recheck what a user
+                        can do when something goes wrong. Do not invent progress or repeat earlier comments.
                         Compare the current Epic against the new evidence. Resolve an ambiguous decision or
                         usability gap with a concrete example, preserve existing requirements and update the
                         same Epic. Comment once with what changed, why, and the impact on Stories and Tests.
@@ -339,6 +342,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-review-on-wait")
                 .routeId("po-review-on-wait")
                 .filter(exchange -> exchange.getProperty("act.po-epic-work.outcome") != null
+                        || "SUCCEEDED".equals(exchange.getProperty("act.po-scope-gap.outcome"))
                         || Boolean.TRUE.equals(exchange.getProperty("act.po-scope-gap.durableProgress")))
                     .process(exchange -> exchange.setProperty("poReviewTurn",
                             (exchange.getProperty("poReviewTurn", 0, Integer.class) + 1) % 4))

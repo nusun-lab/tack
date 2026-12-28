@@ -103,6 +103,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
                         Work in order for each API you provision:
+                        0. Only a System exists? Choose platform to scaffold an API repository first.
                         1. Generated API repo + open System API wiring = draft. Choose contract now to author
                            specification.yaml. The initial commit is a placeholder even if visible in the catalog.
                         2. Request independent DEV review on the Epic. Integrate the approved API PR, then
@@ -188,7 +189,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Open or update a System PR for docs/architecture.md this turn. Capture the
+                        Check docs/architecture.md and any open design PR first. Skip unchanged design.
+                        Open or update a System PR for a missing page or material new findings. Capture the
                         currently verified topology, a request from client to provider, ownership and
                         failure paths, tradeoffs and how the contract evolves. Use the known contract and
                         wiring. Keep research bounded. Integrate your own page via normal review.
@@ -579,14 +581,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .choice()
-                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
-                            && !Boolean.TRUE.equals(exchange.getProperty("act.architect-design.durableProgress")))
-                        .to("direct:architect-focus-design")
-                        .delay(60000).endChoice()
-                    .otherwise()
-                        .delay(120000)
-                .end()
+                .to("direct:architect-review-on-wait")
+                .delay(120000)
                 .to("direct:architect-orientation");
+
+        from("direct:architect-review-on-wait")
+                .routeId("architect-review-on-wait")
+                .filter(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
+                        && (exchange.getProperty("act.architect-design.outcome") == null
+                            || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
+                            || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
+                    .to("direct:architect-focus-design")
+                .end();
     }
 }

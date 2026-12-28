@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
     @ParameterizedTest
@@ -257,6 +258,50 @@ class DeliveryHandoffTest {
                     assertEquals(done ? "yes" : "no", result.getProperty(key));
                     assertEquals(!done, result.getProperty("observing", false, Boolean.class));
                 }
+            }
+        }
+    }
+
+    @Test
+    void successfulWorkWithoutAChangeReceiptStillAdvancesIdleTurns() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            var keep = List.of("po-review-on-wait", "architect-review-on-wait");
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
+            var calls = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    for (String name : List.of("po-focus-refine-epic", "po-focus-experience",
+                            "po-focus-documentation", "architect-focus-design")) {
+                        from("direct:" + name).process(e -> calls.add(name));
+                    }
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var po = producer.request("direct:po-review-on-wait", e -> {
+                    e.setProperty("act.po-scope-gap.outcome", "FAILED");
+                    e.setProperty("act.po-scope-gap.durableProgress", false);
+                });
+                assertTrue(calls.isEmpty());
+                po.setProperty("act.po-scope-gap.outcome", "SUCCEEDED");
+                producer.send("direct:po-review-on-wait", po);
+                assertEquals(List.of("po-focus-refine-epic"), calls);
+                calls.clear();
+
+                var arch = producer.request("direct:architect-review-on-wait",
+                        e -> e.setProperty("act.architect-provider.outcome", "SUCCEEDED"));
+                assertEquals(List.of("architect-focus-design"), calls);
+                calls.clear();
+                arch.setProperty("act.architect-design.outcome", "SUCCEEDED");
+                arch.setProperty("act.architect-design.durableProgress", false);
+                producer.send("direct:architect-review-on-wait", arch);
+                assertTrue(calls.isEmpty());
+                arch.setProperty("act.architect-design.interrupted", true);
+                producer.send("direct:architect-review-on-wait", arch);
+                assertEquals(List.of("architect-focus-design"), calls);
             }
         }
     }

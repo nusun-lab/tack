@@ -208,6 +208,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         to get its relationships and annotated repository. When ownership is missing, use the verified API's
                         spec.system or the Architect's System ref. Query that exact System with verbose=true and follow the
                         hasPart Component relation. Report a verified owner to PM for a planned Story.
+                        Lead your report with the current assignment, status and next action from list_tasks.
+                        Explicitly replace any older "unassigned" or "planned" conclusion when assigned.
                         Once task and ownership are verified, leave implementation to the source-write activity.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID);
