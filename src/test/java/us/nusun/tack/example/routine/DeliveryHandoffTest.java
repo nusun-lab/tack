@@ -69,7 +69,7 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"execute,execute,1", "blocked,blocked,1", "rolling,execute,2", "rolling,rolling,2", "rolling,failed,2"})
+    @CsvSource({"execute,execute,1", "blocked,blocked,1", "rolling,execute,2", "rolling,rolling,2", "rolling,build-failed,2"})
     void refreshesOnlyAnActiveRolloutOnceBeforeDisposition(String initial, String result, int expected)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -101,7 +101,7 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"execute,behavior", "failed,feedback", "author,coverage"})
+    @CsvSource({"execute,behavior", "build-failed,feedback", "author,coverage"})
     void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine());

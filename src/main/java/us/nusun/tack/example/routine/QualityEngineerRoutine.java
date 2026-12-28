@@ -234,12 +234,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
                         - author: automation for a specific required behavior is missing.
-                        - failed: implementation build failed.
+                        - build-failed: a named implementation PipelineRun has a failed build step.
+                          A behavioral FAIL belongs to defect-feedback or retest.
                         - rolling: merge done and required build or rollout is in progress.
                         - blocked: a concrete prerequisite prevents execution, such as starter-only
                           behavior or an open required PR. Name the missing prerequisite.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=execute,failed,author,rolling,blocked");
+                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=execute,build-failed,author,rolling,blocked");
 
         from("direct:qa-after-release")
                 .routeId("qa-after-release")
@@ -248,7 +249,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("direct:qa-test-behavior")
                     .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("author"))
                         .to("direct:qa-author-coverage")
-                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("failed"))
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("build-failed"))
                         .to("direct:qa-build-feedback")
                     .otherwise()
                         .delay(60000)
@@ -257,6 +258,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-build-feedback")
                 .routeId("qa-build-feedback")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Stop without writing unless you have a failed PipelineRun and failed step.
                         Report this failed build to the implementation owner. Find the linked Story and
                         check comments for the exact PipelineRun. Once per failure, record the failed step,
                         namespace, PR, merge SHA, PipelineRun and affected Test on that Story. Ask the owner

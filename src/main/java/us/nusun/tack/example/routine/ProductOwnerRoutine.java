@@ -148,7 +148,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
                         capacity permits. A single Epic with a working team has capacity even during provider work.
                         Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
-                        If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
+                        Leave Defect edits to defect-triage. A confirmed blocker still planned needs
+                        that handoff even if the Epic already documents it. PM owns Story decomposition.
                         """))
                 .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
@@ -190,7 +191,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Triage one planned QA Defect using the originating Test via its related relation, reproduction evidence,
                         and candidate Epic acceptance. If validated, add a subtask relation from the Epic to the Defect, set
                         product priority, and comment whether it blocks acceptance and why. An acceptance-blocking Defect goes
-                        to-do for PM routing. Reopen an affected done Epic first. Defer other validated Defects as planned
+                        to-do for PM routing. Verify the Defect status and Epic subtask relation before
+                        handing off. Priority or a blocks relation alone leaves the repair unassigned.
+                        Reopen an affected done Epic first. Defer other validated Defects as planned
                         when appropriate. Leave repair assignment to PM.
                         If the claim is invalid or duplicate, comment with the disposition and archive it. Clarify Epic
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.

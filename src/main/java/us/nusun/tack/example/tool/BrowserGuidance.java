@@ -25,7 +25,9 @@ final class BrowserGuidance {
             Never use a blanket certificate exception. Record use of this scoped exception.
             Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
             fill actual controls and click buttons. Arm waitForResponse for the specific method and
-            URL before clicking. Wait for the resulting visible ID and state in the relevant row.
+            URL before clicking. Read Puppeteer HTTPResponse with await response.json() or
+            await response.text() directly. There is no response.clone(). Surface read errors.
+            Wait for the resulting visible ID and state in the relevant row.
             Use separate launches for isolated devices. After a refresh find controls again in the
             current row. Keep the normal browser journey separate from an HTTP race test.
             Network idle or a stale success message cannot prove the action. Inspect page
