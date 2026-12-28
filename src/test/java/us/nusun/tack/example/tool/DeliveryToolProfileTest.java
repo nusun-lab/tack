@@ -73,6 +73,12 @@ class DeliveryToolProfileTest {
         var assign = profiles.stream().filter(p -> DeliveryManagementToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
         assertTrue(plan.allowsTool("kaneo", "create_task"));
         assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
+        String title = "{\"title\":\"%s\"}";
+        assertNotNull(plan.argumentRejection("kaneo", "create_task", title.formatted("Epic — a competing parent")));
+        assertNull(plan.argumentRejection("kaneo", "create_task", title.formatted("Test a rejected update")));
+        assertNull(plan.argumentRejection("kaneo", "create_task", title.formatted("Story — view availability")));
+        assertNotNull(plan.argumentRejection("kaneo", "create_label", "{\"name\":\"epic\"}"));
+        assertNull(plan.argumentRejection("kaneo", "create_label", "{\"name\":\"story\"}"));
         assertFalse(assign.allowsTool("kaneo", "create_task"));
         String move = "{\"taskId\":\"id\",\"status\":\"%s\"}";
         assertNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted("to-do")));

@@ -275,7 +275,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Plan behavior and dependencies only. Preserve exact Epic and Story IDs,
+                        Decompose one existing PO Epic into Developer Stories only. Preserve exact Epic and Story IDs,
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
@@ -285,7 +285,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-planning")
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Select one actionable to-do or in-progress PO-owned Epic. Read its Gherkin and child relations.
+                        Your only deliverable here is implementation Stories under a real existing Epic.
+                        First list the active PO-owned Epics in Kaneo. Select one to-do or in-progress Epic.
+                        Read its Gherkin and child relations. Never create missing parent work.
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         Read any Architect technical backlog comments and fold concrete work into
                         relevant criteria or an investigation with a clear decision to make.
@@ -303,6 +305,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         completed history. Include browser behavior, cross-service tests, concurrency
                         and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
+                        Create the smallest useful set. Each Story needs one owning Component. A single
+                        coherent service change can cover several related operations and failure cases.
+                        System docs, QA and provisioning need no engineering Stories. Use the actual API
+                        owner for service behavior and the consumer for UI. An API repo is never a Component.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
                         in-progress Epic when the contracts and owning repository are ready.
                         This activity has Kaneo only. Use Component names and product acceptance criteria,

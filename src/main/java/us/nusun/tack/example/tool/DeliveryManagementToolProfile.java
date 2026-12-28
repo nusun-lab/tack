@@ -34,13 +34,31 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(
-                work(PLANNING).allowTools(KaneoMcpServer.ID, "create_task", "create_label").build(),
+                work(PLANNING).allowTools(KaneoMcpServer.ID, "create_task", "create_label")
+                        .rejectToolArguments(KaneoMcpServer.ID, "create_task", args -> checkStory(args, "title"))
+                        .rejectToolArguments(KaneoMcpServer.ID, "create_label", args -> checkStory(args, "name"))
+                        .build(),
                 developerHub.addCatalogRead(work(ID))
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.deliveryReads())
                         .allowTools(KaneoMcpServer.ID, "update_task_status", "update_task_assignee")
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::checkPromotion)
                         .build());
+    }
+
+    private String checkStory(String arguments, String field) {
+        try {
+            var request = mapper.readTree(arguments);
+            String value = request == null ? "" : request.path(field).asText().strip();
+            if ("name".equals(field) ? "story".equals(value)
+                    : !value.matches("(?is)^(epic|test|defect)\\s*[:–—-].*")) {
+                return null;
+            }
+        } catch (JsonProcessingException ignored) {
+            return "Supply valid Kaneo Story arguments.";
+        }
+        return "PM creates only Stories. Find an existing PO-owned Epic in to-do or in-progress, "
+                + "then create a planned Story beneath it with the story label. If none exists, return to onboarding or wait.";
     }
 
     private String checkPromotion(String arguments) {
@@ -74,7 +92,11 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "create_task_relation",
                         "create_task_comment",
                         "delete_task_relation")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION + """
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
+                        - Only create planned Stories under an existing PO-owned Epic. Use a behavior title
+                          such as "Story — A visitor can find a record" and create_label name story, color #2563eb.
+                          Check the Epic children first and verify each subtask relation from Epic to Story.
+                          Never create an Epic, Test or Defect. A missing Epic belongs to PO.
                         - Keep dependencies acyclic. Repair a relation only after reading its exact ID, direction, and
                           downstream consequences. Verify the corrected graph before promoting work.
                         """);
