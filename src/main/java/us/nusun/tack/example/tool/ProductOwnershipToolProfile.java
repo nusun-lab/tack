@@ -16,18 +16,21 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
 
     private final KaneoMcpServer kaneo;
     private final OpenShiftObservationToolProfile observer;
+    private final ScmMcpServer scm;
 
     @Inject
     public ProductOwnershipToolProfile(
-            KaneoMcpServer kaneo, OpenShiftObservationToolProfile observer) {
+            KaneoMcpServer kaneo, OpenShiftObservationToolProfile observer, ScmMcpServer scm) {
         this.observer = observer;
         this.kaneo = kaneo;
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(
-                profile(ID).build(),
+                profile(ID).mcpServer(scm.definition())
+                        .allowTools(scm.id(), "pull_request_read", "get_file_contents").build(),
                 observer.addTo(ToolProfile.builder(EXPERIENCE_ID))
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",

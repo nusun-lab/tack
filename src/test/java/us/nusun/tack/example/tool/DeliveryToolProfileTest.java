@@ -23,7 +23,7 @@ class DeliveryToolProfileTest {
 
     @Test
     void productExperienceAndDocumentationHaveSeparateCapabilities() {
-        var experience = new ProductOwnershipToolProfile(kaneo, observer).toolProfiles().stream()
+        var experience = new ProductOwnershipToolProfile(kaneo, observer, scm).toolProfiles().stream()
                 .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();
         assertTrue(experience.allowsTool("openshift", "resources_list"));
         assertFalse(experience.allowsTool("openshift", "resources_create_or_update"));
@@ -37,6 +37,24 @@ class DeliveryToolProfileTest {
             assertTrue(docs.allowsTool(provider.id(), provider == scm ? "repo_write" : "fork_repository"));
             assertTrue(docs.allowsTool(provider.id(), provider == scm ? "pull_request_write" : "create_pull_request"));
             assertFalse(docs.allowsTool("kaneo", "update_task_status"));
+        }
+    }
+
+    @Test
+    void productAcceptanceCanInspectLinkedChangesWithoutWritingSource() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var ownership = new ProductOwnershipToolProfile(kaneo, observer, provider).toolProfiles().stream()
+                    .filter(p -> ProductOwnershipToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(ownership.allowsTool("kaneo", "update_task_status"));
+            assertTrue(ownership.allowsTool(provider.id(), "pull_request_read"));
+            assertTrue(ownership.allowsTool(provider.id(), "get_file_contents"));
+            for (var tool : provider.mergeTools()) {
+                assertFalse(ownership.allowsTool(provider.id(), tool));
+            }
+            assertFalse(ownership.allowsTool(provider.id(), "repo_write"));
+            assertFalse(ownership.allowsTool(provider.id(), "push_files"));
+            assertFalse(ownership.allowsTool("sandbox", "sandbox_exec"));
         }
     }
 

@@ -259,7 +259,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
                         Identify the exact Final verification Test for this Epic. If missing, request it
                         from QA and stop. An early assessment or your own browser check cannot replace it.
-                        Require both its passing deployed result and your own observed use. Require fresh passing evidence
+                        For a disputed integration check the linked PR with pull_request_read (method get)
+                        and verify the relevant file on main. Reuse your own observations on the same
+                        deployed revision. Require both a passing Final and your own use, with fresh evidence
                         for failed cases and the full journey after repair. If your own evaluation is
                         missing, return to experience with the live Route before deciding.
                         Use get_task_relations on this Epic now. Before accepting, read back every previously

@@ -109,7 +109,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
 | `product-experience` | PO sandbox and Kaneo observations without status changes |
-| `product-ownership`, `product-epic-work`, `product-new-epic` | PO acceptance, refinement, defect triage and Epic creation |
+| `product-ownership` | PO acceptance, feedback and defect triage with read-only access to linked PRs and files |
+| `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |

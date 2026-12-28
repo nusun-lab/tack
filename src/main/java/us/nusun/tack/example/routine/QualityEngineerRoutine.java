@@ -65,6 +65,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               Also choose this for review feedback or closure without integration.
                             - foundation: prioritize a missing or incomplete System suite once Epic intent
                               and System repo exist. Author while contracts or implementation are pending.
+                              Choose this to publish required reruns that exist only in your sandbox.
                             - test-engineering: run available black-box checks or explore changed behavior.
                               Run Final verification after all required Stories are done and deployed.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
@@ -327,7 +328,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For a local System, follow its documented runtime, record its revision and checks, and stop any
                         runtime you start. Keep local results separate from deployed evidence.
 
-                        Cite the integrated automation from the release check. Leave missing coverage
+                        Cite integrated automation. A required rerun script still in /sandbox is missing
+                        from System tests. Preserve it and use foundation to publish it. Leave missing coverage
                         open and name the gap for the separate authoring activity. No PRs in this pass.
                         Before closure compare the saved comment with the native results. Each Git SHA has
                         40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
