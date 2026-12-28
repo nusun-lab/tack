@@ -125,7 +125,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
                         Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
                         Keep Epic-to-Story coverage and owner IDs. After planning, refresh get_task_relations on
-                        the active Epic and check only the dependency blocking the next assignment. If unchanged,
+                        the active Epic and check its latest PO feedback for uncovered changes to acceptance.
+                        A new requirement or confirmed gap outside open Stories needs planning even if the
+                        original Story is done. Check the dependency blocking the next assignment. If unchanged,
                         report that dependency and stop. Leave Test progress and closure to QA.
                         For new scope report coverage by behavior including planned Stories.
                         Identify missing backend or UI Stories even if no provider is available. Tests do not fill this gap.
@@ -240,7 +242,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         relevant Epic child relations. Stop after that intervention or report no action; skip a board-wide audit.
                         Keep the first usable journey ahead of secondary work. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
-                        Only move planned Stories to to-do when prerequisites are done and ownership is verified.
+                        Read the Story again after assignment. Promote only if still planned and ready.
+                        An engineer may already have claimed it. Never move claimed work back to to-do.
                         Never claim or close another role's work, even with PASS evidence. Leave all Test edits
                         and status changes to QA. If QA is executing the remaining Tests, wait. Report missing
                         Story coverage for the planning activity. No extra tasks for platform prerequisites.

@@ -69,7 +69,7 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ready,ready,1", "pending,pending,1", "rolling,ready,2", "rolling,rolling,2", "rolling,failed,2"})
+    @CsvSource({"execute,execute,1", "blocked,blocked,1", "rolling,execute,2", "rolling,rolling,2", "rolling,failed,2"})
     void refreshesOnlyAnActiveRolloutOnceBeforeDisposition(String initial, String result, int expected)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -101,7 +101,7 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ready,behavior", "failed,feedback", "author,coverage"})
+    @CsvSource({"execute,behavior", "failed,feedback", "author,coverage"})
     void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine());
@@ -342,7 +342,7 @@ class DeliveryHandoffTest {
             var events = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-engineering",
+                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-engineering", "qa-focus-test-planning",
                             "po-focus-refine-epic", "po-focus-experience", "po-focus-documentation")) {
                         from("direct:" + name).process(e -> events.add(name));
                     }
@@ -356,6 +356,13 @@ class DeliveryHandoffTest {
                 producer.request("direct:dev-check-handoffs", e -> e.setProperty("act.dev-package.outcome", "SUCCEEDED"));
                 producer.request("direct:qa-wait-review", e -> e.setProperty("act.qa-author-coverage.outcome", "PARTIAL"));
                 assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-engineering"), events);
+                events.clear();
+                var idle = producer.request("direct:qa-wait-review", e -> {
+                    e.setProperty("act.qa-author-coverage.outcome", "SUCCEEDED");
+                    e.setProperty("decision.qa-has-test-work.result", "no");
+                });
+                producer.send("direct:qa-wait-review", idle);
+                assertEquals(List.of("qa-focus-test-planning", "qa-focus-test-engineering"), events);
                 events.clear();
                 var exchange = producer.request("direct:po-review-on-wait", e -> e.setProperty("act.po-epic-work.outcome", "SUCCEEDED"));
                 for (int count = 0; count < 3; count++) {

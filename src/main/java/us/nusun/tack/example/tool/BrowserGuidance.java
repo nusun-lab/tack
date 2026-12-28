@@ -15,7 +15,8 @@ final class BrowserGuidance {
             a=>!a.startsWith('--disable-web-security')).concat(process.env.HTTPS_PROXY ?
             ['--proxy-server='+process.env.HTTPS_PROXY] : []),headless:true,pipe:true}).
             Keep requests on the application Route. Verify the exact HTTPS URL with curl -fsS
-            first. If Chromium alone reports ERR_CERT_AUTHORITY_INVALID behind OpenShell,
+            first. If the page is still a starter, return the pending implementation or rollout.
+            Do not sleep or poll inside sandbox_exec. If Chromium alone reports ERR_CERT_AUTHORITY_INVALID behind OpenShell,
             verify the issuer is the OpenShell Sandbox CA. For this browser session only,
             derive its public key pin from the mounted CA, never from the remote server:
             openssl x509 -in /run/openshell-supervisor-ca/material/ca.crt -pubkey -noout |
@@ -25,6 +26,8 @@ final class BrowserGuidance {
             Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
             fill actual controls and click buttons. Arm waitForResponse for the specific method and
             URL before clicking. Wait for the resulting visible ID and state in the relevant row.
+            Use separate launches for isolated devices. After a refresh find controls again in the
+            current row. Keep the normal browser journey separate from an HTTP race test.
             Network idle or a stale success message cannot prove the action. Inspect page
             HTML or repository for selectors. Close the browser. No mocked responses or direct API
             substitutes. If blocked preserve the browser error and identify the unverified step.

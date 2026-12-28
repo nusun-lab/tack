@@ -12,11 +12,12 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = """
-            Reuse the team ID or call list_my_channels first. If list_teams is denied, retain that fact. For get_channel_messages choose pagination OR since. Use root_id
-            only with a verified parent post in the same channel.
-            Reuse verified Mattermost team and channel IDs. Verify the exact Mission ID in the channel purpose.
-            Use exact name lookup from the verified project slug when available. If you need to list your
-            team's channels, use the recorded purpose to identify the channel for this mission.
+            Reuse verified Mattermost IDs. Confirm the Mission ID in the channel purpose.
+            Invalid channel_id or channel not found? Copy the exact 26-character id from list_my_channels
+            for this team and mission. Never guess, insert or delete characters. If that exact ID fails,
+            stop chat reads for this activity and use Kaneo or SCM. Retain any denied list_teams result.
+            For get_channel_messages choose pagination OR since. Use root_id only with a verified
+            parent post in the same channel. Use exact channel name lookup when available.
             """;
 
     private final MattermostMcpServer mattermost;

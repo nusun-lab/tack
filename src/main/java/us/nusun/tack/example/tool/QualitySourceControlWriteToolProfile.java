@@ -13,6 +13,16 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
+    private static final String ROUTE_CHECKS = """
+            In OpenShell the application HTTPS Route is allowed for /usr/bin/curl and /tmp/chromium.
+            Write reusable API checks with curl. A Node runner may drive curl with child_process.execFile.
+            Direct Node fetch to a Route can fail even when curl works. If so, run the same cases
+            with curl and record the difference. Do not diagnose the proxy or weaken verification.
+            Use curl "$url" for GET. For a race, start two separate curl processes with timeouts
+            and distinct response files before waiting for either PID. Check both exit codes,
+            overlap, a single winner and final state. execFileSync in Promise.all is serial.
+            """;
+
     private final ScmMcpServer scm;
     private final KaneoMcpServer kaneo;
     private final OpenShiftObservationToolProfile observations;
@@ -34,7 +44,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
                         .allowTool(scm.id(), "get_file_contents")
-                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY)));
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + ROUTE_CHECKS + BrowserGuidance.JOURNEY)));
     }
 
     private ToolProfile testRecords(ToolProfile.Builder builder) {
@@ -49,7 +59,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE
-                        + OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY + """
+                        + OpenShiftObservationToolProfile.RELEASE + ROUTE_CHECKS + BrowserGuidance.JOURNEY + """
                         Implement the browser journey as an executable script. Provide a documented base URL
                         option and local self-check. Derive selectors from served HTML or the current UI source.
                         Missing controls or skipped assertions must be reported as uncovered. Remove temporary

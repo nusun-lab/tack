@@ -113,7 +113,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find one ready or active Epic. Read its Gherkin and existing children first.
+                        Select one ready or active Epic missing QA coverage. Read its Gherkin, latest
+                        PO observations and child relations. Reproduce a reported live gap in an early
+                        assessment. QA owns filing confirmed Defects. Do not wait for PO or PM to file.
+                        Create any missing Final verification now, even while Stories remain planned.
                         Default to two QA-owned Test tasks per Epic, independent of Story count. Attach
                         the test label, Epic subtask relation and yourself as assignee to each.
                         1. System assessment, to-do immediately. Build a reusable black-box suite in
@@ -124,7 +127,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Cover the full user journey, UX, negative and concurrency cases, recovery and
                         state isolation where relevant. Record expected outcomes from PO decisions and
                         published contracts. Surface ambiguous results. Reuse tickets, avoid duplicates.
-                        Completed execution and result are separate. A blocked or unexecuted check is pending.
+                        Record results only after execution. An unexecuted assessment can be ready to run.
                         """))
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID);
 
@@ -172,7 +175,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-test-engineering")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select only. Execution, browser access and release checks are in the next activities.
-                        Read your assessment and Final verification with their Epic. If all required
+                        Read your assessment and Final verification with their Epic. A missing Final
+                        must not block early checks. Report missing Tests for planning. If all required
                         Stories are done and deployed, promote planned Final to to-do now. Check all
                         statuses. When an assessment PR merged, move its Test back to in-progress.
                         Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
@@ -236,20 +240,22 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify the selected Test only. Final verification with any open required Story
-                        is pending. For early assessment, ready includes an available slice that can be
-                        exercised now. For Final, ready requires all relevant services to be live
-                        at implemented revisions, even when another Test is blocked. failed: the current
-                        implementation build failed. author: specific required automated coverage is missing
-                        and can be written now. rolling: required PR merged, build or rollout in progress.
-                        pending: starter, open PR or other missing prerequisite.
+                        Choose the NEXT ACTION for this one Test. No previous result is required.
+                        - execute: the selected behavior can be exercised on the live implementation.
+                          A deployed slice and no test results means execute now. Ignore unrelated open
+                          Stories for an early assessment. Only a Final requires all its Stories done.
+                        - author: automation for a specific required behavior is missing.
+                        - failed: implementation build failed.
+                        - rolling: merge done and required build or rollout is in progress.
+                        - blocked: a concrete prerequisite prevents execution, such as starter-only
+                          behavior or an open required PR. Name the missing prerequisite.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=ready,failed,author,rolling,pending");
+                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=execute,failed,author,rolling,blocked");
 
         from("direct:qa-after-release")
                 .routeId("qa-after-release")
                 .choice()
-                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("ready"))
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("execute"))
                         .to("direct:qa-test-behavior")
                     .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("author"))
                         .to("direct:qa-author-coverage")
@@ -307,12 +313,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Execute before further investigation. Save calls for recording evidence and status.
                         Apply only the checks below that belong to this Test.
                         For a single-service Test use only its own service. Exercise both real services for
-                        cross-component tests. Use curl over the sandbox proxy. Use curl "$url" for GET.
-                        A bare GET argument becomes another URL. Inspect the exact command before
-                        attributing a failed check to the network. For concurrent requests
-                        start separate curl processes with timeouts, each writing its own response. Save each
-                        PID from $! and wait for those PIDs only. Check both exit codes.
-                        execFileSync inside Promise.all serializes them. Verify overlaps and a single winner.
+                        cross-component tests. Use the Route access and concurrency guidance in your tools.
                         Record exact Registry versions from the relevant Maven pins for cross-service results. Capture actual requests, state before
                         and after invalid operations, and any status mismatch. After a second reservation attempt
                         the first reservation's delayed cancel and complete, then verify the new holder on both
@@ -445,6 +446,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-wait-review")
                 .routeId("qa-wait-review")
                 .choice()
+                    .when(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("no"))
+                        .removeProperty("decision.qa-has-test-work.result")
+                        .to("direct:qa-focus-test-planning")
                     .when(exchangeProperty("act.qa-author-coverage.outcome").isNotNull())
                         .to("direct:qa-focus-test-engineering")
                     .otherwise()

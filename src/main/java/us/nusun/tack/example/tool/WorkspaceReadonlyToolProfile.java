@@ -62,7 +62,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.pullRequestReads())
                 .allowTool(scm.id(), "get_file_contents")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_thread", "get_channel_messages")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + """
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY + """
                         Use create_task_comment only for the independent API review on the mission Epic.
                         """)
                 .build();

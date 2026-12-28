@@ -222,7 +222,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         primary journey and recovery from a mistake. For UI work, inspect rendered labels,
                         feedback and usability on a phone-sized viewport. Record the Route, revision,
                         actions and observed outcome on the Epic. Separate usability gaps that affect
-                        the agreed journey from future opportunities. Leave QA verdicts with QA.
+                        the agreed journey from future opportunities. For a blocker include reproduction
+                        steps and request a QA assessment on this Epic. QA verifies and files Defects.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
                 .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
@@ -253,11 +254,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Read the selected Epic and its comments. Activate it with update_task_status if still to-do
                         with assigned work. Accept only when current QA evidence demonstrates its Gherkin, required Story
                         and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
-                        Require the Final verification Test on the deployed implementation and your own
-                        observed use. A done assessment may have FAILED. Require fresh passing evidence
+                        Identify the exact Final verification Test for this Epic. If missing, request it
+                        from QA and stop. An early assessment or your own browser check cannot replace it.
+                        Require both its passing deployed result and your own observed use. Require fresh passing evidence
                         for failed cases and the full journey after repair. If your own evaluation is
                         missing, return to experience with the live Route before deciding.
-                        Use get_task_relations on this Epic now. Check the targetTask status of each required subtask.
+                        Use get_task_relations on this Epic now. Before accepting, read back every previously
+                        open required child by ID with get_task. A merge receipt cannot establish Done.
                         If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
                         in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
                         yourself or record acceptance yet. Only deferred nonblocking Defects may remain planned.

@@ -19,9 +19,13 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     static final String RELEASE = """
             Use the verified development namespace on every OpenShift read. Use route.openshift.io/v1 Route
             (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
-            Filter TaskRuns by tekton.dev/pipelineRun=<run>. Match clone COMMIT, build IMAGE_DIGEST and
-            ready Pod imageID. A restart can leave the Deployment on latest. Use the live Route, never
-            an inferred host. Read the API version from the Component Maven pin. The API repository
+            Keep one receipt per Component. Select its PipelineRun by repository and merged revision.
+            Filter TaskRuns by tekton.dev/pipelineRun=<run>. Match clone COMMIT to that revision and
+            build IMAGE_DIGEST to that Component's ready Pod imageID. Another service's successful
+            build proves nothing about this one. Report the consumed API's Registry artifact version
+            from the service Maven pin, separately from the API project's own version or OpenAPI info.version.
+            A restart can leave the Deployment on latest. Use the live Route, never
+            an inferred host. The API repository
             and Registry supply the contract. A provider need not serve its OpenAPI file at runtime.
             Retain a denied namespace or operation and change the prerequisite before retrying.
             """;
