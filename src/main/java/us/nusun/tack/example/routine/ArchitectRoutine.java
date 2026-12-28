@@ -114,8 +114,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
                         or extract services only for demonstrated needs. Preserve required deployment boundaries.
-                        - design: during review or build waits, capture the first real design in the System.
-                          Revisit when integration, experiments, DEV or QA feedback change a decision.
+                        - design: publish the design in the System. Correct stale architecture guidance
+                          here when raised by PO or QA, even without a Story or further code changes.
                           Track your design PR through integration before finishing.
                         - platform: submit one missing System or API draft. Every backend that exposes its own API
                           needs its own draft, even a consumer of an existing provider.
@@ -439,8 +439,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .choice()
                     .when(exchangeProperty("decision.architect-has-work.result").isEqualTo("yes"))
                         .setHeader(TackHeaders.PROMPT, constant("""
-                                Choose investigation for a selected Story explicitly asking a bounded technical or
-                                topology question. Choose implementation for source delivery or defect repair.
+                                Choose investigation only when findings alone satisfy the Story.
+                                Choose implementation for any required file change, including a guide
+                                correction that also requires verifying the technical facts.
                                 """))
                         .to("tack:decide?id=architect-work-kind&choices=investigation,implementation")
                         .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
