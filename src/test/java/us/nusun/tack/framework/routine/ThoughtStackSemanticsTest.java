@@ -6,12 +6,115 @@ import us.nusun.tack.framework.inference.ActionEvidence;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThoughtStackSemanticsTest {
+    @Test
+    void consolidationKeepsLateInstructionsAndRefreshesASaturatedParent() {
+        var stack = new ThoughtStack();
+        var old = IntStream.rangeClosed(1, 23).mapToObj(i -> {
+            var id = new ThoughtFrame.Identifier(i, "original", "id-" + i);
+            int padding = (i == 23 ? 111 : 103) - id.display().length() - 1;
+            return new ThoughtFrame.Identifier(i, id.label(), id.value() + "x".repeat(padding));
+        }).toList();
+        stack.push(new ThoughtFrame("p", "parent", "", 1200, "", Instant.now(), old));
+        assertEquals(2377, stack.leaf().identifierChars());
+        var incoming = IntStream.rangeClosed(24, 34)
+                .mapToObj(i -> new ThoughtFrame.Identifier(i, "recent", "fresh-" + i)).toList();
+        stack.push(new ThoughtFrame("c", "child", "", 400, "", Instant.now(), incoming));
+        String next = "Use [1] for context. Correct [24] and review [33] and [34] independently.";
+        String content = "x".repeat(3414 - next.length()) + next;
+
+        var merged = stack.consolidate(stack.parentOfLeaf(), stack.leaf(), content, null, null, Instant.now());
+
+        assertEquals(content, merged.content());
+        assertTrue(merged.identifiers().contains(old.getFirst()));
+        assertTrue(merged.identifiers().containsAll(incoming));
+        assertTrue(merged.identifierChars() <= 2400);
+    }
+
+    @Test
+    void aliasesRespectExclusionInvalidationAndToolProvenance() {
+        var stack = new ThoughtStack();
+        stack.push(frame("parent", 200));
+        capture(stack, List.of(candidate("first", "Kx41_Z"), candidate("second", "ABC-14")));
+        stack.push(frame("child", 200));
+        capture(stack, List.of(candidate("duplicate", "Kx41_Z"), candidate("obsolete", "ABC-14"),
+                candidate("unneeded", "AbQ-39")));
+        var other = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("inspect")
+                .toolName("inspect").isError(false).text("Kx41_Z").build()));
+        stack.synthesize(stack.leaf(), answer(List.of(candidate("observed", "Kx41_Z"))), other, Instant.now());
+
+        var merged = stack.consolidate(stack.parentOfLeaf(), stack.leaf(),
+                "[1] [2] [3] [4] [5] [6] [999999999999999]", List.of(2), List.of(5), Instant.now());
+
+        assertEquals("[1] [?] [1] [?] [?] [6] [?]", merged.content());
+        assertEquals(List.of("list", "inspect"), merged.identifiers().stream().map(ThoughtFrame.Identifier::source).toList());
+        assertEquals("[1] [?] [?] [6]", ThoughtBudget.visibleSummary("[1] [3] [5] [6]", stack.frames()));
+    }
+
+    @Test
+    void aGuessCannotBecomeACitationToANewlyAllocatedNumber() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 100));
+        var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("find")
+                .toolName("list").isError(false).text("AbQ-39").build()));
+        var proposal = List.of(candidate("item", "AbQ-39"));
+        var first = stack.synthesize(stack.leaf(), new ActSynthesisResult("See [1]", "", "", false,
+                0, proposal, null), evidence, Instant.now());
+        assertEquals("See [?]", first.content());
+        assertEquals(1, first.identifiers().getFirst().reference());
+        var last = stack.synthesize(first, new ActSynthesisResult("Still [1]", "", "", false,
+                0, proposal, List.of(1)), evidence, Instant.now());
+        assertTrue(last.identifiers().isEmpty());
+        assertEquals("Still [?]", last.content());
+    }
+
+    @Test
+    void newerCitedEvidenceWinsWhenEvenTheCitationsExceedCapacity() {
+        var stack = new ThoughtStack();
+        stack.push(frame("parent", 20));
+        capture(stack, List.of(candidate("project", "Kx41_Z")));
+        stack.push(frame("child", 20));
+        capture(stack, List.of(candidate("item", "AbQ-39")));
+        var merged = stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "Keep [1] and [2]", null, null, Instant.now());
+        assertEquals("Keep [?] and [2]", merged.content());
+        assertEquals(List.of(2), merged.identifiers().stream().map(ThoughtFrame.Identifier::reference).toList());
+    }
+
+    @Test
+    void repeatedSynthesisAndGraduationStayBoundedAndKeepFreshEvidence() {
+        var stack = new ThoughtStack();
+        stack.push(frame("parent", 64));
+        for (int i = 1; i <= 64; i++) {
+            stack.push(frame("child", 32));
+            String value = "item-" + i;
+            var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("read")
+                    .toolName("read").isError(false).text(value).build()));
+            var child = stack.synthesize(stack.leaf(), answer(List.of(candidate("latest", value))), evidence, Instant.now());
+            String next = "Verify [" + i + "].";
+            var parent = stack.consolidate(stack.parentOfLeaf(), child, "Begin. " + "history ".repeat(80) + next,
+                    null, null, Instant.now());
+            assertTrue(parent.content().startsWith("Begin.") && parent.content().endsWith(next));
+            assertTrue(parent.content().length() <= 256 && parent.identifierChars() <= 128);
+            assertEquals(value, parent.identifiers().getLast().value());
+            assertEquals(1, stack.frames().size());
+        }
+    }
+
+    @Test
+    void compactionDoesNotSplitCitationsOrSurrogatePairs() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 4));
+        assertEquals("Now[?]later", stack.rewrite("root", "Now[12345678901234567890]later").content());
+        assertEquals("First … latest", stack.rewrite("root", "First[1]more-history[2]latest").content());
+        assertEquals("aaaaa … bbbbbb", stack.rewrite("root", "aaaaa🚀more-history🚀bbbbbb").content());
+    }
+
     @Test
     void aChildCanKeepTheNewReceiptWhileTheParentReferenceBudgetIsFull() {
         var stack = new ThoughtStack();
@@ -22,7 +125,8 @@ class ThoughtStackSemanticsTest {
         var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("t3")
                 .toolName("submit").isError(false).text(receipt).build()));
         var answer = answer(List.of(candidate("submission", receipt)));
-        stack.synthesize(parent, answer, evidence, Instant.now());
+        stack.synthesize(parent, new ActSynthesisResult("Need [1] and [2]", "", "", false, 0,
+                answer.identifiers(), null), evidence, Instant.now());
         assertEquals(parent.identifiers(), stack.leaf().identifiers());
         stack.push(frame("submission", 100));
         stack.synthesize(stack.leaf(), answer, evidence, Instant.now());
@@ -52,6 +156,20 @@ class ThoughtStackSemanticsTest {
                 false, 1.0, List.of(new ActSynthesisResult.IdentifierCandidate("release", "release-53")), List.of());
         stack.synthesize(frame, collected, ActionEvidence.EMPTY, Instant.now());
         assertEquals("release-53", stack.leaf().identifiers().getFirst().value());
+        assertEquals("publish", stack.leaf().identifiers().getFirst().source());
+        assertTrue(stack.deferredContext().isEmpty());
+    }
+
+    @Test
+    void deferredChildEvidenceKeepsProvenanceWithoutAcceptingUnverifiedLocators() {
+        var stack = new ThoughtStack();
+        stack.push(frame("parent", 100));
+        stack.push(frame("child", 100));
+        capture(stack, List.of(candidate("workspace", "AbQ-39")));
+        stack.deferConsolidation(stack.parentOfLeaf(), stack.leaf());
+        var recovered = stack.synthesize(stack.leaf(), answer(List.of(
+                candidate("workspace", "AbQ-39"), candidate("guessed", "AbQ-38"))), ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of(new ThoughtFrame.Identifier(2, "workspace", "AbQ-39", "list")), recovered.identifiers());
         assertTrue(stack.deferredContext().isEmpty());
     }
 
@@ -67,7 +185,7 @@ class ThoughtStackSemanticsTest {
         assertEquals("scope-name", stack.frames().getFirst().name());
         assertEquals(rewritten, stack.frames().getFirst().updatedAt());
         String content = stack.frames().getFirst().content();
-        assertEquals("abcdefgh", content);
+        assertEquals("ab … xyz", content);
     }
 
     @Test
@@ -134,7 +252,7 @@ class ThoughtStackSemanticsTest {
 
         stack.consolidate(stack.parentOfLeaf(), stack.leaf(), "second graduation",
                 List.of(task.reference(), 999), List.of(original.reference(), branch.reference()), Instant.now());
-        assertEquals(List.of(original, child, task), stack.leaf().identifiers());
+        assertEquals(List.of(child, original, task), stack.leaf().identifiers());
         assertEquals(1, stack.frames().size());
         stack.synthesize(stack.leaf(), new ActSynthesisResult("updated", "", "", false, 0,
                 null, List.of(original.reference(), 999)), ActionEvidence.EMPTY, Instant.now());
@@ -154,8 +272,10 @@ class ThoughtStackSemanticsTest {
                 candidate("deliberately lengthy label to make this entry exceed the reference budget", "AbQ-39")));
         assertEquals(List.of("Kx41_Z", "ABC-14"), stack.leaf().identifiers().stream()
                 .map(ThoughtFrame.Identifier::value).toList());
-        var result = stack.rewrite("root", "c".repeat(200));
-        assertTrue(result.content().length() + result.identifierChars() <= result.maxTokens() * 4);
+        var prose = "c".repeat(136);
+        var result = stack.rewrite("root", prose);
+        assertEquals(prose, result.content());
+        assertTrue(result.identifierChars() <= 68);
         assertEquals(List.of(1, 2), result.identifiers().stream().map(ThoughtFrame.Identifier::reference).toList());
     }
 

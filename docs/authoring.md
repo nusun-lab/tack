@@ -181,13 +181,17 @@ All primitives are synchronous from the calling route's perspective. Each return
 
 | Primitive | Purpose |
 | --- | --- |
-| `tack:thought-enter` | Push a named thought scope with a purpose and approximate token budget. |
+| `tack:thought-enter` | Push a named thought scope with a purpose and approximate prose token budget. |
 | `tack:act` | Perform an action/tool pass and synthesize evidence into the active thought. |
 | `tack:decide` | Choose one of a constrained set of values (defaults to `yes,no`). |
 | `tack:create` | Generate schema-validated JSON for the application. |
 | `tack:thought-exit` | Pop the scope, consolidating a populated child into its parent first. |
 
 Use `TackHeaders.PROMPT` (`TackPrompt`) for act, decide, and create. Use `TackHeaders.THOUGHT_PURPOSE` (`TackThoughtPurpose`) for thought-enter. Keep prompts focused on the evidence, action, and stopping condition for a single step.
+
+With `maxTokens=500`, a scope can retain 2,000 characters of prose plus up to 1,000 characters of verified reference rows. Describe what matters at the next decision in the scope's purpose. The framework handles [reference selection and overflow](architecture.md#working-memory). A citation such as `[7]` denotes a displayed reference. Treat `[?]` as unavailable and verify the relevant fact before relying on it.
+
+To tune a scope, group `Thought budget` log entries by `scope` and use `frame` to follow one instance. Compare `generatedChars` and `retainedChars` with `semanticLimit`, then compare `referenceChars` with `referenceLimit`. `overflow` measures excess generated characters after trimming. `compacted` indicates an actual cut after alias resolution. `rejected` counts unsafe or unverified proposals, `displaced` counts eligible rows that did not fit, and `unresolved` counts retained `[?]` markers. Check these alongside repeated tool reads and subsequent decisions before increasing a budget.
 
 `act` requires an active thought. It stores a `StepResult` in the body and exposes `act.<id>.outcome`, `durableProgress`, `confidence`, `summary`, and `interrupted` under the same prefix. `decide` stores its structured result under `decisions.<id>` and the chosen value under `decision.<id>.result`. `create` returns JSON text in the body and stores a `CreateResult` under `creates.<id>`. Any subsequent primitive may change the body.
 
