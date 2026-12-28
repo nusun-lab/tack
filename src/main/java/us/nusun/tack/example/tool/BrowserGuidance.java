@@ -1,4 +1,4 @@
-package us.nusun.tack.example.routine;
+package us.nusun.tack.example.tool;
 
 final class BrowserGuidance {
     private BrowserGuidance() {}

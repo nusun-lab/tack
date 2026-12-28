@@ -260,4 +260,43 @@ class DeliveryHandoffTest {
             }
         }
     }
+
+    @Test
+    void waitingRolesReachVerificationAndDocumentationWithoutAnotherFocusDecision() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            context.addRoutes(new QualityEngineerRoutine());
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-review-on-wait", "po-after-experience");
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
+            var events = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-engineering",
+                            "po-focus-refine-epic", "po-focus-experience", "po-focus-documentation")) {
+                        from("direct:" + name).process(e -> events.add(name));
+                    }
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                producer.sendBody("direct:dev-check-handoffs", "before package");
+                producer.sendBody("direct:po-review-on-wait", "before epic");
+                producer.sendBody("direct:qa-wait-review", "before foundation");
+                producer.request("direct:dev-check-handoffs", e -> e.setProperty("act.dev-package.outcome", "SUCCEEDED"));
+                producer.request("direct:qa-wait-review", e -> e.setProperty("act.qa-author-coverage.outcome", "PARTIAL"));
+                assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-engineering"), events);
+                events.clear();
+                var exchange = producer.request("direct:po-review-on-wait", e -> e.setProperty("act.po-epic-work.outcome", "SUCCEEDED"));
+                for (int count = 0; count < 3; count++) {
+                    producer.send("direct:po-review-on-wait", exchange);
+                }
+                assertEquals(List.of("po-focus-refine-epic", "po-focus-experience", "po-focus-documentation"), events);
+                events.clear();
+                producer.sendBody("direct:po-after-experience", "reviewed");
+                assertEquals(List.of("po-focus-refine-epic", "po-focus-documentation"), events);
+            }
+        }
+    }
 }

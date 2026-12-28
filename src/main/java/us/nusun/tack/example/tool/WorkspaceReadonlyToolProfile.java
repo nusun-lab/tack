@@ -100,10 +100,6 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_user_by_username")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
                         + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY
-                        + (OBSERVATION_ID.equals(id) ? """
-                        OpenShift access is namespaced. Never list Namespace or omit namespace. Use apps/v1
-                        Deployment, v1 Pod or Service, route.openshift.io/v1 Route and tekton.dev/v1 PipelineRun
-                        or TaskRun. Keep the verified namespace and any 403. Retry only after access changes.
-                        """ : ""));
+                        + (OBSERVATION_ID.equals(id) ? OpenShiftObservationToolProfile.RELEASE : ""));
     }
 }

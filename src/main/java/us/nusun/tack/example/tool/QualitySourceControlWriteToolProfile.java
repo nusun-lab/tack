@@ -33,7 +33,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
-                        .allowTool(scm.id(), "get_file_contents")));
+                        .allowTool(scm.id(), "get_file_contents")
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY)));
     }
 
     private ToolProfile testRecords(ToolProfile.Builder builder) {
@@ -47,7 +48,13 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
-                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
+                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE
+                        + OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY + """
+                        Implement the browser journey as an executable script. Provide a documented base URL
+                        option and local self-check. Derive selectors from served HTML or the current UI source.
+                        Missing controls or skipped assertions must be reported as uncovered. Remove temporary
+                        skips when the feature lands. Verify unique values round-trip and unknown IDs do not
+                        return examples. A scripted HTTP client cannot prove interactions with a rendered page.
                         QA commits only to tests/ in the System repository, including single-service cases.
                         Verify kind System in catalog-info.yaml before writing. Developer owns Component tests.
                         If a contribution branch push is denied, reuse your existing fork or request a fork

@@ -50,6 +50,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.pullRequestReads())
                 .allowTool(scm.id(), "get_file_contents")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
-                        + RepositoryWritingGuidance.DISCOVERY);
+                        + RepositoryWritingGuidance.DISCOVERY
+                        + (RECONCILE.equals(id) ? OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY : ""));
     }
 }

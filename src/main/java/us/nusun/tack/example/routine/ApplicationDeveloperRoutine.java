@@ -88,7 +88,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Check your in-review tasks and any assigned Story with reported build failure, including
                         a recently closed one. Use list_tasks, get_task and list_task_comments.
                         Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
-                        If none needs action, exit without writing. Suppress repeated handoffs.
+                        Prefer the oldest merged work with an unresolved criterion or missing status transition.
+                        Skip open PRs in favor of merged ones. With no in-review work or new failure stop
+                        immediately, without writing. Suppress repeated handoffs. For a ready change publish
+                        the exact HTTPS Route, tested operation, commit, build and digest in the Story
+                        comment now so QA and PO can run independently. Test the owning slice against its
+                        own criteria. Downstream UI and Final verification do not gate a provider Story.
                         If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
                         unmerged closure returns it to in-progress for repair on the existing branch where possible.
                         For a merged CF-IDP service, check its PipelineRun in the actual development namespace
@@ -104,10 +109,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         A merged PR with failed build requires a new fix PR from current main.
                         Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
                         Exercise your deployed slice directly with unique inputs. For rendered UI
-                        use the browser recipe below. Confirm a real interaction and service response
+                        use the browser recipe in tool guidance. Confirm a real interaction and service response
                         on the current image. If a dependency is still a starter, exercise available
                         behavior, identify what remains unproven and revisit once deployed.
-                        """ + BrowserGuidance.JOURNEY + """
                         For a merged Story, match each criterion to the integrated change and checks. When verified,
                         record the merge SHA and validation on your Story, use update_task_status to move it to done
                         and read it back. PO waits for this before acceptance. If a criterion is missing, return it to
@@ -126,6 +130,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus")
+                .to("direct:dev-check-handoffs")
                 .to("direct:dev-focus-refresh");
 
         from("direct:dev-focus-coordination")
@@ -151,7 +156,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
                 .delay(60000)
+                .to("direct:dev-check-handoffs")
                 .to("direct:dev-focus-refresh");
+
+        // A second opportunity to reconcile even when the focus selector keeps choosing new work.
+        from("direct:dev-check-handoffs")
+                .routeId("dev-check-handoffs")
+                .filter(exchangeProperty("act.dev-package.outcome").isNotNull())
+                    .to("direct:dev-reconcile-assignment")
+                .end();
 
         from("direct:dev-focus-refresh")
                 .routeId("dev-focus-refresh")
@@ -326,7 +339,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Use the verified mission project and your whoami user ID. List assigned in-progress and to-do tasks.
                         Select an actionable verified Defect before a Story. Prefer in-progress over to-do within each kind.
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
-                        Keep roughly 2–3 independent active coding units where available.
+                        Prioritize the first working end-to-end journey. Complete the selected slice before
+                        expanding scope. Product guides and architecture pages belong to PO and ARCH in System.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
                         concrete task acceptance criteria, the owning Component and its repository, and validation
                         target. If the Component for behavior work is unverified, return to orientation before claiming it.

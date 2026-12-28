@@ -15,10 +15,12 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String NEW_EPIC_ID = "product-new-epic";
 
     private final KaneoMcpServer kaneo;
+    private final OpenShiftObservationToolProfile observer;
 
     @Inject
     public ProductOwnershipToolProfile(
-            KaneoMcpServer kaneo) {
+            KaneoMcpServer kaneo, OpenShiftObservationToolProfile observer) {
+        this.observer = observer;
         this.kaneo = kaneo;
     }
 
@@ -26,10 +28,11 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 profile(ID).build(),
-                ToolProfile.builder(EXPERIENCE_ID)
+                observer.addTo(ToolProfile.builder(EXPERIENCE_ID))
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",
-                                "create_task_comment")
+                                "get_task_by_ticket_id", "list_tasks", "create_task_comment")
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY)
                         .allowTool("sandbox", "sandbox_exec")
                         .build(),
                 profile(EPIC_WORK_ID).allowTool(KaneoMcpServer.ID, "create_label").build(),

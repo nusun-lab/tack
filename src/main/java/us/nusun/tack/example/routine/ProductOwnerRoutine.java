@@ -57,7 +57,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         locators, acceptance intent, QA evidence, open Defects, and viability findings. Keep unanswered
                         product questions with their source, affected Epic and conflicting requirements until decided there.
                         """))
-                .to("tack:thought-enter?name=po-root&maxTokens=450")
+                .to("tack:thought-enter?name=po-root&maxTokens=950")
                 .to("direct:po-focus-project-setup")
                 .setProperty("decision.product-owner-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.product-owner-mission-complete.result").isNotEqualTo("yes"))
@@ -129,7 +129,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Compare the user journeys with current product experience and feedback. Clarify
+                        Revisit actual user journeys at each new contract, prototype and QA finding.
+                        Compare the current Epic against the new evidence. Resolve an ambiguous decision or
+                        usability gap with a concrete example, preserve existing requirements and update the
+                        same Epic. Comment once with what changed, why, and the impact on Stories and Tests.
+                        If evidence supports the existing decision leave it alone. Clarify
                         and reprioritize Epics. Combine duplicates, split separate outcomes or retire
                         superseded scope with rationale, links and a PM handoff. Never drop required work.
                         Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
@@ -158,7 +162,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         while repository provisioning, channel access and delivery staffing are pending.
                         Record the product vision in Kaneo. Name the intended users and the long-term
                         value. Distinguish this working milestone from market readiness. Keep future
-                        possibilities separate from required delivery. Group one coherent user journey per Epic. Decide all authority
+                        possibilities separate from required delivery. Keep a single coherent outcome together in one Epic, including its
+                        failure paths, UI and supporting services. Split only independently valuable outcomes.
+                        Treat documentation and evidence as delivery responsibilities. Avoid separate Epics
+                        for them. Record the initial product assumptions that need validation with a user. Decide all authority
                         and identity rules now before moving to to-do. For a display-name reservation product
                         define whose name authorizes each cancellation and handoff, how names compare, what the
                         browser must show, and how stale, concurrent and unauthorized requests leave state intact.
@@ -194,7 +201,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Maintain docs/product.md in the System. Explain what users can actually do,
                         how to start and recover from common errors, with fictional examples and known
                         limits. Verify against the integrated behavior and your own experience.
-                        If only a starter exists, leave unsupported claims out and return after delivery.
+                        Use the current verified API contract, System links and demo observations. Document
+                        implemented parts first. Distinguish expected behavior from verified experience and
+                        explicitly identify unavailable steps. Update the page when the journey changes.
                         PM owns navigation. Report the docs PR and any newly discovered product questions.
                         """))
                 .to("tack:act?id=po-documentation&toolProfile=" + ProjectDocumentationToolProfile.ID);
@@ -203,13 +212,25 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current deployed product as a first-time user. Find the exact Route in
-                        the Story or Test receipts under the Epic. Use unique fictional inputs. Try a
+                        the Story or Test receipts under the Epic. If absent discover Routes via OpenShift
+                        in the verified System development namespace. A missing receipt need not prevent
+                        exploration. If no implemented page is live yet, return the specific blocker at once.
+                        Use unique fictional inputs. Try a
                         primary journey and recovery from a mistake. For UI work, inspect rendered labels,
                         feedback and usability on a phone-sized viewport. Record the Route, revision,
                         actions and observed outcome on the Epic. Separate usability gaps that affect
                         the agreed journey from future opportunities. Leave QA verdicts with QA.
-                        """ + BrowserGuidance.JOURNEY))
-                .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID);
+                        """))
+                .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.contains("sandbox_exec") && tools.contains("kaneo__create_task_comment"))
+                    .to("direct:po-after-experience")
+                .end();
+
+        from("direct:po-after-experience")
+                .routeId("po-after-experience")
+                .to("direct:po-focus-refine-epic")
+                .to("direct:po-focus-documentation");
 
         from("direct:po-focus-acceptance")
                 .routeId("po-focus-acceptance")
@@ -310,13 +331,25 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
-                .choice()
-                    .when(exchange -> exchange.getProperty("act.po-experience.outcome") != null
-                            && exchange.getProperty("act.po-documentation.outcome") == null)
-                        .to("direct:po-focus-documentation")
-                    .otherwise()
-                        .delay(120000)
-                .end()
-                .to("direct:po-focus-refresh");
+                .delay(120000)
+                .to("direct:po-focus-refresh")
+                .to("direct:po-review-on-wait");
+
+        // Revisit scope, try the live product and maintain its guide independently of one another.
+        from("direct:po-review-on-wait")
+                .routeId("po-review-on-wait")
+                .filter(exchange -> exchange.getProperty("act.po-epic-work.outcome") != null
+                        || Boolean.TRUE.equals(exchange.getProperty("act.po-scope-gap.durableProgress")))
+                    .process(exchange -> exchange.setProperty("poReviewTurn",
+                            (exchange.getProperty("poReviewTurn", 0, Integer.class) + 1) % 4))
+                    .choice()
+                        .when(exchangeProperty("poReviewTurn").isEqualTo(1))
+                            .to("direct:po-focus-refine-epic")
+                        .when(exchangeProperty("poReviewTurn").isEqualTo(2))
+                            .to("direct:po-focus-experience")
+                        .when(exchangeProperty("poReviewTurn").isEqualTo(3))
+                            .to("direct:po-focus-documentation")
+                    .end()
+                .end();
     }
 }

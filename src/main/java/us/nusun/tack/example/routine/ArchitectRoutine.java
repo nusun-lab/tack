@@ -131,7 +131,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
                           outranks new architecture implementation.
                         - implementation: an assigned architecture Story or Defect is actionable in its verified owning
-                          repository. Application behavior belongs to the Developer in the provider Component.
+                          repository. Application behavior belongs to DEV in the owning Component, including
+                          a consumer-only browser client. QA owns System tests. Do not create extra API
+                          endpoints to expose a contract already in the Registry for test discovery.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
                           closure of assigned work. While a provider Story or QA work is pending, stay available
@@ -157,7 +159,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Retain verified System, API and Component refs, repositories and publication IDs. During
                         provisioning compare required backends to confirmed Components. Check only the next gap.
-                        After provisioning, check open PRs in active delivery repositories and any new escalation,
+                        After provisioning, check System PRs for documentation, tests and wiring as well as
+                        implementation PRs. Merge eligible docs independently of product acceptance. Revisit
+                        architecture.md after implementation. Check any new escalation,
                         then stop. Revisit catalog or deployment only for a changed relationship or actual failure.
                         A missing Component is ARCH provisioning work. Explicitly identify the next missing step:
                         API draft, authored review, System wiring, publication proof or Component submission.
@@ -182,6 +186,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Open or update a System PR for docs/architecture.md this turn. Capture the
+                        currently verified topology, a request from client to provider, ownership and
+                        failure paths, tradeoffs and how the contract evolves. Use the known contract and
+                        wiring. Keep research bounded. Integrate your own page via normal review.
                         Maintain docs/architecture.md in the System. Inspect deployed or integrated
                         boundaries and data flows. Record decisions and alternatives with actual tradeoffs.
                         Consider reliability, operability and latency. Explain failure recovery, compatibility
@@ -569,8 +577,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-wait")
                 .choice()
                     .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
-                            && exchange.getProperty("act.architect-design.outcome") == null)
+                            && !Boolean.TRUE.equals(exchange.getProperty("act.architect-design.durableProgress")))
                         .to("direct:architect-focus-design")
+                        .delay(60000).endChoice()
                     .otherwise()
                         .delay(120000)
                 .end()

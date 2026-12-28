@@ -238,7 +238,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Resolve the selected Story, dependency, handoff, or engineer queue gap. Read its verified locator and
                         relevant Epic child relations. Stop after that intervention or report no action; skip a board-wide audit.
-                        Keep independent DEV and ARCH ready buffers of roughly 2–3 to-do Stories where work exists. Count
+                        Keep the first usable journey ahead of secondary work. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
                         Only move planned Stories to to-do when prerequisites are done and ownership is verified.
                         Never claim or close another role's work, even with PASS evidence. Leave all Test edits
@@ -294,7 +294,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         In this activity cover the full journey before promotion. Create planned behavior Stories
                         even when the provider does not yet exist. Split by independently testable user
                         outcomes, risk and delivery order. A repository can support several Stories.
-                        Group changes that only make sense together. Name the owning Component and
+                        Group changes that only make sense together. Keep one coherent edit-test cycle
+                        per Story. Put edge cases with their behavior. Avoid additional CRUD, roles, security
+                        or admin features beyond mission scope. PO and ARCH maintain their System guides
+                        independently. Developer Stories own product code, not those guides. Name the owning Component and
                         distinguish the smallest usable journey from later refinements. Revisit boundaries
                         and dependencies after technical findings. Reuse overlapping work and preserve
                         completed history. Include browser behavior, cross-service tests, concurrency

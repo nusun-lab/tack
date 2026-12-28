@@ -172,6 +172,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-test-engineering")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select only. Execution, browser access and release checks are in the next activities.
+                        Read your assessment and Final verification with their Epic. If all required
+                        Stories are done and deployed, promote planned Final to to-do now. Check all
+                        statuses. When an assessment PR merged, move its Test back to in-progress.
                         Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
                         ticket and ONLY its required components. Skip integration-only waits. Once selected,
                         avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
@@ -215,8 +218,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         behavior PR, merge SHA, actual successful build clone COMMIT, IMAGE_DIGEST, ready
                         pod imageID and Route. Record Registry version from the implementation pom.xml,
                         separately from specification info.version and pre-merge PR SHA.
-                        Use tekton.dev/v1 for both PipelineRun and TaskRun, with namespace specified.
-                        Filter TaskRuns by label tekton.dev/pipelineRun=<exact PipelineRun name>. A generated
+                        Use the release lookup in tool guidance. Discover Routes from the cluster even
+                        without a teammate's base URL. Supply the URL to the suite yourself. A generated
                         initial build only proves starter availability. A pending PR allows test preparation.
                         Refresh any earlier running build. Read the build-and-push TaskRun IMAGE_DIGEST even
                         if the Deployment looks unchanged. Distinguish release provenance by clone COMMIT.
@@ -314,7 +317,6 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         and after invalid operations, and any status mismatch. After a second reservation attempt
                         the first reservation's delayed cancel and complete, then verify the new holder on both
                         services and complete the intended handoff. Send competing requests concurrently.
-                        """ + BrowserGuidance.JOURNEY + """
                         For stateful operations use unique inputs, read back the resulting data, and verify rejected
                         writes leave prior state unchanged. Compare actual status, response Content-Type and body
                         with the pinned contract for each status. Record the exact media type. If the request schema
@@ -440,6 +442,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-complete")
                 .setProperty("decision.qa-mission-complete.result", constant("yes"));
 
+        from("direct:qa-wait-review")
+                .routeId("qa-wait-review")
+                .choice()
+                    .when(exchangeProperty("act.qa-author-coverage.outcome").isNotNull())
+                        .to("direct:qa-focus-test-engineering")
+                    .otherwise()
+                        .to("direct:qa-focus-refresh")
+                .end();
+
         from("direct:qa-focus-wait")
                 .routeId("qa-focus-wait")
                 .choice()
@@ -448,7 +459,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("direct:qa-focus-foundation")
                     .otherwise()
                         .delay(120000)
-                        .to("direct:qa-focus-refresh")
+                        .to("direct:qa-wait-review")
                 .end();
     }
 }

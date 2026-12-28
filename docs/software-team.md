@@ -39,6 +39,12 @@ The Director sets direction and recognizes specific contributions in the private
 
 ## Using delivery waits
 
+After an implementation cycle or a wait, DEV checks for previously packaged work that now needs a release decision. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
+
+After QA has started coverage, a wait returns to Test selection and release checks. PO uses waiting turns to revisit the Epic, try the product and maintain the user guide. A browser session with a recorded observation leads directly to product refinement and documentation. Keep the Epic unchanged when the evidence supports it. Explain material changes to acceptance criteria and their effect on existing work. The Architect can resume design work after an interrupted documentation attempt.
+
+Release lookup and browser instructions are available through the relevant tool profiles. A live URL can be recovered from OpenShift even when a teammate has not yet posted it. Use the reviewed specification and Registry version to understand API behavior.
+
 PM plans independently testable user outcomes, revisiting Story boundaries and genuine prerequisites after design and user feedback. PO maintains the product vision and required milestone in Kaneo, records decisions and distinguishes future opportunities from required delivery. ARCH records actionable risks on the Epic for PM to decompose and tests design alternatives locally when a decision warrants it.
 
 Maintain current documentation in the generated System via ordinary contributor PRs. PM owns `docs/project-basics.md`, `docs/index.md` and navigation, including `mkdocs.yml` and the System's `backstage.io/techdocs-ref: dir:.` annotation. PO owns `docs/product.md` and ARCH owns `docs/architecture.md`. Document what exists, including actual limitations. Keep plans, work state and evidence in Kaneo. Use Mattermost for coordination. TechDocs rendering requires the installation's reader, generator and publisher. Check the processed entity and rendered links separately.

@@ -26,7 +26,12 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Use the established System repository exclusively. Read its catalog-info.yaml to confirm
+                        Use the established System repository exclusively. Start from its current main.
+                        If the repo is unknown, look up the mission System by name via the SCM tools.
+                        Reuse your checkout, branch and existing PR after interruptions. A merged PR needs
+                        a fresh branch from upstream main for any revision. Inspect only the relevant pages
+                        and the System wiring. Use a single shell command to check the diff and local links.
+                        Make a focused contribution before further research. Do not chase deployment logs. Read its catalog-info.yaml to confirm
                         kind System. Write only your assigned pages and navigation. Describe verified current
                         behavior, decisions and limitations. Kaneo holds intent, priorities, status and evidence.
                         Mattermost handles coordination. Link rather than duplicate those records.

@@ -16,6 +16,16 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     private static final List<String> TOOLS = List.of(
             "resources_get", "resources_list", "pods_get", "pods_list_in_namespace");
 
+    static final String RELEASE = """
+            Use the verified development namespace on every OpenShift read. Use route.openshift.io/v1 Route
+            (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
+            Filter TaskRuns by tekton.dev/pipelineRun=<run>. Match clone COMMIT, build IMAGE_DIGEST and
+            ready Pod imageID. A restart can leave the Deployment on latest. Use the live Route, never
+            an inferred host. Read the API version from the Component Maven pin. The API repository
+            and Registry supply the contract. A provider need not serve its OpenAPI file at runtime.
+            Retain a denied namespace or operation and change the prerequisite before retrying.
+            """;
+
     private final McpServerDefinition server;
 
     public OpenShiftObservationToolProfile(
