@@ -106,8 +106,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         0. Only a System exists? Choose platform to scaffold an API repository first.
                         1. Generated API repo + open System API wiring = draft. Choose contract now to author
                            specification.yaml. The initial commit is a placeholder even if visible in the catalog.
-                        2. Request independent DEV review on the Epic. Integrate the approved API PR, then
-                           its System wiring PR. Only that merge activates publication for a new API.
+                        2. Await DEV's independent Epic verdict on your current API head. REQUEST CHANGES
+                           means contract. Missing or outdated verdict means review other PRs, design or wait.
+                           Only APPROVE on this head allows integration of the API then its System wiring.
                         3. Choose publication after wiring merge. Until then there is no build to find.
                         4. With verified Registry pins supply each missing Component, including client-only.
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
@@ -304,7 +305,27 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         warning counts and head copied from output. Re-read the PR and correct mismatches before
                         requesting DEV review on the Epic. Preserve the exact PR and head. Stop before integration.
                         """.formatted(contractPreflight)))
-                .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT);
+                .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                .to("direct:architect-after-contract");
+
+        from("direct:architect-after-contract")
+                .routeId("architect-after-contract")
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && (tools.contains("gitea__pull_request_write") || tools.contains("github__create_pull_request")
+                            || tools.contains("github__update_pull_request")))
+                    .to("direct:architect-contract-feedback")
+                .end();
+
+        from("direct:architect-contract-feedback")
+                .routeId("architect-contract-feedback")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the Developer's independent review before selecting more work. Read the open API
+                        PR head and list_task_comments on its Kaneo Epic once. Report the exact head, reviewer,
+                        comment ID and verdict. REQUEST CHANGES goes back to contract. No matching verdict
+                        means leave both PRs pending while you review independent work or document the design.
+                        Only an explicit Developer APPROVE for the current head makes this API eligible.
+                        """))
+                .to("tack:act?id=architect-contract-feedback&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
@@ -510,9 +531,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         another Component are independent of this PR.
                         Apply actual CI and approval requirements and let the repository host
                         enforce repository policy.
-                        For an Architect-authored API PR verify the approving Developer review on the mission
-                        Epic covering this exact head and its actual local Spectral receipt. A mismatched SHA or
-                        incorrect counts require correction in contract work. Warnings alone do not block.
+                        For your own API, use the independent Epic review procedure in the tool guidance.
+                        Confirm the local Spectral receipt for this head. Incorrect counts require correction
+                        in contract work. Warnings alone do not block.
                         After merge confirm main contains the authored paths, then merge the matching System
                         API wiring PR. Publication waits for wiring. Never wait for publication before wiring.
                         For DEV or QA code you are the reviewer. Inspect diff and test evidence. CI with zero checks

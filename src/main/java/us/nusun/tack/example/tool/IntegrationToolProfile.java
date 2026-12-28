@@ -40,6 +40,11 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.integrationTools())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
+                        - For an Architect-authored specification PR, first read list_task_comments on the Kaneo
+                          Epic. Match Developer APPROVE to the exact current PR head. SCM reviews, mergeability
+                          and clean lint cannot replace this. REQUEST CHANGES requires author correction.
+                          No approval or a changed head means hold BOTH the API and its System wiring for fresh
+                          review. Continue with unrelated work. Include the approving comment ID in the receipt.
                         - Before each merge, compare the current PR diff and validation against the linked task or
                           the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.

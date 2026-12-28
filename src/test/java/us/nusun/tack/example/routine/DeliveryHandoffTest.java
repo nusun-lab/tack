@@ -22,6 +22,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
     @ParameterizedTest
+    @CsvSource({"gitea__pull_request_write,true", "github__create_pull_request,true",
+            "github__update_pull_request,true", "gitea__pull_request_read,false", "sandbox_exec,false"})
+    void contractAuthorsCheckFeedbackAfterPublishingOrUpdatingTheirPr(String tool, boolean check) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-contract")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-contract-feedback").setProperty("checked", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-after-contract", exchange ->
+                        exchange.setProperty("lastSuccessfulTools", List.of(tool)));
+                assertFalse(result.isFailed());
+                assertEquals(check, result.getProperty("checked", false, Boolean.class));
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"gitea__pull_request_write,true", "github__merge_pull_request,true", "gitea__pull_request_read,false"})
     void integrationWritesTriggerPublicationReconciliation(String tool, boolean check) throws Exception {
         try (var context = new DefaultCamelContext()) {
