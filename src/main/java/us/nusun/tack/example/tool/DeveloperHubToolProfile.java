@@ -55,6 +55,10 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
                 delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
+                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
+                                Author on a branch of the generated API repository. A missing target belongs
+                                to platform. Never create a substitute repository via shell or SCM API.
+                                """)
                         .allowTools(scm.id(), scm.authoringTools()).build(),
                 observations.addTo(delivery(PUBLICATION)).promptGuidance(PUBLICATION_READS)
                         .allowTool("sandbox", "sandbox_exec").build());

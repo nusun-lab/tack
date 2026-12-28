@@ -237,6 +237,43 @@ class DeliveryHandoffTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "SUCCEEDED,gitea__get_file_contents,author",
+            "SUCCEEDED,github__get_file_contents,author",
+            "PARTIAL,gitea__get_file_contents,none",
+            "SUCCEEDED,gitea__list_pull_requests,none",
+            "SUCCEEDED,submit,observe",
+            "PARTIAL,submit,observe"
+    })
+    void contractAuthoringNeedsACompletedSourceReadAndSubmissionTakesPriority(
+            String outcome, String tool, String expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-target")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-after-submission").setBody(constant("observe"));
+                    from("direct:architect-author-contract").setBody(constant("author"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-after-target", exchange -> {
+                    exchange.getMessage().setBody("none");
+                    exchange.setProperty("act.architect-api-target.outcome", outcome);
+                    exchange.setProperty("lastSuccessfulTools", tool.equals("submit")
+                            ? List.of("gitea__get_file_contents", "developer_hub__scaffolder-mcp-extras.execute-template")
+                            : List.of(tool));
+                });
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(expected, result.getMessage().getBody());
+            }
+        }
+    }
+
     @Test
     void submittedTemplateMovesToObservationButMetadataReadDoesNot() throws Exception {
         try (var context = new DefaultCamelContext()) {

@@ -187,6 +187,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         for them. Record the initial product assumptions that need validation with a user. Decide all authority
                         and identity rules now before moving to to-do. Walk each actor through the first use,
                         a mistake, recovery and return. Decide what each can observe and change at each step.
+                        For each privileged action give an ordinary participant everything shared for entry.
+                        Why must their attempt still fail? Resolve any contradiction before publishing.
                         State explicit Given/When/Then examples. Do not defer these decisions to implementation.
                         Leave optional enhancements out.
                         """))

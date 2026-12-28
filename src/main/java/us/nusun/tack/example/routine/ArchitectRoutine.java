@@ -69,6 +69,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .build();
     }
 
+    private static boolean submittedTemplate(org.apache.camel.Exchange exchange) {
+        return exchange.getProperty("lastSuccessfulTools") instanceof List<?> names
+                && names.stream().anyMatch(name -> name.toString().endsWith("scaffolder-mcp-extras.execute-template"));
+    }
+
     @Override
     public void configure() {
         from("direct:architect-platform-discovery")
@@ -274,8 +279,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-after-submission")
                 .routeId("architect-after-submission")
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> names
-                        && names.stream().anyMatch(name -> name.toString().endsWith("scaffolder-mcp-extras.execute-template")))
+                .filter(ArchitectRoutine::submittedTemplate)
                     .delay(8000)
                     .to("direct:architect-focus-task")
                 .end();
@@ -306,11 +310,41 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-contract")
                 .routeId("architect-focus-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work on ONE provisioned API repository. Read the product-ready Epic including identity,
+                        Locate ONE target API in this mission's activated System before authoring.
+                        Verify the API's catalog descriptor with get_file_contents on the generated repository.
+                        Match the System, API and source owner. Report the exact repository, ref, draft path
+                        and open wiring PR or existing wiring. An existing published API can be extended.
+                        System activation alone creates no API. For a missing draft check pending tasks,
+                        catalog and System PRs first. If absent, fetch metadata and execute only
+                        openapi-specification-golden-path under that System without specificationFile.
+                        Stop at submission and return its taskId. Pending or mismatched evidence is
+                        incomplete. Do not read other Systems for examples or bootstrap a repository.
+                        """))
+                .to("tack:act?id=architect-api-target&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .to("direct:architect-after-target");
+
+        from("direct:architect-after-target")
+                .routeId("architect-after-target")
+                .choice()
+                    .when(ArchitectRoutine::submittedTemplate)
+                        .to("direct:architect-after-submission")
+                    .when(exchange -> "SUCCEEDED".equals(exchange.getProperty("act.architect-api-target.outcome"))
+                            && exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                            && (tools.contains("gitea__get_file_contents") || tools.contains("github__get_file_contents")))
+                        .to("direct:architect-author-contract")
+                .end();
+
+        from("direct:architect-author-contract")
+                .routeId("architect-author-contract")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Work only on the verified API target. If the descriptor or ownership does not match,
+                        return to platform without writes. Read the product-ready Epic including identity,
                         authorization and state transitions before authoring. Ask PO about unresolved behavior.
                         Read dependent API schemas and align IDs. Walk each actor from entry to completion
                         and recovery. Which operation supplies every view field and authority? Distinguish
-                        what each caller receives from what the view renders. Protect changes with current
+                        what each caller receives from what the view renders. Shared entry information
+                        alone cannot establish a privileged role. Raise conflicting rules with PO.
+                        Protect changes with current
                         resource identity or version atomically, including stale retries after replacement.
                         Define all browser-facing operations the product needs. Prefer simple JSON and explicit
                         error bodies. Author specification.yaml on a Git branch with unique operationIds, required
