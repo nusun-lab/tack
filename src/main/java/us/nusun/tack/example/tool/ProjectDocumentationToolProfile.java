@@ -31,10 +31,11 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
                         Reuse your checkout, branch and existing PR after interruptions. A merged PR needs
                         a fresh branch from upstream main for any revision. Inspect only the relevant pages
                         and the System wiring. Use a single shell command to check the diff and local links.
-                        Make a focused contribution before further research. Do not chase deployment logs. Read its catalog-info.yaml to confirm
-                        kind System. Write only your assigned pages and navigation. Describe verified current
-                        behavior, decisions and limitations. Kaneo holds intent, priorities, status and evidence.
-                        Mattermost handles coordination. Link rather than duplicate those records.
+                        Confirm kind System in catalog-info.yaml. Write only your assigned pages and navigation.
+                        Describe current behavior, decisions, limitations and how to repeat the checks.
+                        Explain how to find the running revision. Pod names, build receipts, test reports
+                        and acceptance next steps expire quickly and belong in Kaneo. Keep coordination
+                        in Mattermost. Link to the records instead of copying them into the handbook.
                         Contribute via a branch on your existing fork, creating a fork only if required.
                         Use <login>:<branch> as head on the upstream PR. For direct contributors a topic
                         branch upstream is fine. Inspect the diff and links. Reuse your open docs PR, avoid

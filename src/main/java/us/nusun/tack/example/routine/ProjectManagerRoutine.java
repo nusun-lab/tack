@@ -198,8 +198,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:thought-enter?name=pm-project-basics-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Maintain docs/project-basics.md in the System with the mission anchor, verified
-                        Kaneo project, private channel, repository map and role responsibilities. Link it
-                        from docs/index.md. Link existing product.md and architecture.md pages as they land.
+                        Kaneo project, private channel, repository map and role responsibilities. Show where
+                        the System wiring identifies each repository. Link the topology in architecture.md
+                        when present. Avoid placeholders promising future repositories. Link project basics
+                        and existing product and architecture pages from docs/index.md.
                         Enable Backstage TechDocs on this System by adding backstage.io/techdocs-ref: dir:.
                         under metadata.annotations in catalog-info.yaml, preserving all existing fields.
                         Include mkdocs.yml with site_name and plugins: [techdocs-core]. Prefer automatic
