@@ -56,6 +56,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
+                            For delivery check all SIX roles individually: Director, PM, PO, Architect, Developer,
+                            Quality Engineer (QA). Missing initial QA means choose staffing now, even before coding.
                             Mission history, newest first. Only accepted, scheduled and running roles cover work.
                             Replace a failed required role promptly unless a newer run covers it. A failed QA
                             leaves verification uncovered. Failed engineering leaves its PRs or merges uncovered.
@@ -80,8 +82,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
                             Use this roster for actual coverage. Choose staffing when an uncovered responsibility can
                             make useful progress, including parallel preparation for a later delivery milestone.
-                            An authored interface and agreed acceptance criteria let QA prepare coverage while the
-                            Developer is implementing. Staff that work when those inputs are ready.
+                            PO acceptance is the final judgment after delivery. An open Epic alone is normal.
                             Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
@@ -131,9 +132,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Recent staffing rationale, when available:
                         ${exchangeProperty.directorStaffingReason}
 
-                        For contract-first service delivery start PM, PO, Architect and Developer at kickoff.
-                        DEV independently reviews the Architect's API PR on the Epic before a provider exists.
-                        Staff QA for test planning as soon as Epic intent is available.
+                        For contract-first delivery start all five teammates at kickoff: PM, PO, Architect,
+                        Developer and Quality Engineer. Include Quinn (quality-engineer) for early test design,
+                        fixtures and exploratory planning. DEV reviews the Architect's API PR before coding.
                         Staff unmet responsibilities from the mission and current evidence. Consider what each missing
                         teammate can start in parallel while other work is in flight. List teammates who can begin
                         useful work immediately before those preparing for later milestones.

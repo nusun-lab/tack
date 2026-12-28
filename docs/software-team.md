@@ -35,7 +35,7 @@ Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-re
 
 PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. DEV and ARCH remain available for implementation and review while the whole-mission PO is active.
+For software delivery, the Director starts all five teammates at kickoff so QA can prepare before implementation. The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. DEV and ARCH remain available for implementation and review while the whole-mission PO is active.
 
 ## Using delivery waits
 

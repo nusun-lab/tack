@@ -86,7 +86,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Track the contracts and Components separately. A client-only Component consumes an existing API.
                         API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
                         and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
-                        System wiring PR, build and running image). Missing Component is YOUR next provisioning job.
+                        System wiring PR, build and running image). Track which prerequisite is missing first.
                         Preserve Kaneo, Mattermost and SCM locators, review decisions and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=1200")
@@ -102,9 +102,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose exactly one highest-value Architect focus.
                         Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
-                        A merged API and System API wiring create NO service. If only System and API repos exist,
-                        YOU must supply the missing Components. No Story assignment or DEV PR is needed for this.
-                        Missing Component after API wiring: publication first, then provider. Repeat for each backend.
+                        Work in order for each API you provision:
+                        1. Generated API repo + open System API wiring = draft. Choose contract now to author
+                           specification.yaml. The initial commit is a placeholder even if visible in the catalog.
+                        2. Request independent DEV review on the Epic. Integrate the approved API PR, then
+                           its System wiring PR. Only that merge activates publication for a new API.
+                        3. Choose publication after wiring merge. Until then there is no build to find.
+                        4. With verified Registry pins supply each missing Component, including client-only.
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
                         or extract services only for demonstrated needs. Preserve required deployment boundaries.
@@ -139,10 +143,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           closure of assigned work. While a provider Story or QA work is pending, stay available
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
                         - wait: the mission is incomplete and the next useful action needs fresh external evidence.
-                        Missing Component entities are the reason to provision. Do not wait for them to appear
-                        before submission. DEV conducts independent API reviews even while waiting for a service.
                         For a new software delivery mission, platform work can start while PM sets up the project.
-                        If the product interface already exists in source, diagnose publication before authoring anew.
+                        If only the generated API draft exists, choose contract before publication or provider.
                         When a pending GitOps change has just been checked, choose another useful focus or wait.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
@@ -275,7 +277,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         ambiguous ownership or residual wiring to the Director. Keep independent work moving.
                         Completed: verify generated repo, catalog metadata and actual generated PR. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
-                        merge that activation. An API task creates a draft. Return its repository for contract work,
+                        merge that activation. An API task creates a draft. Report next focus contract with its repository,
                         leave its System PR open until reviewed contract merge. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. Merge when safe and
                         report exact implementation repo and pins to PM/DEV. Exit after one check if pending.
@@ -305,6 +307,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        First check the API PR and System API wiring. If only a scaffold exists, return immediately
+                        with next focus contract. Open wiring needs integration before any pipeline search.
                         Find the next missing provider in this System. Check actual kind: Component entities and
                         System Component wiring. Skip established providers. If all exist, return their service
                         repositories and open PRs immediately. Never count an API repo as a Component.

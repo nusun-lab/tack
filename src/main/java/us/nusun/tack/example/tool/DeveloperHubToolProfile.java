@@ -14,6 +14,12 @@ import java.util.List;
 public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
+    private static final String PUBLICATION_READS = """
+            A catalog API can be an unpublished draft. Until the authored API and its System wiring
+            have merged, stop before build lookup. Read tekton.dev/v1 PipelineRun and TaskRun only
+            in this System's verified development namespace. An empty result or denied read is
+            not a reason to probe guessed namespaces, other projects or unrelated pods.
+            """;
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
     public static final String PROVIDER = "developer-hub-provider";
 
@@ -50,13 +56,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
                         .allowTools(scm.id(), scm.authoringTools()).build(),
-                observations.addTo(delivery(PUBLICATION)).allowTool("sandbox", "sandbox_exec").build());
+                observations.addTo(delivery(PUBLICATION)).promptGuidance(PUBLICATION_READS)
+                        .allowTool("sandbox", "sandbox_exec").build());
     }
 
     private ToolProfile provisioning(String id) {
         var profile = delivery(id);
         if (PROVIDER.equals(id)) {
-            observations.addTo(profile);
+            observations.addTo(profile).promptGuidance(PUBLICATION_READS);
         }
         return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
                 .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
