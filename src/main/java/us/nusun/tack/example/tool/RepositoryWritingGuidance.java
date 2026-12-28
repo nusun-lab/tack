@@ -19,7 +19,14 @@ public final class RepositoryWritingGuidance {
                 """.formatted(check).stripTrailing();
     }
 
-    static final String DISCOVERY = """
+    static final String OWNERSHIP = """
+            Establish the System from this mission's own activation or Architect handoff, independently
+            of any Story repository suggestion. Match the Component's spec.system to that exact System
+            and verify its provided or consumed API. Similar requirements in another System never
+            identify an owner. On mismatch stop before assignment, claim or checkout and report it.
+            """;
+
+    static final String DISCOVERY = OWNERSHIP + """
             Reuse verified SCM owner/repo pairs. To recover, search by mission anchor and confirm the exact
             repository and owner. Copy the catalog or PR coordinates. Send repo as the bare name, owner separately.
             A fork branch or head may exist only in the contributor repository. Read its files there.

@@ -38,7 +38,7 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         .rejectToolArguments(KaneoMcpServer.ID, "create_task", args -> checkStory(args, "title"))
                         .rejectToolArguments(KaneoMcpServer.ID, "create_label", args -> checkStory(args, "name"))
                         .build(),
-                developerHub.addCatalogRead(work(ID))
+                developerHub.addNamedCatalogRead(work(ID))
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.deliveryReads())
                         .allowTools(KaneoMcpServer.ID, "update_task_status", "update_task_assignee")
@@ -92,7 +92,8 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "create_task_relation",
                         "create_task_comment",
                         "delete_task_relation")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
+                        + (ID.equals(id) ? RepositoryWritingGuidance.OWNERSHIP : "") + """
                         - Only create planned Stories under an existing PO-owned Epic. Use a behavior title
                           such as "Story — A visitor can find a record" and create_label name story, color #2563eb.
                           Check the Epic children first and verify each subtask relation from Epic to Story.

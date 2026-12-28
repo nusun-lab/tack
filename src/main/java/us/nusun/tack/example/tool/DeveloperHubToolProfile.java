@@ -124,7 +124,23 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
         return addCatalogRead(profile).allowTool(SERVER, TECHDOCS);
     }
 
-    ToolProfile.Builder addCatalogRead(ToolProfile.Builder profile) {
+    // Assignment and contract review start from this mission's System, never a catalog-wide match.
+    ToolProfile.Builder addNamedCatalogRead(ToolProfile.Builder profile) {
+        return addCatalogRead(profile).rejectToolArguments(SERVER, QUERY, arguments -> {
+            try {
+                var query = mapper.readTree(arguments);
+                if (query != null && !query.path("name").asText("").isBlank()) {
+                    return null;
+                }
+            } catch (JsonProcessingException ignored) {
+                // Return the same actionable guidance for an unreadable query.
+            }
+            return "Supply name. Start with kind System, this mission's exact System name and verbose=true. "
+                    + "Follow its hasPart refs by name. No matching Component means provisioning is pending.";
+        });
+    }
+
+    private ToolProfile.Builder addCatalogRead(ToolProfile.Builder profile) {
         return profile.mcpServer(server).allowTool(SERVER, QUERY);
     }
 }

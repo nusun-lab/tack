@@ -350,7 +350,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
                         Before claiming source work read catalog-info.yaml on main using get_file_contents.
-                        Require kind: Component with this provided API. If absent, kind: API, wrong System or
+                        Compare spec.system against this mission's System independently of the Story text.
+                        Require kind: Component providing the API for a server or consuming it for a client.
+                        If absent, kind: API, wrong System or
                         unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
                         Otherwise claim the assigned to-do task using update_task_status with in-progress.
                         If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.

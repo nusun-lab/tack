@@ -80,6 +80,13 @@ class DeliveryToolProfileTest {
         assertNotNull(plan.argumentRejection("kaneo", "create_label", "{\"name\":\"epic\"}"));
         assertNull(plan.argumentRejection("kaneo", "create_label", "{\"name\":\"story\"}"));
         assertFalse(assign.allowsTool("kaneo", "create_task"));
+        String query = "software-catalog-mcp-extras.query-catalog-entities";
+        String allComponents = "{\"kind\":\"Component\"}";
+        assertNotNull(assign.argumentRejection("developer-hub", query, allComponents));
+        assertNotNull(assign.argumentRejection("developer-hub", query, "{\"name\":\"  \"}"));
+        assertNull(assign.argumentRejection("developer-hub", query,
+                "{\"kind\":\"System\",\"name\":\"demo\",\"verbose\":true}"));
+        assertNull(profile(DeveloperHubToolProfile.GOLDEN_PATHS).argumentRejection("developer-hub", query, allComponents));
         String move = "{\"taskId\":\"id\",\"status\":\"%s\"}";
         assertNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted("to-do")));
         for (String state : java.util.List.of("in-progress", "in-review", "done")) {
