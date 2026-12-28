@@ -83,7 +83,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Track the contracts and Components separately. A client-only Component consumes an existing API.
+                        Start with open work. Keep assigned tickets, failed checks after merge, unresolved
+                        feedback and open System or Component PRs at the top with the next action for each.
+                        Replace stale conclusions on fresh evidence. Compress completed work to locators.
+                        Track contracts and Components separately. A client-only Component consumes an existing API.
                         API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
                         and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
                         System wiring PR, build and running image). Track which prerequisite is missing first.
@@ -100,6 +103,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
+                        Resolve conflicts in favor of the latest verified step. A failed check after merge
+                        needs a correction even on an accepted Epic. Choose implementation for your assigned
+                        correction or design for a handbook edit. An open System PR still needs integration
+                        even when every Component PR is closed. Never choose complete with either outstanding.
                         Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
                         Work in order for each API you provision:
@@ -162,6 +169,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        Report open System PRs and your unresolved assigned work first. For each, name
+                        the next focus, including any failed post-merge verification. This activity is
+                        read-only. Implementation and design have their own write tools.
                         Retain verified System, API and Component refs, repositories and publication IDs. During
                         provisioning compare required backends to confirmed Components. Check only the next gap.
                         After provisioning, check System PRs for documentation, tests and wiring as well as
