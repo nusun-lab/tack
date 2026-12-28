@@ -46,8 +46,11 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"gitea__pull_request_write,true", "github__merge_pull_request,true", "gitea__pull_request_read,false"})
-    void integrationWritesTriggerPublicationReconciliation(String tool, boolean check) throws Exception {
+    @CsvSource({"gitea__pull_request_write,,true", "github__merge_pull_request,,true",
+            "gitea__pull_request_read,,false", "gitea__pull_request_write,SUCCEEDED,false",
+            "github__merge_pull_request,NOOP,false", "gitea__pull_request_write,FAILED,false"})
+    void integrationFastPathEndsAfterFirstComponentAttempt(String tool, String outcome, boolean check)
+            throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
@@ -60,8 +63,12 @@ class DeliveryHandoffTest {
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var result = producer.request("direct:architect-after-integration", exchange ->
-                        exchange.setProperty("lastSuccessfulTools", List.of(tool)));
+                var result = producer.request("direct:architect-after-integration", exchange -> {
+                    exchange.setProperty("lastSuccessfulTools", List.of(tool));
+                    if (outcome != null) {
+                        exchange.setProperty("act.architect-provider.outcome", outcome);
+                    }
+                });
                 assertFalse(result.isFailed());
                 assertEquals(check, result.getProperty("reconciled", false, Boolean.class));
             }

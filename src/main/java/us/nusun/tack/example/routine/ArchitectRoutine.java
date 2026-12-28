@@ -109,7 +109,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         2. Await DEV's independent Epic verdict on your current API head. REQUEST CHANGES
                            means contract. Missing or outdated verdict means review other PRs, design or wait.
                            Only APPROVE on this head allows integration of the API then its System wiring.
-                        3. Choose publication after wiring merge. Until then there is no build to find.
+                        3. Choose publication after each new API wiring merge or when a required pin is missing.
+                           A docs, test or implementation merge alone needs no API publication check.
                         4. With verified Registry pins supply each missing Component, including client-only.
                         Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
@@ -500,7 +501,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-after-integration")
                 .routeId("architect-after-integration")
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                // Fast path to the first Component. Later writes include tests, docs and application PRs.
+                .filter(exchange -> exchange.getProperty("act.architect-provider.outcome") == null
+                        && exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
                         && tools.stream().anyMatch(tool -> tool.toString().equals("gitea__pull_request_write")
                                 || tool.toString().equals("github__merge_pull_request")))
                     .to("direct:architect-focus-publication")

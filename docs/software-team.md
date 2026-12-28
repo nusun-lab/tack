@@ -39,6 +39,8 @@ For software delivery, the Director starts all five teammates at kickoff so QA c
 
 ## Using delivery waits
 
+Before the first Component attempt, the Architect follows integration writes with a publication check. After that attempt, the Architect selects publication explicitly for new API wiring or a missing contract version. Reviewing a handbook change can then lead straight back to design work. Every Component submission still requires verified pins for its provided and consumed APIs.
+
 After an implementation cycle or a wait, DEV checks for previously packaged work that now needs a release decision. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
 
 After QA has started coverage, a wait returns to Test selection and release checks. PO uses waiting turns to revisit the Epic, try the product and maintain the user guide. A browser session with a recorded observation leads directly to product refinement and documentation. Keep the Epic unchanged when the evidence supports it. Explain material changes to acceptance criteria and their effect on existing work. The Architect can resume design work after an interrupted documentation attempt.
