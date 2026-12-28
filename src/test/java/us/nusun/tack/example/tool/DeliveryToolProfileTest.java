@@ -86,7 +86,12 @@ class DeliveryToolProfileTest {
         assertNotNull(assign.argumentRejection("developer-hub", query, "{\"name\":\"  \"}"));
         assertNull(assign.argumentRejection("developer-hub", query,
                 "{\"kind\":\"System\",\"name\":\"demo\",\"verbose\":true}"));
-        assertNull(profile(DeveloperHubToolProfile.GOLDEN_PATHS).argumentRejection("developer-hub", query, allComponents));
+        var platform = profile(DeveloperHubToolProfile.GOLDEN_PATHS);
+        assertNotNull(platform.argumentRejection("developer-hub", query, allComponents));
+        assertNotNull(platform.argumentRejection("developer-hub", query, "{\"kind\":\"System\"}"));
+        assertNull(platform.argumentRejection("developer-hub", query, "{\"kind\":\"Domain\"}"));
+        assertNull(platform.argumentRejection("developer-hub", query, "{\"kind\":\"System\",\"name\":\"example\"}"));
+        assertNull(profile(DeveloperHubToolProfile.ID).argumentRejection("developer-hub", query, allComponents));
         String move = "{\"taskId\":\"id\",\"status\":\"%s\"}";
         assertNull(assign.argumentRejection("kaneo", "update_task_status", move.formatted("to-do")));
         for (String state : java.util.List.of("in-progress", "in-review", "done")) {

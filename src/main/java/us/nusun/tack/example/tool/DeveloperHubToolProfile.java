@@ -71,7 +71,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile.Builder delivery(String id) {
-        return addReads(ToolProfile.builder(id))
+        return addNamedCatalogRead(ToolProfile.builder(id)).allowTool(SERVER, TECHDOCS)
                 .mcpServer(scm.definition())
                 .allowTools(scm.id(), scm.deliveryReads())
                 .mcpServer(kaneo.definition())
@@ -124,19 +124,22 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
         return addCatalogRead(profile).allowTool(SERVER, TECHDOCS);
     }
 
-    // Assignment and contract review start from this mission's System, never a catalog-wide match.
+    // Delivery starts from the mission System. Domain and platform discovery remain available.
     ToolProfile.Builder addNamedCatalogRead(ToolProfile.Builder profile) {
         return addCatalogRead(profile).rejectToolArguments(SERVER, QUERY, arguments -> {
             try {
                 var query = mapper.readTree(arguments);
-                if (query != null && !query.path("name").asText("").isBlank()) {
+                if (query != null && (!query.path("name").asText("").isBlank()
+                        || List.of("domain", "resource", "template", "group").contains(
+                                query.path("kind").asText("").toLowerCase(java.util.Locale.ROOT)))) {
                     return null;
                 }
             } catch (JsonProcessingException ignored) {
                 // Return the same actionable guidance for an unreadable query.
             }
             return "Supply name. Start with kind System, this mission's exact System name and verbose=true. "
-                    + "Follow its hasPart refs by name. No matching Component means provisioning is pending.";
+                    + "Follow hasPart by name. No matching System means check this mission's repository and "
+                    + "activation before provisioning. Never choose another project by description.";
         });
     }
 

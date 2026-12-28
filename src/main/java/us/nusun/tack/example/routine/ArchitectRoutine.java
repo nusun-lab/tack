@@ -243,7 +243,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In Domain %s identify one System for the whole product. Map each API to the Component
                         that serves it. List callers separately. A client-only Component needs no draft. Use short unique lowercase names
-                        derived from the naming anchor (also for API and Component catalog names).
+                        derived from the product name in this mission's goal. For a new product use that
+                        lowercase name for systemName. Start by querying that exact System by name.
+                        Other Systems with similar goals belong to different teams. Do not adopt, modify
+                        or recreate them. If absent, check this product's own repository and activation.
                         Check the exact catalog entity, System PRs and existing repository before creation.
                         A pending task, existing repo or PR calls for reconciliation. Never repeat a submission
                         against unchanged state. If absent, fetch metadata and execute ONE native template:
