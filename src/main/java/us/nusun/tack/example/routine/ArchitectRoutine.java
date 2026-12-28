@@ -60,7 +60,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         "direct:architect-repository-architecture")
                 .subroutine("design", "Revisit decisions and maintain the System design.", "direct:architect-focus-design")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
-                        "direct:architect-focus-integration")
+                        "direct:architect-review")
                 .subroutine("implementation", "Execute assigned architecture-heavy engineering work.",
                         "direct:architect-focus-implementation")
                 .defaultLane("high-pass")
@@ -499,6 +499,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
+                .to("direct:architect-review")
+                .to("direct:architect-after-integration");
+
+        from("direct:architect-review")
+                .routeId("architect-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Resolve one review and its related wiring. Preserve exact selected SCM owner/repo/PR, linked Kaneo
                         work, head/base, mergeability, validation evidence, and any concrete blocker across selection,
@@ -506,8 +511,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
                 .to("direct:architect-integration")
-                .to("tack:thought-exit?name=architect-integration-focus")
-                .to("direct:architect-after-integration");
+                .to("tack:thought-exit?name=architect-integration-focus");
 
         from("direct:architect-after-integration")
                 .routeId("architect-after-integration")

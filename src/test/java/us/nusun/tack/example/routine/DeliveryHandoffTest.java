@@ -3,7 +3,10 @@ package us.nusun.tack.example.routine;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.model.Model;
+import us.nusun.tack.framework.routine.TackComponent;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.routine.ThoughtStack;
+import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -21,6 +24,45 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
+    @ParameterizedTest
+    @CsvSource({"documentation,po-focus-documentation", "integration,architect-integration"})
+    void standaloneGuideWorkHasItsOwnThoughtAndStopsAfterHandoff(String subroutine, String activity)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            var po = new ProductOwnerRoutine();
+            var architect = new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules");
+            boolean author = subroutine.equals("documentation");
+            var entry = (author ? po.routine() : architect.routine()).routeUri(subroutine);
+            context.addRoutes(author ? po : architect);
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !entry.equals("direct:" + route.getId())).toList());
+            try (var producer = context.createProducerTemplate()) {
+                context.addComponent("tack", new TackComponent(FrameworkFixtures.primitiveExecutor(
+                        FrameworkFixtures.projectionStore(), producer)));
+                context.addRoutes(new RouteBuilder() {
+                    public void configure() {
+                        from("direct:" + activity).process(exchange -> {
+                            var stack = exchange.getProperty(ThoughtStack.PROPERTY, ThoughtStack.class);
+                            exchange.setProperty("depthAtWork", stack.frames().size());
+                            exchange.setProperty("lastSuccessfulTools", List.of("gitea__pull_request_write"));
+                        });
+                    }
+                });
+                context.start();
+                var result = producer.request(entry, exchange -> {
+                    var seeded = FrameworkFixtures.exchangeWithRun(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A);
+                    for (var key : List.of("mission", "agentRun", "routine")) {
+                        exchange.setProperty(key, seeded.getProperty(key));
+                    }
+                });
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(1, result.getProperty("depthAtWork"));
+                assertTrue(result.getProperty(ThoughtStack.PROPERTY, ThoughtStack.class).frames().isEmpty());
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"gitea__pull_request_write,true", "github__create_pull_request,true",
             "github__update_pull_request,true", "gitea__pull_request_read,false", "sandbox_exec,false"})

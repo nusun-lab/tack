@@ -37,7 +37,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         "direct:example-software-team-product-owner")
                 .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-refine-epic")
                 .subroutine("experience", "Use the deployed product and assess a user journey.", "direct:po-focus-experience")
-                .subroutine("documentation", "Maintain the System user guide.", "direct:po-focus-documentation")
+                .subroutine("documentation", "Maintain the System user guide.", "direct:po-documentation-entry")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
                 .subroutine("defect-triage", "Validate QA defects and decide product priority.",
@@ -200,6 +200,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
                 .to("tack:thought-exit?name=po-defect-triage-focus");
+
+        from("direct:po-documentation-entry")
+                .routeId("po-documentation-entry")
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
+                        "Retain the System repository, verified behavior, guide corrections and submitted PR."))
+                .to("tack:thought-enter?name=po-guide&maxTokens=600")
+                .to("direct:po-focus-documentation")
+                .to("tack:thought-exit?name=po-guide");
 
         from("direct:po-focus-documentation")
                 .routeId("po-focus-documentation")

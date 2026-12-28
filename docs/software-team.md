@@ -39,6 +39,8 @@ For software delivery, the Director starts all five teammates at kickoff so QA c
 
 ## Using delivery waits
 
+For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
+
 Before the first Component attempt, the Architect follows integration writes with a publication check. After that attempt, the Architect selects publication explicitly for new API wiring or a missing contract version. Reviewing a handbook change can then lead straight back to design work. Every Component submission still requires verified pins for its provided and consumed APIs.
 
 After an implementation cycle or a wait, DEV checks for previously packaged work that now needs a release decision. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
