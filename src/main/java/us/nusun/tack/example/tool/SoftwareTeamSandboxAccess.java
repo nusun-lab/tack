@@ -22,18 +22,21 @@ public class SoftwareTeamSandboxAccess implements SandboxNetworkAccess {
     private final String registry;
     private final String registryAddress;
     private final String javaExecutable;
+    private final String nodeExecutable;
 
     public SoftwareTeamSandboxAccess(
             @ConfigProperty(name = "agent.software-team.application-hosts") String applications,
             @ConfigProperty(name = "agent.software-team.spectral-rules-url") String ruleset,
             @ConfigProperty(name = "agent.software-team.internal-registry") String registry,
             @ConfigProperty(name = "agent.software-team.registry-address") String registryAddress,
-            @ConfigProperty(name = "agent.software-team.java-executable") String javaExecutable) {
+            @ConfigProperty(name = "agent.software-team.java-executable") String javaExecutable,
+            @ConfigProperty(name = "agent.software-team.node-executable") String nodeExecutable) {
         this.applications = applications;
         this.ruleset = ruleset;
         this.registry = registry;
         this.registryAddress = registryAddress;
         this.javaExecutable = javaExecutable;
+        this.nodeExecutable = nodeExecutable;
     }
 
     @Override
@@ -42,6 +45,11 @@ public class SoftwareTeamSandboxAccess implements SandboxNetworkAccess {
         if (!applications.isBlank()) {
             rules.add(rule("lab_applications", "/usr/bin/curl", rest(applications, 443)
                     .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)));
+            // Playwright API requests originate in Node, including those made by a browser context.
+            if (!nodeExecutable.isBlank()) {
+                rules.add(rule("node_applications", nodeExecutable, rest(applications, 443)
+                        .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)));
+            }
             // The sandbox's headless browser uses the same HTTPS application scope.
             rules.add(rule("browser_applications", "/tmp/chromium", rest(applications, 443)
                     .setAccess(NetworkAccessPreset.NETWORK_ACCESS_PRESET_FULL)));

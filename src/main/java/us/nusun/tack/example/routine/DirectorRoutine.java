@@ -70,10 +70,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:director-focus-staffing")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:director-orientation")
-                    .filter(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
-                        .to("direct:director-focus-staffing")
-                    .end()
+                    .to("direct:director-check-progress")
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
@@ -117,6 +114,26 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .end()
                 .end();
 
+        from("direct:director-check-progress")
+                .routeId("director-check-progress")
+                .choice()
+                    .when(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
+                        .to("direct:director-orientation")
+                        .to("direct:director-focus-staffing")
+                    .otherwise()
+                        .to("direct:director-team-update")
+                .end();
+
+        from("direct:director-team-update")
+                .routeId("director-team-update")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Read the last few messages in the known channel for a new escalation or achievement.
+                        Check the current Epic only for a changed product decision, delivery milestone or
+                        acceptance. Keep the last recognition. If nothing material changed, stop after that
+                        check. Leave engineering handoffs to their owners.
+                        """))
+                .to("tack:act?id=director-team-update&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
@@ -126,9 +143,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Until DEV starts, check for an authored API PR or executable development work.
                         An existing deployed application with open delivery work requires both roles.
                         Use the known System and project directly. Skip global catalog and workspace lists.
-                        Once staffed, read only recent mission messages or the specific unresolved outcome.
-                        Check Kaneo for a new milestone or acceptance when relevant. Do not audit the board.
-                        Recognize useful results once. Avoid directing routine reviews and coding handoffs.
                         If unchanged, report the dependency and stop.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);

@@ -13,14 +13,29 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private static final String ROUTE_CHECKS = """
-            In OpenShell the application HTTPS Route is allowed for /usr/bin/curl and /tmp/chromium.
-            Write reusable API checks with curl. A Node runner may drive curl with child_process.execFile.
-            Direct Node fetch to a Route can fail even when curl works. If so, run the same cases
-            with curl and record the difference. Do not diagnose the proxy or weaken verification.
-            Use curl "$url" for GET. For a race, start two separate curl processes with timeouts
-            and distinct response files before waiting for either PID. Check both exit codes,
-            overlap, a single winner and final state. execFileSync in Promise.all is serial.
+    private static final String SYSTEM_CHECKS = """
+            Read docs/testing.md and tests/package.json in the System first. For the generated
+            Cucumber + TypeScript starter work in tests/. Reuse SystemWorld, named Playwright pages,
+            API client, fixtureId and reports. Put Gherkin in features/ and steps in step_definitions/.
+            Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
+            For older Systems use the existing suite and its documented command.
+            In OpenShell run npm ci once in tests/. For browser support install outside the repo:
+            npm install --prefix /sandbox/ui --no-audit --no-fund --ignore-scripts @sparticuz/chromium@158.0.1
+            Save the following as /sandbox/browser-env.sh, source it before each browser command:
+              export AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x
+              export CHROMIUM_PATH=$(node --input-type=module -e "import c from '/sandbox/ui/node_modules/@sparticuz/chromium/build/index.js'; console.log(await c.executablePath())")
+              export LD_LIBRARY_PATH="/tmp/al2023/lib:${LD_LIBRARY_PATH:-}"
+              export CHROMIUM_ARGS='["--no-zygote"]'
+            Run APP_URL=<web HTTPS Route> API_URL=<API HTTPS Route> npm test. For a browser-only
+            session error ERR_CERT_AUTHORITY_INVALID verify the OpenShell Sandbox CA first. Only then
+            append its SPKI pin to the arguments. Never disable certificate checking:
+              pin=$(openssl x509 -in /run/openshell-supervisor-ca/material/ca.crt -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64)
+              export CHROMIUM_ARGS=$(printf '["--no-zygote","--ignore-certificate-errors-spki-list=%s"]' "$pin")
+            Confirm the exact HTTPS endpoint with curl -fsS. If Node reports EACCES use curl to
+            isolate an access problem. Keep sandbox setup outside the committed suite.
+            Assert the response and changed visible state, including after reload. Collect page errors.
+            For concurrency submit independent requests before awaiting either. Check overlap, both
+            responses and final state. Synchronous calls wrapped in Promise.all remain serial.
             """;
 
     private final ScmMcpServer scm;
@@ -44,7 +59,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
                         .allowTool(scm.id(), "get_file_contents")
-                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + ROUTE_CHECKS + BrowserGuidance.JOURNEY)));
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + SYSTEM_CHECKS)));
     }
 
     private ToolProfile testRecords(ToolProfile.Builder builder) {
@@ -59,9 +74,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE
-                        + OpenShiftObservationToolProfile.RELEASE + ROUTE_CHECKS + BrowserGuidance.JOURNEY + """
-                        Implement the browser journey as an executable script. Provide a documented base URL
-                        option and local self-check. Derive selectors from served HTML or the current UI source.
+                        + OpenShiftObservationToolProfile.RELEASE + SYSTEM_CHECKS + """
+                        Exercise the real browser journey. Derive selectors from served HTML or the current UI source.
                         Match each claimed check to a real assertion. For a negative claim include a positive
                         control proving that the observation works. Test that bad input to the assertion fails.
                         Missing controls or skipped assertions must be reported as uncovered. Remove temporary

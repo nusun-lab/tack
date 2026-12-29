@@ -295,11 +295,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Confirm the selected Test and System repository before writing. Search by anchor
                         when needed. Verify kind System in catalog-info.yaml. If missing, name
                         the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
-                        Build one reusable black-box suite with a documented entry point, parameterized
-                        Routes, independent data, bounded waits and observable assertions. Start with
-                        fixture setup and executable offline self-checks, then add real cases from the
-                        reviewed contract and rendered controls. Run available checks now. Never guess
-                        paths or claim deployment coverage from a mock. Reuse existing suites and branches.
+                        Extend the generated testing foundation in place. Start with product-specific Gherkin,
+                        test data and reusable steps for the highest-risk journey. Run the local demo once
+                        and type-check product steps. Add live assertions as contracts and controls appear.
+                        Pending behavior can fail early. Report the exact gap and preserve the test for rerun.
+                        Do not count the demo, pending cases or starter mocks as passing product evidence.
+                        Reuse existing suites and branches. Keep the documented commands working.
                         Verify checkout and base, test, push and open or update the PR. Record the actual
                         command, result, PR and head on the Test. Move to in-review only for an open PR.
                         Hand off to Architect for review. Keep the Test open for integrated behavioral QA.
@@ -319,7 +320,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Pod, tekton.dev/v1 TaskRun, Maven pin or published contract. Check the current image
                         if a rollout intervened. Do not repeat repository discovery or inspect application
                         source before a check fails. Read UI selectors from the served page for browser work.
-                        Use a short reproducible script in /sandbox/qa and retain its results for recovery.
+                        Use product features in the System suite and retain the results for recovery.
                         Execute before further investigation. Save calls for recording evidence and status.
                         Apply only the checks below that belong to this Test.
                         For a single-service Test use only its own service. Exercise both real services for

@@ -71,8 +71,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             not active work. The investment review follows acceptance automatically.
                             - defect-triage: a QA-created planned defect needs product validation, Epic association,
                               priority, or rejection with clarified test intent.
-                            - experience: use the deployed product yourself as soon as a real journey is
-                              available. Return after material UI changes. Do this before acceptance.
+                            - experience: try a deployed slice when a user could encounter it. An in-review UI
+                              or browser defect warrants trying it yourself before waiting on a fix.
+                              Revisit material changes. Use what you learn for Next and the guide.
                             - documentation: publish or correct the user guide when a real user journey changes.
                               Batch related changes. Reuse the open PR. Check its integration.
                             - acceptance: review a to-do or in-progress Epic when required children are done.
@@ -125,8 +126,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         changed dependency or recent question. Look up child relations for a missing
                         handoff only. Never repeat discovery while these identifiers work.
                         When the first engineering Story starts, choose refine-epic to activate the Epic.
-                        Check newly deployed Stories for a usable Route. If product behavior is available,
-                        name a journey to try or a guide update. If no other work can advance, record
+                        A deployed slice, in-review UI Story or QA browser finding is a reason to try the
+                        product now. Identify the journey and choose experience even with an open Defect.
+                        Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
                         the pending dependency and stop. When ready, route to Epic acceptance.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
@@ -166,10 +168,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         on the existing task, verify the label, and retain its ticket. For a label lookup that reports
                         Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
                         Check the known ticket or title even when an epic-filtered query is empty.
-                        Promote product-ready planned Epics to to-do independently of delivery preparation. Activate within the shallow active
-                        set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
-                        capacity permits. A single Epic with a working team has capacity even during provider work.
-                        Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
+                        Promote the single current, product-ready Epic to to-do. Activate it when its
+                        first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
+                        outlook while required delivery remains open. Resolve a reopened gap first.
                         Leave Defect edits to defect-triage. A confirmed blocker still planned needs
                         that handoff even if the Epic already documents it. PM owns Story decomposition.
                         """))
@@ -190,8 +191,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         value. Distinguish this working milestone from market readiness. Keep future
                         possibilities separate from required delivery. Keep a single coherent outcome together in one Epic, including its
                         failure paths, UI and supporting services. Split only independently valuable outcomes.
-                        Treat documentation and evidence as delivery responsibilities. Avoid separate Epics
-                        for them. Record the initial product assumptions that need validation with a user. Decide all authority
+                        Keep handbook and test evidence as acceptance responsibilities on this Epic. Name
+                        the owners explicitly. PO writes the user guide, ARCH the maintainer guide, PM the
+                        System index and QA the System tests. Leave these out of Component decomposition.
+                        Record initial product assumptions that need validation with a user. Decide all authority
                         and identity rules now before moving to to-do. Walk each actor through the first use,
                         a mistake, recovery and return. Decide what each can observe and change at each step.
                         For each privileged action give an ordinary participant everything shared for entry.

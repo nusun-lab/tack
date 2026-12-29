@@ -130,24 +130,16 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Current team contacts:
                         ${header.pmRoster}
 
-                        Reuse the verified project and repository map. Read the Kaneo queue before team-chat status.
-                        Keep Epic-to-Story coverage and owner IDs. After planning, refresh get_task_relations on
-                        the active Epic and check its latest PO feedback for uncovered changes to acceptance.
-                        A new requirement or confirmed gap outside open Stories needs planning even if the
-                        original Story is done. Check the dependency blocking the next assignment. If unchanged,
-                        report that dependency and stop. Leave Test progress and closure to QA.
-                        For new scope report coverage by behavior including planned Stories.
-                        Identify missing backend or UI Stories even if no provider is available. Tests do not fill this gap.
-                        Verify the Story label, assignee and status on the board. Treat chat requests as leads and
-                        take the actual assignment from Kaneo. Leave Epic stewardship with the Product Owner.
-                        For a ready behavior Story with unknown ownership, pair the System's catalog Component ref
-                        with its annotated repository. Match providesApis for contract-driven work. An API entity identifies
-                        the contract source.
-                        Report one concrete delivery or onboarding target. When the active roster has changed,
-                        verify the new teammates in the current channel before assuming they have access.
+                        Check the specific pending Story, Epic change or blocker. Reuse the verified
+                        project, channel, owner IDs and repository map. Compare the active contacts with
+                        your last verified onboarding. A new contact needs onboarding.
+                        Check child relations only for a changed acceptance target or a delivery gap.
+                        Report one next action. A missing behavior Story needs planning. A planned Story
+                        awaiting a Component needs flow to check that Component and assign when ready.
+                        Leave Test status to QA. Stop when the relevant dependency is unchanged.
                         """ + engineeringIdentities))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:pm-focus-bootstrap")
                 .routeId("pm-focus-bootstrap")
@@ -318,19 +310,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         per Story. Put edge cases with their behavior. Use independent browser sessions
                         to demonstrate multiple users. Require specific engines only for an explicit
                         compatibility goal. Verify the team's available test environment first.
-                         Avoid additional CRUD, roles, security
-                        or admin features beyond mission scope. PO and ARCH maintain their System guides
-                        independently. Developer Stories own product code, not those guides. Name the owning Component and
+                        Keep additional roles and admin features out unless required. Even a required
+                        handbook is System documentation. PO owns product.md, ARCH owns architecture.md
+                        and you own navigation and project basics. Ask the appropriate author for missing
+                        guidance. Only executable product changes such as an in-app help link belong
+                        in a Component Story. Name the owning Component and
                         distinguish the smallest usable journey from later refinements. Revisit boundaries
                         and dependencies after technical findings. Reuse overlapping work and preserve
                         completed history. Include browser behavior, cross-service tests, concurrency
                         and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
-                        Walk a real user journey before deciding the split. Separate independently demonstrable
-                        behavior, even within one Component. Avoid one catch-all ticket per repository.
-                        Each Story needs one owning Component. A single
-                        coherent service change can cover several related operations and failure cases.
-                        System docs, QA and provisioning need no engineering Stories. Use the actual API
+                        Each Story needs one owning Component. Use the actual API
                         owner for service behavior and the consumer for UI. An API repo is never a Component.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
                         in-progress Epic when the contracts and owning repository are ready.

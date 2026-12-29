@@ -222,8 +222,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         currently verified topology, a request from client to provider, ownership and
                         failure paths, tradeoffs and how the contract evolves. Use the known contract and
                         wiring. Keep research bounded. Integrate your own page via normal review.
-                        Maintain docs/architecture.md in the System. Inspect deployed or integrated
-                        boundaries and data flows. Record decisions and alternatives with actual tradeoffs.
+                        Include concise maintainer instructions for the actual build, deployment, recovery
+                        and testing paths. Link the integrated System tests and verify references.
                         Consider reliability, operability and latency. Explain failure recovery, compatibility
                         and migration for real state or interface changes. Be explicit about unhandled
                         failures. Run a small local experiment when it can resolve a material uncertainty.
