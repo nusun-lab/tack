@@ -71,10 +71,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               A starter's expected example responses are never grounds for a Defect.
                               Confirm a discrepancy in delivered behavior first. A planned Story or an in-flight
                               contract amendment is a dependency. Never duplicate it as a Defect.
-                            - test-review: reconcile a Test awaiting closure, PR merge, review feedback or revision.
+                            - test-review: reconcile a Test awaiting closure, PR merge or a review decision.
                               You own this even when a teammate says the PO or Architect must close your Test.
-                            - foundation: prioritize a missing or incomplete System suite once Epic intent
-                              and System repo exist. Author while contracts or implementation are pending.
+                            - foundation: fix any changes requested on your System PR first. You are the
+                              author. ARCH reviews and merges. Waiting for the reviewer to edit your branch
+                              would strand it. Also use this for missing coverage before implementation.
                               Choose this to publish required reruns that exist only in your sandbox.
                             - test-engineering: run available black-box checks or explore changed behavior.
                               Run Final verification after all required Stories are done and deployed.
@@ -154,8 +155,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find the assigned Epic assessment. If only Final verification is pending, the
-                        assessment is done or its PR is under review, report NOOP. Otherwise claim
+                        Find the assigned Test. Requested changes on a QA PR are actionable now.
+                        Read the feedback and current head, return the Test to in-progress and report
+                        the correction needed on that same PR. If only Final verification is pending,
+                        the assessment is done or the reviewer alone owes a decision, report NOOP. Otherwise claim
                         the assessment for writing tests now and retain the verified System
                         repository if known. Authoring can look it up when still unknown.
                         Identify available criteria, fixtures, reviewed paths and any open test PR. Report
@@ -219,13 +222,21 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Did work selection verify actionable in-progress Test work and its Epic context? The next
-                        activity can verify current runtime and source, execute behavior checks, or author missing
-                        automation. Answer yes when either execution or useful authoring can proceed.
+                        Choose the next step for the selected in-progress Test and Epic.
+                        - revise: your automation PR needs a correction. Fix it before checking deployment.
+                        - release: check the deployment for behavioral execution or new automation.
+                        - none: no actionable Test was selected.
                         """))
-                .to("tack:decide?id=qa-has-test-work&lane=low-pass")
-                .filter(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("yes"))
-                    .to("direct:qa-check-release")
+                .to("tack:decide?id=qa-next-test-step&lane=low-pass&choices=revise,release,none")
+                .to("direct:qa-after-selection");
+
+        from("direct:qa-after-selection")
+                .routeId("qa-after-selection")
+                .choice()
+                    .when(exchangeProperty("decision.qa-next-test-step.result").isEqualTo("revise"))
+                        .to("direct:qa-author-coverage")
+                    .when(exchangeProperty("decision.qa-next-test-step.result").isEqualTo("release"))
+                        .to("direct:qa-check-release")
                 .end();
 
         from("direct:qa-check-release")
@@ -264,13 +275,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         - execute: the selected behavior can be exercised on the live implementation.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
-                        - author: automation for a specific required behavior is missing.
+                        - author: required coverage is missing or your open test PR needs a correction.
+                          Feedback for you takes priority even when live testing is blocked.
                         - build-failed: a named implementation PipelineRun has a failed build step.
                           A behavioral FAIL belongs to defect-feedback or retest.
                         - rolling: required build or rollout still in progress. A matching ready
                           Pod means rollout is complete, even when tests have not run.
                         - blocked: a concrete prerequisite prevents execution, such as starter-only
-                          behavior or an open required PR. Name the missing prerequisite.
+                          behavior or a PR awaiting someone else's action. Name the missing prerequisite.
                         """))
                 .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=execute,build-failed,author,rolling,blocked");
 
@@ -309,7 +321,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Match the System name and kind in catalog-info.yaml to the mission's provisioning
                         receipt. A similar project's tests belong to that project. If missing, name
                         the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
-                        Extend the System suite in place. With the generated foundation, run the demo
+                        On requested changes, fetch your existing PR head, correct the cited problem,
+                        verify it and push to the same branch. Report the replacement head for review.
+                        Otherwise extend the System suite in place. With the generated foundation, run the demo
                         once, write product Gherkin for the highest-risk journey and type-check its steps.
                         For an older System without a suite, start with one runnable product check.
                         Add live assertions as contracts and controls appear.
@@ -499,8 +513,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-wait-review")
                 .routeId("qa-wait-review")
                 .choice()
-                    .when(exchangeProperty("decision.qa-has-test-work.result").isEqualTo("no"))
-                        .removeProperty("decision.qa-has-test-work.result")
+                    .when(exchangeProperty("decision.qa-next-test-step.result").isEqualTo("none"))
+                        .removeProperty("decision.qa-next-test-step.result")
                         .to("direct:qa-focus-test-planning")
                     .when(exchangeProperty("act.qa-author-coverage.outcome").isNotNull())
                         .removeProperty("act.qa-author-coverage.outcome")

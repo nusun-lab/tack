@@ -278,6 +278,33 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"revise,author", "release,inspect", "none,unchanged"})
+    void requestedTestRevisionsUseTheExistingAuthoringPathBeforeCheckingDeployment(String step, String target)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-after-selection")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-author-coverage").setBody(constant("author"));
+                    from("direct:qa-check-release").setBody(constant("inspect"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:qa-after-selection", exchange -> {
+                    exchange.getMessage().setBody("unchanged");
+                    exchange.setProperty("decision.qa-next-test-step.result", step);
+                });
+                assertFalse(result.isFailed());
+                assertEquals(target, result.getMessage().getBody());
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"execute,behavior", "build-failed,feedback", "author,coverage"})
     void onlyReadyReleasesProceedToExecution(String state, String target) throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -298,6 +325,44 @@ class DeliveryHandoffTest {
                         exchange.setProperty("decision.qa-release-ready.result", state));
                 assertFalse(result.isFailed());
                 assertEquals(target, result.getMessage().getBody());
+            }
+        }
+    }
+
+    @Test
+    void checksPrivateChannelAgainWhenDeferredTeammatesJoinThisMission() throws Exception {
+        var runs = new AgentRunStore();
+        var pm = new AgentRun("pm", "here", "director", new AgentRunRequest("pm", ProjectManagerRoutine.ID, Map.of()));
+        runs.putRun(pm);
+        var dev = new AgentRunRequest("dev", ApplicationDeveloperRoutine.ID, Map.of());
+        var account = new PersonaAccounts.Account() {
+            public Optional<String> email() { return Optional.empty(); }
+            public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
+        };
+        var checks = new java.util.ArrayList<Integer>();
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account), runs));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("pm-check-arrivals")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:pm-focus-onboarding").process(e -> checks.add(runs.runsByMission("here").size()));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var exchange = producer.send("direct:pm-check-arrivals", e -> e.setProperty("agentRun", pm));
+                assertTrue(checks.isEmpty());
+                exchange.setProperty("act.pm-bootstrap.outcome", "SUCCEEDED");
+                producer.send("direct:pm-check-arrivals", exchange);
+                runs.putRun(new AgentRun("outside", "other", "director", dev));
+                producer.send("direct:pm-check-arrivals", exchange);
+                assertEquals(List.of(1), checks);
+                runs.putRun(new AgentRun("new", "here", "director", dev));
+                producer.send("direct:pm-check-arrivals", exchange);
+                producer.send("direct:pm-check-arrivals", exchange);
+                assertEquals(List.of(1, 2), checks);
             }
         }
     }

@@ -71,11 +71,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-root&maxTokens=850")
                 .to("direct:pm-bootstrap")
-                .filter(exchangeProperty("act.pm-bootstrap.outcome").isEqualTo("SUCCEEDED"))
-                    .to("direct:pm-focus-onboarding")
-                .end()
                 .setProperty("decision.project-manager-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.project-manager-mission-complete.result").isNotEqualTo("yes"))
+                    .to("direct:pm-check-arrivals")
                     .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Current active team
@@ -176,6 +174,21 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .removeHeader("pmRoster")
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
+
+        // New admissions can arrive after kickoff. Check channel membership once per
+        // new batch, including replacements, without polling Mattermost on every tick.
+        from("direct:pm-check-arrivals")
+                .routeId("pm-check-arrivals")
+                .filter(exchangeProperty("act.pm-bootstrap.outcome").isEqualTo("SUCCEEDED"))
+                    .process(exchange -> {
+                        var current = exchange.getProperty("agentRun", AgentRun.class);
+                        exchange.setProperty("pmAdmissions", runs.runsByMission(current.missionId()).size());
+                    })
+                    .filter(exchangeProperty("pmAdmissions").isNotEqualTo(exchangeProperty("pmAdmissionsChecked")))
+                        .setProperty("pmAdmissionsChecked", exchangeProperty("pmAdmissions"))
+                        .to("direct:pm-focus-onboarding")
+                    .end()
+                .end();
 
         from("direct:pm-focus-onboarding")
                 .routeId("pm-focus-onboarding")
