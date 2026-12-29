@@ -217,36 +217,30 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"gitea__pull_request_write,true,,true", "github__merge_pull_request,true,,true",
-            "gitea__pull_request_write,false,,false", "gitea__pull_request_read,true,,false",
-            "gitea__pull_request_write,true,SUCCEEDED,false", "github__merge_pull_request,true,NOOP,false",
-            "gitea__pull_request_write,true,FAILED,false"})
-    void publicationShortcutRequiresContractWorkBeforeFirstComponentAttempt(
-            String tool, boolean authored, String outcome, boolean check)
+    @CsvSource({"gitea__pull_request_write", "github__merge_pull_request"})
+    void integratingDocumentationWhileAnApiAwaitsReviewDoesNotStartPublication(String tool)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !route.getId().equals("architect-after-integration")).toList());
+                    .filter(route -> !route.getId().equals("architect-focus-integration")).toList());
+            var steps = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:architect-focus-publication").setProperty("reconciled", constant(true));
+                    from("direct:architect-review").process(e -> {
+                        steps.add("review");
+                        e.setProperty("lastSuccessfulTools", List.of(tool));
+                    });
+                    from("direct:architect-focus-publication").process(e -> steps.add("publication"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var result = producer.request("direct:architect-after-integration", exchange -> {
-                    exchange.setProperty("lastSuccessfulTools", List.of(tool));
-                    if (authored) {
-                        exchange.setProperty("act.architect-contract.outcome", "SUCCEEDED");
-                    }
-                    if (outcome != null) {
-                        exchange.setProperty("act.architect-provider.outcome", outcome);
-                    }
-                });
+                var result = producer.request("direct:architect-focus-integration",
+                        e -> e.setProperty("act.architect-contract.outcome", "SUCCEEDED"));
                 assertFalse(result.isFailed());
-                assertEquals(check, result.getProperty("reconciled", false, Boolean.class));
+                assertEquals(List.of("review"), steps);
             }
         }
     }

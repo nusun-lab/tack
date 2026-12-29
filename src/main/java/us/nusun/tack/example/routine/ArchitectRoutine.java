@@ -404,8 +404,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        First check the API PR and System API wiring. If only a scaffold exists, return immediately
-                        with next focus contract. Open wiring needs integration before any pipeline search.
+                        Read-only verification. Check the API PR first. An open authored PR ends this
+                        check immediately. Report its head and missing review or integration. An empty
+                        draft needs contract work. Open System wiring needs integration after API merge.
+                        Never use the shell to change Git or call the SCM write API here. Only integration
+                        merges PRs. Only the Registry comparison below needs a shell.
                         Find the next missing provider in this System. Check actual kind: Component entities and
                         System Component wiring. Skip established providers. If all exist, return their service
                         repositories and open PRs immediately. Never count an API repo as a Component.
@@ -564,8 +567,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
-                .to("direct:architect-review")
-                .to("direct:architect-after-integration");
+                // A PR write can be a comment, docs or tests. Only the next focus knows
+                // whether a reviewed API and its wiring are both on the default branch.
+                .to("direct:architect-review");
 
         from("direct:architect-review")
                 .routeId("architect-review")
@@ -580,17 +584,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
                 .to("direct:architect-integration")
                 .to("tack:thought-exit?name=architect-integration-focus");
-
-        from("direct:architect-after-integration")
-                .routeId("architect-after-integration")
-                // Fast path to the first Component. Later writes include tests, docs and application PRs.
-                .filter(exchange -> exchange.getProperty("act.architect-contract.outcome") != null
-                        && exchange.getProperty("act.architect-provider.outcome") == null
-                        && exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && tools.stream().anyMatch(tool -> tool.toString().equals("gitea__pull_request_write")
-                                || tool.toString().equals("github__merge_pull_request")))
-                    .to("direct:architect-focus-publication")
-                .end();
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
