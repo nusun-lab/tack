@@ -137,10 +137,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Check each missing role independently. Read this mission's channel and project
-                        once, including planned work. Use the team's provisioning and review receipts.
-                        If necessary list open PRs once in an exact API repository named there.
-                        A missing receipt means unknown. Leave branch investigation to the engineers.
+                        Read the latest messages in this mission's private channel and check its Kaneo Epic.
+                        Report the team's latest System handoff, Epic and independent review request.
+                        Each fresh receipt supersedes an earlier absence. The Architect's message with
+                        the PR and head is sufficient to staff a reviewer. Engineers verify the source.
                         QA's first job is WRITING tests. A nonempty System repository and acceptance
                         scenarios in the Epic are sufficient, even with zero Stories and no endpoints.
                         DEV's first job can be independent review. Look for an authored contract PR
@@ -148,7 +148,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Planned, unassigned Stories and an empty API draft are not executable.
                         Report the evidence or the missing prerequisite for each uncovered role and stop.
                         """))
-                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")

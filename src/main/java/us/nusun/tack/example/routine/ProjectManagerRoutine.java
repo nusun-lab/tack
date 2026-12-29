@@ -143,7 +143,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Leave Test status to QA. Stop when the relevant dependency is unchanged.
                         """ + engineeringIdentities))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
+                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:pm-focus-bootstrap")
                 .routeId("pm-focus-bootstrap")

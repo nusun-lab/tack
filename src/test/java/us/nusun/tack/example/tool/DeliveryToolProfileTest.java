@@ -25,15 +25,21 @@ class DeliveryToolProfileTest {
     void staffingFindsTestAndReviewWorkWithoutInspectingImplementation() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {
-            var staffing = new WorkspaceReadonlyToolProfile(kaneo, provider, chat, observer, hub).toolProfiles().stream()
-                    .filter(p -> WorkspaceReadonlyToolProfile.STAFFING_ID.equals(p.id())).findFirst().orElseThrow();
+            var profiles = new WorkspaceReadonlyToolProfile(kaneo, provider, chat, observer, hub).toolProfiles();
+            var staffing = profiles.stream()
+                    .filter(p -> WorkspaceReadonlyToolProfile.STATUS_ID.equals(p.id())).findFirst().orElseThrow();
             assertTrue(staffing.allowsTool("kaneo", "get_task"));
+            assertTrue(staffing.allowsTool("mattermost", "get_channel_messages"));
             assertFalse(staffing.allowsTool(provider.id(), provider == github ? "search_repositories" : "search_repos"));
-            assertTrue(staffing.allowsTool(provider.id(), "list_pull_requests"));
+            assertFalse(staffing.allowsTool(provider.id(), "list_pull_requests"));
             assertFalse(staffing.allowsTool(provider.id(), "pull_request_read"));
             assertFalse(staffing.allowsTool(provider.id(), "get_file_contents"));
             assertFalse(staffing.allowsTool(provider.id(), "get_repository_tree"));
             assertFalse(staffing.allowsTool("kaneo", "update_task_status"));
+            var planning = profiles.stream()
+                    .filter(p -> WorkspaceReadonlyToolProfile.PLANNING_ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(planning.allowsTool(provider.id(), "list_pull_requests"));
+            assertTrue(planning.allowsTool(provider.id(), "pull_request_read"));
         }
     }
 

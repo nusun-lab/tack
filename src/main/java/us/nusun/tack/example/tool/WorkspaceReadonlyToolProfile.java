@@ -11,7 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
-    public static final String STAFFING_ID = "team-staffing";
+    public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -39,8 +39,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
                 developerReview(), teamStatus(STATUS_ID).build(),
-                teamStatus(STAFFING_ID).mcpServer(scm.definition())
-                        .allowTool(scm.id(), "list_pull_requests").build());
+                teamStatus(PLANNING_ID).mcpServer(scm.definition())
+                        .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
 
     private ToolProfile.Builder teamStatus(String id) {
