@@ -18,6 +18,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import us.nusun.tack.framework.profiler.PassMetrics;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.tool.McpServerDefinition;
@@ -53,13 +54,17 @@ public class McpClientFactory {
     private boolean closed;
 
     public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile) {
+        return toolProvidersFor(persona, profile, null);
+    }
+
+    public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile, PassMetrics metrics) {
         if (profile == null || profile.none()) {
             return List.of();
         }
         return profile.policies().values().stream()
                 .map(ToolProfile.ServerPolicy::connection)
                 .filter(Objects::nonNull)
-                .map(server -> toolProvider(persona, profile, server))
+                .map(server -> toolProvider(persona, profile, server, metrics))
                 .flatMap(Stream::ofNullable)
                 .toList();
     }
@@ -76,7 +81,7 @@ public class McpClientFactory {
         return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, request, context);
     }
 
-    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server) {
+    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server, PassMetrics metrics) {
         CachedMcpConnection connection = cachedConnection(persona, profile, server);
         if (connection == null) {
             return null;
@@ -92,7 +97,7 @@ public class McpClientFactory {
                         server.id(), persona.id(), profile.id(), rootMessage(unavailable));
                 return ToolProviderResult.builder().build();
             }
-            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens).provideTools(request);
+            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens, metrics).provideTools(request);
         };
     }
 

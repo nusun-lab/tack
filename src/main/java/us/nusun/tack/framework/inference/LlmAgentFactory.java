@@ -3,6 +3,7 @@ package us.nusun.tack.framework.inference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.http.client.jdk.JdkHttpClient;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
+import dev.langchain4j.service.tool.ToolService;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.model.TokenCountEstimator;
 import dev.langchain4j.model.chat.ChatModel;
@@ -21,6 +22,7 @@ import org.apache.camel.component.langchain4j.agent.api.CompositeToolProvider;
 import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import us.nusun.tack.framework.profiler.PassMetrics;
 import us.nusun.tack.framework.inference.lane.EffectiveLaneSettings;
 import us.nusun.tack.framework.inference.lane.LaneConfiguration;
 import us.nusun.tack.framework.inference.lane.ModelConfiguration;
@@ -171,8 +173,18 @@ public class LlmAgentFactory {
                     : null;
             LlmJobEnvelope job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
             ResponseFormat responseFormat = providerFormat(exchange, invocation, job);
+            PassMetrics metrics = PassMetrics.on(exchange);
+            List<Object> customTools = new ArrayList<>();
             AgentConfiguration configuration = new AgentConfiguration().withChatModel(lane.model())
                     .withAiServicesCustomizer(builder -> {
+                        if (metrics != null) {
+                            metrics.listen(builder);
+                            if (!customTools.isEmpty()) {
+                                builder.tools(customTools.stream().flatMap(tool -> ToolService.findTools(tool).stream())
+                                        .map(tool -> metrics.instrument(SANDBOX_EXEC_TOOL.equals(tool.name())
+                                                ? SANDBOX_TOOL_SERVER : "framework", tool)).toList());
+                            }
+                        }
                         AtomicBoolean firstRequest = new AtomicBoolean(true);
                         builder.chatRequestTransformer(request -> {
                             boolean initial = firstRequest.getAndSet(false);
@@ -202,7 +214,10 @@ public class LlmAgentFactory {
                     });
             List<ToolProvider> mcpTools = List.of();
             if (passType == LlmPassType.ACTION) {
-                configuration.withHallucinatedToolNameStrategy(ToolErrorFeedback::unavailableTool)
+                configuration.withHallucinatedToolNameStrategy(request -> {
+                            if (metrics != null) metrics.rejected("unknown");
+                            return ToolErrorFeedback.unavailableTool(request);
+                        })
                         .withToolArgumentsErrorHandler(ToolErrorFeedback::arguments)
                         .withToolExecutionErrorHandler(ToolErrorFeedback::execution);
                 ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
@@ -220,8 +235,8 @@ public class LlmAgentFactory {
                     throw new IllegalStateException("No personaId on exchange for tool-capable LLM pass");
                 }
                 var persona = personas.getRequired(personaId);
-                mcpTools = mcpClientFactory.toolProvidersFor(persona, profile);
-                List<Object> customTools = new ArrayList<>();
+                mcpTools = metrics == null ? mcpClientFactory.toolProvidersFor(persona, profile)
+                        : mcpClientFactory.toolProvidersFor(persona, profile, metrics);
                 String missionId = invocation.missionId();
                 if (!blank(missionId)) {
                     Integer capacityMaximum = invocation.capacityMaximum();
@@ -239,7 +254,7 @@ public class LlmAgentFactory {
                                 personaId, missionId);
                     }
                 }
-                if (!customTools.isEmpty()) {
+                if (metrics == null && !customTools.isEmpty()) {
                     configuration.withCustomTools(customTools);
                 }
             }
@@ -249,7 +264,7 @@ public class LlmAgentFactory {
             }
             List<ToolProvider> invocationTools = mcpTools;
             return (body, tools) -> {
-                var result = agent.chat(body, combineTools(tools, invocationTools));
+                var result = agent.chat(body, combineTools(metrics == null ? tools : metrics.routeTools(tools), invocationTools));
                 diagnostics.capture(result);
                 return result;
             };

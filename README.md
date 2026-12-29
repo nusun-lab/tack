@@ -19,6 +19,7 @@ With Tack running, open the [workspace dashboard](http://localhost:8080/workspac
 | --- | --- |
 | Define personas, routines, tool profiles, or inference lanes | [Authoring a Tack application](docs/authoring.md) |
 | Configure the runtime or use the workspace HTTP API | [Runtime configuration](docs/configuration.md) |
+| Compare step costs, decisions, tool failures and sleep time | [Execution profiler](docs/execution-profiler.md) |
 | Understand model and lane settings | [Model sampling](docs/model-sampling.md) |
 | Enable sandbox execution and diagnose admission failures | [OpenShell persona sandboxes](docs/openshell-sandboxes.md) |
 | Understand scheduling, memory, and runtime boundaries | [Architecture](docs/architecture.md) |

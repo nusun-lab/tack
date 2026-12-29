@@ -141,6 +141,8 @@
     @media (max-width: 1100px) { .hero, .tool-grid, .agent-run-detail-layout { grid-template-columns:1fr; } }
     @media (max-width: 900px) { .topbar, .agent-run-browser, .inventory-grid { grid-template-columns:1fr; display:grid; } .agent-run-rail { position:static; max-height:none; } .counts { grid-template-columns:repeat(2,minmax(0,1fr)); } .kv { grid-template-columns:1fr; } header { position:static; } nav { justify-content:flex-start; } }
   </style>
+  <link rel="stylesheet" href="/profiler.css">
+  <script src="/profiler.js" defer></script>
 </head>
 <body>
   <header>
@@ -154,6 +156,7 @@
       </div>
       <nav aria-label="Workspace navigation">
         <a href="#projections-section">projections</a>
+        <a href="#profiler">profiler</a>
         <a href="#personas-routines-section">personas/routines</a>
         <a href="#inference-infra-section">inference infra</a>
         <a href="#tools-section">tools</a>
@@ -180,6 +183,29 @@
     <section class="wide" id="projections-section">
       <h2>Projections</h2>
       <div id="projections" class="stack">Loading...</div>
+    </section>
+
+    <section class="wide" id="profiler" aria-labelledby="profiler-title">
+      <div class="pf-head">
+        <div><h2 id="profiler-title">Execution profiler</h2><span id="pf-state" class="muted" role="status">Waiting for measurements</span></div>
+        <div class="row">
+          <select id="pf-persona" aria-label="Filter by persona"><option value="">All personas</option></select>
+          <select id="pf-routine" aria-label="Filter by routine"><option value="">All routines</option></select>
+          <select id="pf-window" aria-label="Observation window">
+            <option value="process">Since startup</option>
+            <option value="session">Since opening</option>
+          </select>
+          <button id="pf-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="pf-tabs" class="row" role="group" aria-label="Profiler views">
+        <button data-tab="overview" aria-pressed="true">Overview</button>
+        <button data-tab="steps">Steps</button>
+        <button data-tab="profiles">Tool profiles</button>
+        <button data-tab="tools">Tools</button>
+        <button data-tab="timeline">Timeline</button>
+      </div>
+      <div id="pf-view"></div>
     </section>
 
     <section class="wide" id="personas-routines-section">

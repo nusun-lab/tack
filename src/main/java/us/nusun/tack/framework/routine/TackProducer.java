@@ -16,6 +16,18 @@ public class TackProducer extends DefaultProducer {
     @Override
     public void process(Exchange exchange) throws Exception {
         String operation = requiredOperation();
+        long started = System.nanoTime();
+        boolean completed = false;
+        try {
+            execute(exchange, operation);
+            completed = !exchange.isFailed();
+        } finally {
+            String id = operation.startsWith("thought-") ? endpoint.getName() : endpoint.getId();
+            executor.recordExecution(exchange, operation, id, System.nanoTime() - started, completed);
+        }
+    }
+
+    private void execute(Exchange exchange, String operation) throws Exception {
         switch (operation) {
             case "act" -> executor.act(exchange, new PrimitiveExecutor.ActRequest(
                     requiredParameter("id", endpoint.getId(), operation),

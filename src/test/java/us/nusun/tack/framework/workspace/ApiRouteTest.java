@@ -190,6 +190,7 @@ class ApiRouteTest {
     private static void bindApiDependencies(DefaultCamelContext context) {
         context.getRegistry().bind("resetService", new TestResetService());
         context.getRegistry().bind("workspaceViewService", new TestWorkspaceViewService());
+        context.getRegistry().bind("profileView", new TestWorkspaceViewService());
     }
 
     public static final class TestResetService {

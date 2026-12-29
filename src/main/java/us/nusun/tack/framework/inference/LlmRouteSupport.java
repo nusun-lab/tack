@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.memory.ChatMemory;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.apache.camel.Body;
 import org.apache.camel.Exchange;
 import org.apache.camel.ExchangeProperty;
@@ -15,6 +16,7 @@ import org.apache.camel.component.kafka.KafkaConstants;
 import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
 import org.apache.camel.component.langchain4j.agent.api.AiAgentBody;
 import org.jboss.logging.Logger;
+import us.nusun.tack.framework.profiler.ExecutionProfiler;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.run.AgentRunProjectionManager;
 
@@ -44,6 +46,7 @@ public class LlmRouteSupport {
         EmptyAgentResponseException(String message) { super(message); }
     }
 
+    @Inject ExecutionProfiler profiler;
     private final ObjectMapper objectMapper;
     private final InFlightReplyManager inFlightReplyManager;
     private final LlmDeadLetterFactory deadLetterFactory;
@@ -118,6 +121,7 @@ public class LlmRouteSupport {
         }
         Instant requestedAt = job.requestedAt();
         Long queueMs = requestedAt == null ? null : Math.max(0, Duration.between(requestedAt, Instant.now()).toMillis());
+        if (profiler != null) profiler.claimed(exchange, job, queueMs);
         LOG.infof("LLM execution started: %s queueMs=%s", workerContext(exchange), queueMs);
         return true;
     }

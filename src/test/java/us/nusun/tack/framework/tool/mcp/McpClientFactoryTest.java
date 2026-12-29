@@ -11,7 +11,10 @@ import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderRequest;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import us.nusun.tack.framework.profiler.PassMetrics;
 import us.nusun.tack.framework.tool.McpServerDefinition;
 import us.nusun.tack.framework.persona.Persona;
 import us.nusun.tack.framework.tool.ToolProfile;
@@ -156,6 +159,40 @@ class McpClientFactoryTest {
         assertEquals("ok", factory.executeTool(actor, profile, "mcp", "run", accepted).resultText());
         assertEquals(1, factory.attempts.get());
         factory.closeCachedClients();
+    }
+
+    @Test
+    void profileCountsNativeExecutionOnceAndSeparatesPolicyRejectionsFromFailures() {
+        var registry = new SimpleMeterRegistry();
+        var profile = ToolProfile.builder("review")
+                .mcpServer(McpServerDefinition.builder("scm").url("http://mcp.example").build())
+                .allowTool("scm", "allowed_tool")
+                .rejectToolArguments("scm", "allowed_tool", args -> "{}".equals(args) ? "missing input" : null)
+                .build();
+        var metrics = new PassMetrics(registry, Tags.empty(), Tags.of("profile", profile.id()));
+        var calls = new AtomicInteger();
+        var client = new FakeMcpClient() {
+            @Override public ToolExecutionResult executeTool(ToolExecutionRequest request) {
+                boolean error = calls.incrementAndGet() == 2;
+                return ToolExecutionResult.builder().isError(error).resultText(error ? "no" : "ok").build();
+            }
+        };
+        var tools = McpToolPolicy.provider(client, "scm", profile, persona("developer", "test-token"), null, metrics);
+        var executor = tools.provideTools(REQUEST).aiServiceTools().getFirst().toolExecutor();
+        var ctx = InvocationContext.builder().chatMemoryId("run").build();
+        var denied = ToolExecutionRequest.builder().name("allowed_tool").arguments("{}").build();
+        var allowed = ToolExecutionRequest.builder().name("allowed_tool").arguments("{\"id\":1}").build();
+        assertTrue(executor.executeWithContext(denied, ctx).isError());
+        assertEquals(0, calls.get());
+        assertNull(registry.find("tack.tool.duration").timer());
+        assertEquals(1, registry.get("tack.tool.rejections").tag("reason", "policy").counter().count());
+        assertEquals("ok", executor.execute(allowed, "run"));
+        assertTrue(executor.executeWithContext(allowed, ctx).isError());
+        assertEquals(2, calls.get());
+        assertEquals(2, registry.get("tack.tool.duration")
+                .tags("profile", "review", "server", "scm", "tool", "allowed_tool").timer().count());
+        assertEquals(1, registry.get("tack.tool.failures").tag("reason", "error").counter().count());
+        assertEquals(4, registry.get("tack.tool.bytes").tag("direction", "response").counter().count());
     }
 
     @Test

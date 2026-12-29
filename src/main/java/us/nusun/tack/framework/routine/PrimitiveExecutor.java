@@ -6,9 +6,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.apache.camel.Exchange;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.support.ExchangeHelper;
+import us.nusun.tack.framework.profiler.ExecutionProfiler;
 import us.nusun.tack.framework.inference.ActionEvidence;
 import us.nusun.tack.framework.inference.LlmRouteSupport.LlmAvailabilityException;
 import us.nusun.tack.framework.inference.LlmRouteSupport.MalformedStructuredOutputException;
@@ -36,6 +38,7 @@ public class PrimitiveExecutor {
     private static final String THOUGHT_CONTENT_SCHEMA = "classpath:schemas/thought-content-result-schema.json";
     private static final String ACT_SYNTHESIS_SCHEMA = "classpath:schemas/act-synthesis-result-schema.json";
 
+    @Inject ExecutionProfiler profiler;
     private final ObjectMapper objectMapper;
     private final ProducerTemplate llm;
     private final PersonaCatalog personas;
@@ -52,6 +55,12 @@ public class PrimitiveExecutor {
         this.toolProfiles = toolProfiles;
         this.projections = projections;
         this.prompts = new PrimitivePrompts(objectMapper, personas);
+    }
+
+    void recordExecution(Exchange exchange, String operation, String id, long nanos, boolean completed) {
+        if (profiler != null && exchange.getProperty("agentRun") instanceof AgentRun run) {
+            profiler.finished(run, operation, id, nanos, completed);
+        }
     }
 
     public record ActRequest(String id, String prompt, String toolProfile, String lane, DecisionResult decision) {
@@ -95,6 +104,7 @@ public class PrimitiveExecutor {
                 llmRequest(exchange, request.lane(), LlmPassType.ACTION, request.prompt(),
                         prompts.renderToolPassPrompt(exchange, request, profile), null, profile.id()),
                 "tool/action pass");
+        if (profiler != null && toolResult.actionInterrupted()) profiler.interrupted(run, toolResult.budgetExhausted());
         Instant observedAt = Instant.now();
         ActionEvidence evidence = exchange.getProperty(ActionEvidence.PROPERTY, ActionEvidence.class);
         exchange.removeProperty(ActionEvidence.PROPERTY);
@@ -123,7 +133,8 @@ public class PrimitiveExecutor {
             result = new StepResult(request.id(), rewritten.content(), synthesis.summary(), synthesis.outcome(),
                     synthesis.durableProgress() && reportedChange
                             && ("SUCCEEDED".equals(synthesis.outcome()) || "PARTIAL".equals(synthesis.outcome())),
-                    synthesis.confidence());
+                    synthesis.confidence() == null ? 0 : synthesis.confidence());
+            if (profiler != null) profiler.reported(run, result.outcome(), synthesis.confidence());
         } catch (MemoryUpdateDeferred failure) {
             stack.deferAct(leaf, request.id(), observations, evidence);
             recordMemoryDeferred(exchange, failure);
@@ -156,12 +167,14 @@ public class PrimitiveExecutor {
                 "decision synthesis pass");
         projections.record(exchange, "SYNTHESIS_PASS_COMPLETED");
         DecisionAnswer answer = parse(llmResult.content(), DecisionAnswer.class);
-        DecisionResult result = new DecisionResult(request.id(), answer.result(), answer.confidence(), answer.reason());
+        DecisionResult result = new DecisionResult(request.id(), answer.result(),
+                answer.confidence() == null ? 0 : answer.confidence(), answer.reason());
         if (result.result() == null || !choices.contains(result.result())) {
             throw new FrameworkPrimitiveException("Decision result " + result.result()
                     + " is not one of the allowed choices " + choices);
         }
         currentRun(exchange).apply(result);
+        if (profiler != null) profiler.reported(currentRun(exchange), result.result(), answer.confidence());
         exchange.setProperty("decisions." + result.decisionId(), result);
         exchange.setProperty("decision." + result.decisionId() + ".result", result.result());
         exchange.getMessage().setBody(result);
@@ -341,6 +354,7 @@ public class PrimitiveExecutor {
     }
 
     private void recordMemoryDeferred(Exchange exchange, MemoryUpdateDeferred failure) {
+        if (profiler != null) profiler.deferred(currentRun(exchange));
         projections.record(exchange, "MEMORY_UPDATE_DEFERRED", Map.of("reason", failure.getCause().getMessage()));
     }
 
@@ -412,6 +426,7 @@ public class PrimitiveExecutor {
         String lane = firstNonBlank(requestedLane, currentRoutine(exchange).laneFor(passType),
                 RoutineDefinition.FRAMEWORK_DEFAULT_LANE);
         Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("routineId", run.routineId());
         if (primitivePrompt != null) {
             metadata.put("primitivePrompt", primitivePrompt);
         }
@@ -541,6 +556,6 @@ public class PrimitiveExecutor {
     private record ThoughtContentAnswer(String content, List<Integer> invalidateParentIdentifiers,
                                         List<Integer> excludeChildIdentifiers) {}
 
-    private record DecisionAnswer(String result, double confidence, String reason) {}
+    private record DecisionAnswer(String result, Double confidence, String reason) {}
 
 }

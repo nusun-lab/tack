@@ -82,6 +82,8 @@ Run a single Tack replica with its workers. See [runtime boundaries](architectur
 | --- | --- | --- |
 | `/missions` | POST | Admit a mission and schedule its initial AgentRuns |
 | `/workspace/view` | GET | Inspect catalogs, missions, AgentRuns, thoughts, and timelines |
+| `/workspace/profile` | GET | Read [execution profiler](execution-profiler.md) measurements and recent local intervals |
+| `/q/metrics` | GET | Scrape the Micrometer Prometheus registry |
 | `/workspace.html` | GET | Open the live workspace dashboard |
 | `/workspace/reset` | POST | Clear runtime state and delete Tack-owned sandboxes |
 
