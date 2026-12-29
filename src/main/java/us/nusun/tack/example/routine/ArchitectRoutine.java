@@ -177,9 +177,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Start with the named System and known repositories. On first entry check for the
-                        mission System. If it does not exist, report the missing System for platform work
-                        immediately. You can start while the project and channel are being set up.
+                        On first entry look up kind System by the exact lowercase product name from the
+                        mission. If absent, stop here and report the missing System for platform work.
+                        A previous project with identical requirements is still a different System.
                         Otherwise find open PRs, including implementation and System changes. For a candidate
                         needing review or integration use pull_request_read once. Give owner, repo, number,
                         head and any hold to integration. It reviews the diff and has the merge tools.
@@ -596,6 +596,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-integration")
                 .setProperty("decision.architect-needs-conflict-recovery.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        First match the target to the exact System named in the mission. Check the
+                        catalog-info.yaml name for a System, spec.system for a Component or API, or the
+                        activation path for a Domain PR. A mismatch ends this review without writes.
                         Review one actionable PR. Recheck the selected PR first. If already closed, or a prior
                         hold still stands, leave it alone. This activity has merge tools even when observation
                         reported no write access. Check related System API wiring immediately after API merge.

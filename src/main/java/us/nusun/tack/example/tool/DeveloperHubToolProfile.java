@@ -51,7 +51,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(addReads(ToolProfile.builder(ID)).build(),
+        return List.of(addCatalogRead(ToolProfile.builder(ID)).allowTool(SERVER, TECHDOCS).build(),
                 provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
                 delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
@@ -75,7 +75,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile.Builder delivery(String id) {
-        return addNamedCatalogRead(ToolProfile.builder(id)).allowTool(SERVER, TECHDOCS)
+        return addDeliveryReads(ToolProfile.builder(id))
                 .mcpServer(scm.definition())
                 .allowTools(scm.id(), scm.deliveryReads())
                 .mcpServer(kaneo.definition())
@@ -124,8 +124,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
         }
     }
 
-    ToolProfile.Builder addReads(ToolProfile.Builder profile) {
-        return addCatalogRead(profile).allowTool(SERVER, TECHDOCS);
+    ToolProfile.Builder addDeliveryReads(ToolProfile.Builder profile) {
+        return addNamedCatalogRead(profile).allowTool(SERVER, TECHDOCS);
     }
 
     // Delivery starts from the mission System. Domain and platform discovery remain available.

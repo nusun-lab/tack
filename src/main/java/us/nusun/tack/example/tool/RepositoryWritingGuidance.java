@@ -27,8 +27,10 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String DISCOVERY = OWNERSHIP + """
-            Reuse verified SCM owner/repo pairs. To recover, search by mission anchor and confirm the exact
-            repository and owner. Copy the catalog or PR coordinates. Send repo as the bare name, owner separately.
+            Reuse verified SCM owner/repo pairs. Search by the full mission System name only.
+            An empty result means the repository may not exist yet. Never substitute another System
+            by topic, description or partial name. Copy the catalog or PR coordinates. Send repo as
+            the bare name, owner separately.
             A fork branch or head may exist only in the contributor repository. Read its files there.
             For Gitea use list_pull_requests then pull_request_read with method=get and pull_number.
             Include method on pull_request_write. Recheck the base after a sibling PR merges. Use get_repository_tree

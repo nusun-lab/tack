@@ -237,6 +237,13 @@ class DeliveryToolProfileTest {
     @Test
     void developerOrientationCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() throws Exception {
         var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
+        for (var p : profiles) {
+            String query = "software-catalog-mcp-extras.query-catalog-entities";
+            if (p.allowsTool("developer-hub", query)) {
+                assertNotNull(p.argumentRejection("developer-hub", query, "{\"kind\":\"System\"}"));
+                assertNull(p.argumentRejection("developer-hub", query, "{\"kind\":\"System\",\"name\":\"garden\"}"));
+            }
+        }
         var integration = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
         assertTrue(integration.allowsTool("gitea", "get_file_contents"));
         assertFalse(integration.allowsTool("gitea", "push_files"));
