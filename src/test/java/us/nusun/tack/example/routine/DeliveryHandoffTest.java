@@ -24,6 +24,38 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
+    @ParameterizedTest
+    @CsvSource({"kaneo__create_task,SUCCEEDED,true", "kaneo__create_task,NOOP,false",
+            "kaneo__create_task,BLOCKED,false", "kaneo__create_task_comment,SUCCEEDED,false"})
+    void newTestStartsCoverageOnlyForAnActionableAssessment(String tool, String outcome, boolean author)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !List.of("qa-after-planning", "qa-focus-foundation")
+                            .contains(route.getId())).toList());
+            var foundation = model.getRouteDefinition("qa-focus-foundation");
+            var assessment = (org.apache.camel.model.ToDefinition) foundation.getOutputs().get(1);
+            assessment.setUri("direct:assessment");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:assessment").setProperty("act.qa-foundation-context.outcome", constant(outcome));
+                    from("direct:qa-author-coverage").setProperty("author", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:qa-after-planning", exchange -> {
+                    exchange.setProperty("lastSuccessfulTools", List.of(tool));
+                    exchange.setProperty("act.qa-test-planning.durableProgress", false);
+                });
+                assertFalse(result.isFailed());
+                assertEquals(author, result.getProperty("author", false, Boolean.class));
+            }
+        }
+    }
+
     @Test
     void architectChecksForHandoffsBeforeFirstWorkOrWaitDecision() throws Exception {
         try (var context = new DefaultCamelContext()) {

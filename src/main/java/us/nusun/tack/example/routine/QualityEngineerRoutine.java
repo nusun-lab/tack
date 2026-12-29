@@ -140,18 +140,31 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         published contracts. Surface ambiguous results. Reuse tickets, avoid duplicates.
                         Record results only after execution. An unexecuted assessment can be ready to run.
                         """))
-                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID);
+                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID)
+                .to("direct:qa-after-planning");
+
+        // A new Test is a reason to check the assessment, even when no service exists yet.
+        from("direct:qa-after-planning")
+                .routeId("qa-after-planning")
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && tools.contains("kaneo__create_task"))
+                    .to("direct:qa-focus-foundation")
+                .end();
 
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find the assigned Epic assessment. Claim it and retain the verified System
+                        Find the assigned Epic assessment. If only Final verification is pending, the
+                        assessment is done or its PR is under review, report NOOP. Otherwise claim
+                        the assessment for writing tests now and retain the verified System
                         repository if known. Authoring can look it up when still unknown.
                         Identify available criteria, fixtures, reviewed paths and any open test PR. Report
                         the Test ID and one missing slice of automation. Do not wait for deployment.
                         """))
                 .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.ID)
-                .to("direct:qa-author-coverage");
+                .filter(exchangeProperty("act.qa-foundation-context.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:qa-author-coverage")
+                .end();
 
         from("direct:qa-focus-test-review")
                 .routeId("qa-focus-test-review")
@@ -483,13 +496,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-wait")
                 .routeId("qa-focus-wait")
-                .choice()
-                    .when(exchange -> Boolean.TRUE.equals(exchange.getProperty("act.qa-test-planning.durableProgress"))
-                            && exchange.getProperty("act.qa-foundation-context.outcome") == null)
-                        .to("direct:qa-focus-foundation")
-                    .otherwise()
-                        .delay(120000)
-                        .to("direct:qa-wait-review")
-                .end();
+                .delay(120000)
+                .to("direct:qa-wait-review");
     }
 }
