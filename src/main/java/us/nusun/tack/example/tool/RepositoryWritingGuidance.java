@@ -44,9 +44,10 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String BUILD = """
-            A cold Maven build can outlive sandbox_exec. Save its log and exit status in a fresh
-            temporary directory. After a timeout inspect the log and existing Maven process in
-            this checkout before retrying. Do not overlap builds. Check for completion using the
-            saved exit status or exact process ID. A pgrep pattern can match its own shell.
+            Run Maven in the foreground with a concise log. For example:
+            log=$(mktemp); mvn -B -ntp clean verify >"$log" 2>&1; rc=$?; tail -60 "$log"; exit "$rc"
+            Maven clean deletes target/ including any log there. After a timeout check
+            ps -C java -o pid,etime,comm and the checkout's reports before retrying.
+            Avoid overlapping builds, sleeps and pgrep loops that match their own shell.
             """;
 }

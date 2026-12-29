@@ -215,8 +215,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Resolve a concrete cross-role issue or missing responsibility once. Keep technical
-                        handoffs with the team. ARCH owns integration via its integration focus even if
-                        the last observation was read-only. Do not act as a relay for routine approvals.
+                        handoffs with the team. PM assigns engineering work. ARCH can implement an
+                        independent client against the published API while DEV builds the provider
+                        and still owns integration. Leave sequencing to PM. A review request belongs
+                        with the engineers. Do not act as a relay for routine approvals.
                         Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker
                         needs a decision above PO/PM/ARCH/DEV/QA ownership. Do not invent source-control approval roles,

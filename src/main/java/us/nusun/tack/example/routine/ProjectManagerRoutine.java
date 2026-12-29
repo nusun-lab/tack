@@ -264,9 +264,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         An API catalog entry and its Maven POM identify the contract
                         repository. A repository with catalog-info.yaml kind: API cannot own provider code.
                         If the Component is absent, ask ARCH once for Component provisioning and leave it planned.
-                        As soon as a matching Component repo exists, set the existing planned Story's assignee to
-                        DEV and move it to to-do. When the published API allows a consumer to proceed
-                        independently, give that Component to ARCH while DEV builds the provider.
+                        You own assignment. DEV and ARCH are both engineers. When DEV is implementing
+                        a provider, prioritize the independent client over queuing more work for DEV.
+                        Assign its first ready Story to ARCH against the published API. ARCH retains
+                        integration authority. Follow repository review requirements. This needs no
+                        Director ruling. Otherwise give the ready Story to the available engineer.
                         Respect existing assignments and review load. Verify both fields. The named
                         engineer claims the work. A missing live owner is a staffing signal for Director.
                         Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.
