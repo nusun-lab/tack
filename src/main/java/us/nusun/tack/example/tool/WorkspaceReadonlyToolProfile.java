@@ -40,7 +40,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
                 developerReview(), teamStatus(STATUS_ID).build(),
                 teamStatus(STAFFING_ID).mcpServer(scm.definition())
-                        .allowTools(scm.id(), scm.pullRequestReads()).build());
+                        .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
 
     private ToolProfile.Builder teamStatus(String id) {

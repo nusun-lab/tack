@@ -309,7 +309,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         ambiguous ownership or residual wiring to the Director. Keep independent work moving.
                         Completed: verify generated repo, catalog metadata and actual generated PR. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
-                        merge that activation. An API task creates a draft. Report next focus contract with its repository,
+                        merge that activation. Share the exact System repository in this mission's channel
+                        for QA staffing and documentation. An API task creates a draft. Report next focus contract with its repository,
                         leave its System PR open until reviewed contract merge. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. Merge when safe and
                         report exact implementation repo and pins to PM/DEV. Exit after one check if pending.

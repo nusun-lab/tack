@@ -28,7 +28,7 @@ class DeliveryToolProfileTest {
             var staffing = new WorkspaceReadonlyToolProfile(kaneo, provider, chat, observer, hub).toolProfiles().stream()
                     .filter(p -> WorkspaceReadonlyToolProfile.STAFFING_ID.equals(p.id())).findFirst().orElseThrow();
             assertTrue(staffing.allowsTool("kaneo", "get_task"));
-            assertTrue(staffing.allowsTool(provider.id(), provider == github ? "search_repositories" : "search_repos"));
+            assertFalse(staffing.allowsTool(provider.id(), provider == github ? "search_repositories" : "search_repos"));
             assertTrue(staffing.allowsTool(provider.id(), "list_pull_requests"));
             assertFalse(staffing.allowsTool(provider.id(), "get_file_contents"));
             assertFalse(staffing.allowsTool(provider.id(), "get_repository_tree"));

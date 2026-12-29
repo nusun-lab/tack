@@ -305,8 +305,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-author-coverage")
                 .routeId("qa-author-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Confirm the selected Test and System repository before writing. Search by anchor
-                        when needed. Verify kind System in catalog-info.yaml. If missing, name
+                        Confirm the selected Test and this mission's System repository before writing.
+                        Match the System name and kind in catalog-info.yaml to the mission's provisioning
+                        receipt. A similar project's tests belong to that project. If missing, name
                         the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
                         Extend the System suite in place. With the generated foundation, run the demo
                         once, write product Gherkin for the highest-risk journey and type-check its steps.
