@@ -40,4 +40,11 @@ public final class RepositoryWritingGuidance {
             Use the returned clone_url and reuse the checkout under /sandbox/repos, task branch and PR.
             Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs. Merge through integration.
             """;
+
+    static final String BUILD = """
+            A cold Maven build can outlive sandbox_exec. Save its log and exit status in a fresh
+            temporary directory. After a timeout inspect the log and existing Maven process in
+            this checkout before retrying. Do not overlap builds. Check for completion using the
+            saved exit status or exact process ID. A pgrep pattern can match its own shell.
+            """;
 }

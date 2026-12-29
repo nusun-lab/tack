@@ -31,7 +31,7 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool("sandbox", "sandbox_exec")
                 .allowTools(scm.id(), scm.contributionTools())
-                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
+                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + RepositoryWritingGuidance.BUILD + """
                         Advance the selected task in its existing Component checkout. Verify origin against the
                         Component catalog annotation. Keep the verified path, branch, HEAD and last test result.
                         Use small edits and executable HTTP tests. Skip dependency bytecode, JAR searches and

@@ -25,6 +25,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
     @ParameterizedTest
+    @CsvSource({"true,2", "false,1"})
+    void coverageResumesOnceAfterExhaustingTheToolBudget(boolean exhausted, int expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("qa-author-coverage")).toList());
+            var visits = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-coverage-pass").process(exchange -> {
+                        visits.add(exchange.getProperty("selected", String.class));
+                        exchange.setProperty("act.qa-author-coverage.budgetExhausted", exhausted);
+                    });
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                producer.send("direct:qa-author-coverage", e -> e.setProperty("selected", "assessment"));
+                assertEquals(java.util.Collections.nCopies(expected, "assessment"), visits);
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"kaneo__create_task,SUCCEEDED,true", "kaneo__create_task,NOOP,false",
             "kaneo__create_task,BLOCKED,false", "kaneo__create_task_comment,SUCCEEDED,false"})
     void newTestStartsCoverageOnlyForAnActionableAssessment(String tool, String outcome, boolean author)

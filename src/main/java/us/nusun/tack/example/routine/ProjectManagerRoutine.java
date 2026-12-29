@@ -91,8 +91,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: assign an engineer and move a planned Story to to-do when its Component exists. Resolve a real
-                              dependency or route new review evidence. Avoid repeated status audits and nudges.
+                            - active-flow: fill an idle engineer's queue. When DEV builds a service and a client
+                              Component consumes its published API, assign the client to ARCH now. Local fixtures
+                              enable parallel development. Only live verification needs a deployed implementation.
+                              Otherwise resolve a real dependency or route new review evidence.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
                               the PR is integrated before finishing. Other work may proceed independently.
@@ -130,16 +132,18 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Current team contacts:
                         ${header.pmRoster}
 
-                        Check the specific pending Story, Epic change or blocker. Reuse the verified
+                        Check the first unassigned Story for an available engineer before revisiting
+                        work that already has an owner. Reuse the verified
                         project, channel, owner IDs and repository map. Compare the active contacts with
                         your last verified onboarding. A new contact needs onboarding.
                         Check child relations only for a changed acceptance target or a delivery gap.
+                        Verify an outstanding documentation PR once by its actual repository and number.
                         Report one next action. A missing behavior Story needs planning. A planned Story
                         awaiting a Component needs flow to check that Component and assign when ready.
                         Leave Test status to QA. Stop when the relevant dependency is unchanged.
                         """ + engineeringIdentities))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
 
         from("direct:pm-focus-bootstrap")
                 .routeId("pm-focus-bootstrap")

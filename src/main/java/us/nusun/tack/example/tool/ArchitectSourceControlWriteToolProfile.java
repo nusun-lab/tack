@@ -33,7 +33,7 @@ public class ArchitectSourceControlWriteToolProfile implements ToolProfileProvid
                 .allowTool(KaneoMcpServer.ID, "get_task")
                 .allowTool(SANDBOX_SERVER, SANDBOX_EXEC)
                 .allowTools(scm.id(), scm.authoringTools())
-                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
+                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + RepositoryWritingGuidance.BUILD + """
                         Use the exact repository reference from the catalog or golden-path output. Make source
                         repairs through the existing repository's PR workflow. A missing scaffold or delivery
                         definition is platform provisioning work for the golden-path activity. Do not use shell

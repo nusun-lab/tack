@@ -319,6 +319,20 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         command, result, PR and head on the Test. Move to in-review only for an open PR.
                         Hand off to Architect for review. Keep the Test open for integrated behavioral QA.
                         """))
+                .to("direct:qa-coverage-pass")
+                .filter(exchangeProperty("act.qa-author-coverage.budgetExhausted").isEqualTo(true))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Resume the same assessment in its System checkout. Confirm the branch,
+                            status, and last command result. Inspect the effects of an uncertain write
+                            before continuing. Finish the smallest runnable case, check it and submit
+                            or update its System PR. Reuse the existing tools and fixtures. Report
+                            failures honestly. If blocked, record the cause and next concrete step.
+                            """))
+                    .to("direct:qa-coverage-pass")
+                .end();
+
+        from("direct:qa-coverage-pass")
+                .routeId("qa-coverage-pass")
                 .to("tack:act?id=qa-author-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);
 
         from("direct:qa-test-behavior")
