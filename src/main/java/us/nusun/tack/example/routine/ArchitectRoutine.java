@@ -692,17 +692,23 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .to("direct:architect-review-on-wait")
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
+                            && (exchange.getProperty("act.architect-design.outcome") == null
+                                || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
+                                || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
+                        .to("direct:architect-focus-design")
+                        // Return to focus immediately after new work. A failed or unchanged check still yields.
+                        .filter(exchangeProperty("act.architect-design.durableProgress").isNotEqualTo(true))
+                            .to("direct:architect-idle")
+                        .endChoice()
+                    .otherwise()
+                        .to("direct:architect-idle")
+                .end();
+
+        from("direct:architect-idle")
+                .routeId("architect-idle")
                 .delay(120000)
                 .to("direct:architect-orientation");
-
-        from("direct:architect-review-on-wait")
-                .routeId("architect-review-on-wait")
-                .filter(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
-                        && (exchange.getProperty("act.architect-design.outcome") == null
-                            || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
-                            || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
-                    .to("direct:architect-focus-design")
-                .end();
     }
 }

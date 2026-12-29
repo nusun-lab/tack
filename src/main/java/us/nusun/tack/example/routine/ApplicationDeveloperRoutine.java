@@ -65,13 +65,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               You own the Component's runtime settings. If your client targets the wrong address
                               and the provider Service is known, choose implementation and fix your client now.
                               This focus selects work and then supplies OpenShell and native source-write tools.
+                            - refresh: perform any pending independent API review now. An API head awaiting your
+                              verdict is actionable even without a Story. Also check a specific assignment or PR here.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
-                            - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: nothing is actionable. A reported problem only blocks work when the next
                               required change is outside your ownership.
-                            Orientation reviews API PRs and records the decision on the Epic. Verify source access during implementation when a task is ready.
+                            Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
                             + "reconcile,implementation,coordination,refresh,complete,wait")
@@ -329,6 +330,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-team-chat-sync")
                 .routeId("dev-team-chat-sync")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        When asked to review an API, retain the repository and PR for refresh. An acknowledgement
+                        leaves that review outstanding until you record the verdict on the Epic.
                         Read only recent project chat needed for one useful technical exchange. Do not require an
                         existing conversation before posting. Initiate one concise message when a new/updated PR, an
                         ACTUAL implementation/access failure, technical finding, validation limitation, or named

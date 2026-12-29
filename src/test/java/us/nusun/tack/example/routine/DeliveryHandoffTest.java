@@ -86,7 +86,8 @@ class DeliveryHandoffTest {
 
     @ParameterizedTest
     @CsvSource({"kaneo__create_task,SUCCEEDED,true", "kaneo__create_task,NOOP,false",
-            "kaneo__create_task,BLOCKED,false", "kaneo__create_task_comment,SUCCEEDED,false"})
+            "kaneo__create_task,BLOCKED,false", "kaneo__create_task_comment,SUCCEEDED,false",
+            "kaneo__update_task_status,SUCCEEDED,false"})
     void newTestStartsCoverageOnlyForAnActionableAssessment(String tool, String outcome, boolean author)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -100,6 +101,7 @@ class DeliveryHandoffTest {
             assessment.setUri("direct:assessment");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
+                    from("direct:qa-focus-test-engineering").setProperty("select", constant(true));
                     from("direct:assessment").setProperty("act.qa-foundation-context.outcome", constant(outcome));
                     from("direct:qa-author-coverage").setProperty("author", constant(true));
                 }
@@ -112,6 +114,7 @@ class DeliveryHandoffTest {
                 });
                 assertFalse(result.isFailed());
                 assertEquals(author, result.getProperty("author", false, Boolean.class));
+                assertEquals(tool.equals("kaneo__update_task_status"), result.getProperty("select", false, Boolean.class));
             }
         }
     }
@@ -605,27 +608,37 @@ class DeliveryHandoffTest {
             context.addRoutes(new ProductOwnerRoutine());
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("architect-review-on-wait");
+            var keep = List.of("architect-focus-wait");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
             var calls = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:architect-focus-design").process(e -> calls.add("architect-focus-design"));
+                    from("direct:architect-focus-design").process(e -> calls.add("architect-focus-design"))
+                            .setProperty("act.architect-design.durableProgress", exchangeProperty("changed"));
+                    from("direct:architect-idle").process(e -> calls.add("idle"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var arch = producer.request("direct:architect-review-on-wait",
-                        e -> e.setProperty("act.architect-provider.outcome", "SUCCEEDED"));
+                var arch = producer.request("direct:architect-focus-wait",
+                        e -> {
+                            e.setProperty("act.architect-provider.outcome", "SUCCEEDED");
+                            e.setProperty("changed", true);
+                        });
                 assertEquals(List.of("architect-focus-design"), calls);
                 calls.clear();
                 arch.setProperty("act.architect-design.outcome", "SUCCEEDED");
                 arch.setProperty("act.architect-design.durableProgress", false);
-                producer.send("direct:architect-review-on-wait", arch);
-                assertTrue(calls.isEmpty());
+                producer.send("direct:architect-focus-wait", arch);
+                assertEquals(List.of("idle"), calls);
+                calls.clear();
                 arch.setProperty("act.architect-design.interrupted", true);
-                producer.send("direct:architect-review-on-wait", arch);
+                producer.send("direct:architect-focus-wait", arch);
                 assertEquals(List.of("architect-focus-design"), calls);
+                calls.clear();
+                arch.setProperty("changed", false);
+                producer.send("direct:architect-focus-wait", arch);
+                assertEquals(List.of("architect-focus-design", "idle"), calls);
             }
         }
     }

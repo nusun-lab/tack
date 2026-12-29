@@ -92,7 +92,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               no repaired defect awaits retest, and no unresolved QA finding remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
                             Work from the most recent direct observations first. Coordination reports are leads for verification.
-                            Read-only orientation can inspect readiness; Test execution separately supplies sandbox_exec.
+                            An assigned ready Test on the current Epic takes precedence over blocked future work.
+                            Browser access is checked inside test-engineering with sandbox_exec. A read-only
+                            planning or observation profile says nothing about that capability.
                             Choose test-engineering to verify a merged implementation for a selected Test.
                             The release activity can recover missing build evidence. A digest first observed
                             after merge could already be the intended release. Never wait for a second rollout.
@@ -143,17 +145,22 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Cover the full user journey, UX, negative and concurrency cases, recovery and
                         state isolation where relevant. Record expected outcomes from PO decisions and
                         published contracts. Surface ambiguous results. Reuse tickets, avoid duplicates.
-                        Record results only after execution. An unexecuted assessment can be ready to run.
+                        In this activity use update_task_status only to promote a ready Test. Carry its exact
+                        ID into selection. Record results only after execution.
                         """))
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID)
                 .to("direct:qa-after-planning");
 
-        // A new Test is a reason to check the assessment, even when no service exists yet.
+        // Selection verifies ownership and readiness again. A successful status write alone never starts a test.
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && tools.contains("kaneo__create_task"))
-                    .to("direct:qa-focus-foundation")
+                .choice()
+                    .when(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                            && tools.contains("kaneo__update_task_status"))
+                        .to("direct:qa-focus-test-engineering")
+                    .when(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                            && tools.contains("kaneo__create_task"))
+                        .to("direct:qa-focus-foundation")
                 .end();
 
         from("direct:qa-focus-foundation")
