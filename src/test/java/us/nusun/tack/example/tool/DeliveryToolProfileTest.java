@@ -30,6 +30,7 @@ class DeliveryToolProfileTest {
             assertTrue(staffing.allowsTool("kaneo", "get_task"));
             assertFalse(staffing.allowsTool(provider.id(), provider == github ? "search_repositories" : "search_repos"));
             assertTrue(staffing.allowsTool(provider.id(), "list_pull_requests"));
+            assertFalse(staffing.allowsTool(provider.id(), "pull_request_read"));
             assertFalse(staffing.allowsTool(provider.id(), "get_file_contents"));
             assertFalse(staffing.allowsTool(provider.id(), "get_repository_tree"));
             assertFalse(staffing.allowsTool("kaneo", "update_task_status"));

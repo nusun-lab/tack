@@ -137,9 +137,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Check each missing role independently. Use this mission's Kaneo project and private
-                        channel. Take repository names from this team's provisioning or review receipts.
-                        A similar project or a guessed repository cannot establish a staffing prerequisite.
+                        Check each missing role independently. Read this mission's channel and project
+                        once, including planned work. Use the team's provisioning and review receipts.
+                        If necessary list open PRs once in an exact API repository named there.
+                        A missing receipt means unknown. Leave branch investigation to the engineers.
                         QA's first job is WRITING tests. A nonempty System repository and acceptance
                         scenarios in the Epic are sufficient, even with zero Stories and no endpoints.
                         DEV's first job can be independent review. Look for an authored contract PR
