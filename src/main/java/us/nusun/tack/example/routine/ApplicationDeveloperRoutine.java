@@ -80,7 +80,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
                 .to("direct:dev-reconcile-assignment")
-                .to("direct:dev-work-closeout-no-source");
+                .filter(exchangeProperty("act.dev-story-reconcile.outcome").isNotEqualTo("NOOP"))
+                    .to("direct:dev-work-closeout-no-source")
+                .end();
 
         from("direct:dev-reconcile-assignment")
                 .routeId("dev-reconcile-assignment")
@@ -436,8 +438,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         failure from its report, correct it and rerun in this checkout.
                                         Exercise HTTP status, media type, response and actual state. Include
                                         malformed inputs, isolation and concurrency where applicable.
-                                        For a client verify the configured provider against the real Service
-                                        name and port. Exercise rendered controls and proxy calls. Use a local
+                                        For a client exercise rendered controls and proxy calls. Use a local
                                         HTTP fixture for builds and the deployed provider for live proof.
                                         Run mvn -B clean verify. Commit validated edits locally. Report path,
                                         branch, HEAD, status, test receipt, gaps and precise next action.
@@ -541,6 +542,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         existing branch and PR. If the work already merged, return the merge SHA.
                         For a Maven service check that default tests can run in an empty build pod, including
                         any test that calls localhost. Fix undeclared dependencies before submitting.
+                        When connecting a client, compare the runtime host setting to the provider's v1 Service
+                        name and port in the target namespace. The generated default uses the API name.
+                        A test fixture overrides it. Correct a mismatch and include the resolved target in the PR.
                         Push the validated feature branch and open or update one upstream PR. For contributor
                         restrictions use the native fork tool and verified fork upstream. Push the same commit
                         to the fork, then open upstream with head <login>:<branch>. Do not repeat a denied push.

@@ -81,6 +81,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               Run Final verification after all required Stories are done and deployed.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
                               has cleared, or scope, test ownership or regression needs changed.
+                              A first usable UI after an API-only assessment is a new risk. Explore it now.
                             - epic-evidence: publish results on the Epic once per material change.
                               After publication leave acceptance to PO. Never repost unchanged results.
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
@@ -134,6 +135,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         1. System assessment, to-do immediately. Build a reusable black-box suite in
                         the System, exercise available behavior early and record scope and limitations.
                         Split only for distinct fixtures, timing or risks that need separate evidence.
+                        If a UI arrives after an API-only assessment closed, reuse open browser coverage
+                        or plan one exploratory browser assessment. Exercise the first interaction across
+                        the live services. Keep Final separate and preserve the earlier API verdict.
                         2. Final verification, planned. Promote to to-do after required Stories are done
                         and their implementations deployed. Rerun after fixes or relevant release changes.
                         Cover the full user journey, UX, negative and concurrency cases, recovery and

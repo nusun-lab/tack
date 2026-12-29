@@ -688,6 +688,28 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"NOOP,false", "SUCCEEDED,true", "BLOCKED,true"})
+    void developerSkipsOnlyUnchangedReconciliationChat(String outcome, boolean handoff) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("dev-focus-reconcile")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:dev-reconcile-assignment")
+                            .setProperty("act.dev-story-reconcile.outcome", constant(outcome));
+                    from("direct:dev-work-closeout-no-source").setBody(constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals(handoff, producer.requestBody("direct:dev-focus-reconcile", false));
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"invest,po-next-increment,false", "rest,po-product-awareness,true", "resume,none,false"})
     void investmentDeterminesWhetherTheProductOwnerFinishes(String choice, String expected, boolean done) throws Exception {
         try (var context = new DefaultCamelContext()) {

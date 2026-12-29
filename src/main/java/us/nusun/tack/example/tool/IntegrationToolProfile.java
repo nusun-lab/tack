@@ -57,6 +57,8 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           target/generated-resources/openapi on the classpath. Check the pin, filename, resource
                           mapping and passing tests before requesting any source change. Keep generated files out
                           of Git. Once a concern is resolved, reuse matching review evidence and proceed now.
+                          When reviewing a client connection, compare the runtime host with the provider in
+                          the System configuration and PR evidence. A fixture can mask a wrong API-name default.
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
