@@ -100,6 +100,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Preserve Kaneo, Mattermost and SCM locators, review decisions and unfinished work.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=1200")
+                .to("direct:architect-orientation")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:architect-operate")
@@ -176,21 +177,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Report open PRs and your unresolved assigned work first. List open PRs. Use
-                        pull_request_read for one open candidate when its head needs review or integration.
-                        That read hands the PR to your integration activity, which has the merge tools.
-                        Give owner, repo, number, exact head and any hold. Do not review the diff here.
-                        For unchanged holds, check only the missing prerequisite. An empty assignment
-                        queue does not release you from integrating your team's work.
-                        Retain verified System, API and Component refs, repositories and publication IDs. During
-                        provisioning compare required backends to confirmed Components. Check only the next gap.
-                        After provisioning, check System PRs for documentation, tests and wiring as well as
-                        implementation PRs. Merge eligible docs independently of product acceptance. Revisit
-                        architecture.md after implementation. Check any new escalation,
-                        then stop. Revisit catalog or deployment only for a changed relationship or actual failure.
-                        A missing Component is ARCH provisioning work. Explicitly identify the next missing step:
-                        API draft, authored review, System wiring, publication proof or Component submission.
-                        Never issue a DEV handoff for an API repository.
+                        Start with the named System and known repositories. On first entry check for the
+                        mission System. If it does not exist, report the missing System for platform work
+                        immediately. You can start while the project and channel are being set up.
+                        Otherwise find open PRs, including implementation and System changes. For a candidate
+                        needing review or integration use pull_request_read once. Give owner, repo, number,
+                        head and any hold to integration. It reviews the diff and has the merge tools.
+                        Your assignment queue alone cannot establish whether a team PR needs integration.
+                        Preserve System, API and Component refs, repositories and publication IDs. Reuse that
+                        map. Refresh only changing evidence. For an unchanged hold check the missing prerequisite.
+                        Check unresolved assigned work or new escalations when actionable. For a provisioning
+                        gap identify the next draft, authored review, wiring, publication or Component.
                         Before declaring an API review pending, read list_task_comments on the known Epic
                         and compare the verdict SHA to the open head. An earlier wait can be stale. Route
                         an approved head to integration immediately, even if another provider is building.
@@ -575,7 +572,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-after-integration")
                 .routeId("architect-after-integration")
                 // Fast path to the first Component. Later writes include tests, docs and application PRs.
-                .filter(exchange -> exchange.getProperty("act.architect-provider.outcome") == null
+                .filter(exchange -> exchange.getProperty("act.architect-contract.outcome") != null
+                        && exchange.getProperty("act.architect-provider.outcome") == null
                         && exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
                         && tools.stream().anyMatch(tool -> tool.toString().equals("gitea__pull_request_write")
                                 || tool.toString().equals("github__merge_pull_request")))

@@ -9,6 +9,13 @@
         "properties": {
           "personaId": { "type": "string" },
           "routineId": { "type": "string" },
+          "input": {
+            "type": "object",
+            "properties": {
+              "context": { "type": "string", "maxLength": 600, "description": "Known project, channel or repository references for initial lookup" }
+            },
+            "additionalProperties": false
+          },
           "reactivateAfter": { "type": "string", "description": "Latest completed AgentRun ID when deliberately reactivating a role" }
         },
         "required": ["personaId", "routineId"],

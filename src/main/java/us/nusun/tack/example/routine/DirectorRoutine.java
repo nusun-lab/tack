@@ -47,6 +47,14 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .build();
     }
 
+    // While either specialty has yet to join, decide admission directly from the
+    // observation. A second focus decision was discarding observed staffing gaps.
+    boolean initialStaffingOpen(String missionId) {
+        var history = runs.runsByMission(missionId);
+        return history.stream().noneMatch(run -> ApplicationDeveloperRoutine.ID.equals(run.routineId()))
+                || history.stream().noneMatch(run -> QualityEngineerRoutine.ID.equals(run.routineId()));
+    }
+
     @Override
     public void configure() {
         from("direct:example-software-team-director")
@@ -62,16 +70,15 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("direct:director-focus-staffing")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
+                    .to("direct:director-orientation")
+                    .filter(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
+                        .to("direct:director-focus-staffing")
+                    .end()
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
-                            Staff only uncovered work. PM, PO and Architect lead a new delivery.
-                            Defer QA until both acceptance intent and a usable System repository exist.
-                            Defer DEV until a reviewable contract PR or executable assignment exists.
-                            Once either condition is observed, staff that role immediately. Early QA
-                            engineering and independent DEV contract review precede implementation.
-                            Intentional deferral is healthy. Only accepted, scheduled or running roles
-                            cover work. Replace failed owners. Reactivate completed owners for new work.
+                            Initial staffing is checked separately. Replace failed owners.
+                            Reactivate completed teammates only when new work requires them.
                             Current AgentRuns:
                             ${header.directorRoster}
 
@@ -80,7 +87,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Never restart a completed PO solely because all work was accepted.
                             After staffing, prioritize a milestone over waiting for every material new outcome.
                             If two owners are waiting on each other, choose guidance and break the cycle now.
-                            - staffing: an uncovered role can act now, including an Architect needed to integrate.
+                            - staffing: replace a failed owner, recover declined admission or reactivate a completed role.
                             - milestone: after staffing, set one clear direction in the mission channel.
                               Later recognize a concrete new achievement once, credit its owners and set
                               the next outcome. Skip unchanged progress. Staffing outranks celebration.
@@ -89,10 +96,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
-                            Use this roster for actual coverage. Choose staffing when an uncovered responsibility can
-                            make useful progress, including parallel preparation for a later delivery milestone.
-                            PO acceptance is the final judgment after delivery. An open Epic alone is normal.
-                            Allow newly started teammates to do their work before checking their outputs.
                             """))
                     .removeHeader("directorRoster")
                     .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,complete,wait")
@@ -100,9 +103,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
-                    .filter(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
-                        .to("direct:director-orientation")
-                    .end()
                 .end()
                 .to("tack:thought-exit?name=director-root");
 
@@ -120,10 +120,12 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Roster coverage is supplied. Keep the project, channel and System identifiers.
+                        Use the active roster. Keep verified project, channel and System identifiers.
+                        First report which uncovered teammates have work with supporting evidence.
                         Until QA starts, look for a usable System repository and the PO's first scenarios.
                         Until DEV starts, check for an authored API PR or executable development work.
-                        Check the System wiring PR to locate the API repo. Report which role to start now.
+                        An existing deployed application with open delivery work requires both roles.
+                        Use the known System and project directly. Skip global catalog and workspace lists.
                         Once staffed, read only recent mission messages or the specific unresolved outcome.
                         Check Kaneo for a new milestone or acceptance when relevant. Do not audit the board.
                         Recognize useful results once. Avoid directing routine reviews and coding handoffs.
@@ -136,7 +138,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader("directorRoster", method("missionRosterService",
                         "rosterView(${exchangeProperty.mission.id}, 'history', 'runs', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Decide which missing AgentRuns are required now. Mission: ${exchangeProperty.mission.goal}
+                        Staff uncovered work now using the latest observations.
                         Assignable personas: ${bean:personaCatalog.agentRunStartAssignablePromptJson}
                         Available routines: ${bean:routineCatalog.startableJson}
                         Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
@@ -145,13 +147,15 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Recent staffing rationale, when available:
                         ${exchangeProperty.directorStaffingReason}
 
-                        For a new product start only the Project Manager, Product Owner and Architect.
+                        With no teammates start the Project Manager, Product Owner and Architect.
+                        Reuse the active roster. A deferred role may now have work even while others are busy.
                         Leave DEV and QA out until their triggers are verified. Add QA when an Epic has
                         concrete acceptance intent and a usable System repository exists. Add DEV on an
                         authored contract PR needing independent review or actionable development work.
-                        An existing product may already satisfy those conditions. For narrower requests
+                        For a deployed product with unfinished verification and open implementation
+                        work, start both missing roles immediately. For narrower requests
                         staff just the roles with work to do. Include exact known project, channel and
-                        source references relevant to each new role in its input.
+                        source references in input.context when available. Omit unknown details.
                         Check the latest run per persona. Select whole-mission routines.
                         Replace a FAILED teammate with an ordinary request containing only personaId and routineId.
                         Never set reactivateAfter for failed or active runs. A declined request starts nobody.

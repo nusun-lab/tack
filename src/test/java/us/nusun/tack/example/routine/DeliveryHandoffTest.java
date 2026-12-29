@@ -24,6 +24,43 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
+    @Test
+    void architectChecksForHandoffsBeforeFirstWorkOrWaitDecision() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !List.of("example-software-team-architect", "architect-after-orientation")
+                            .contains(route.getId())).toList());
+            var steps = new java.util.ArrayList<String>();
+            try (var producer = context.createProducerTemplate()) {
+                context.addComponent("tack", new TackComponent(FrameworkFixtures.primitiveExecutor(
+                        FrameworkFixtures.projectionStore(), producer)));
+                context.addRoutes(new RouteBuilder() {
+                    public void configure() {
+                        from("direct:architect-orientation")
+                                .process(e -> steps.add("inspect"))
+                                .setProperty("lastSuccessfulTools", constant(List.of("gitea__pull_request_read")))
+                                .to("direct:architect-after-orientation");
+                        from("direct:architect-focus-integration").process(e -> steps.add("review"));
+                        from("direct:architect-operate")
+                                .process(e -> steps.add("decide"))
+                                .setProperty("decision.architect-mission-complete.result", constant("yes"));
+                    }
+                });
+                context.start();
+                var result = producer.request("direct:example-software-team-architect", exchange -> {
+                    var seed = FrameworkFixtures.exchangeWithRun(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A);
+                    for (var key : List.of("mission", "agentRun", "routine")) {
+                        exchange.setProperty(key, seed.getProperty(key));
+                    }
+                });
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(List.of("inspect", "review", "decide"), steps);
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"documentation,po-focus-documentation", "integration,architect-integration"})
     void standaloneGuideWorkHasItsOwnThoughtAndStopsAfterHandoff(String subroutine, String activity)
@@ -88,10 +125,12 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"gitea__pull_request_write,,true", "github__merge_pull_request,,true",
-            "gitea__pull_request_read,,false", "gitea__pull_request_write,SUCCEEDED,false",
-            "github__merge_pull_request,NOOP,false", "gitea__pull_request_write,FAILED,false"})
-    void integrationFastPathEndsAfterFirstComponentAttempt(String tool, String outcome, boolean check)
+    @CsvSource({"gitea__pull_request_write,true,,true", "github__merge_pull_request,true,,true",
+            "gitea__pull_request_write,false,,false", "gitea__pull_request_read,true,,false",
+            "gitea__pull_request_write,true,SUCCEEDED,false", "github__merge_pull_request,true,NOOP,false",
+            "gitea__pull_request_write,true,FAILED,false"})
+    void publicationShortcutRequiresContractWorkBeforeFirstComponentAttempt(
+            String tool, boolean authored, String outcome, boolean check)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
@@ -107,6 +146,9 @@ class DeliveryHandoffTest {
             try (var producer = context.createProducerTemplate()) {
                 var result = producer.request("direct:architect-after-integration", exchange -> {
                     exchange.setProperty("lastSuccessfulTools", List.of(tool));
+                    if (authored) {
+                        exchange.setProperty("act.architect-contract.outcome", "SUCCEEDED");
+                    }
                     if (outcome != null) {
                         exchange.setProperty("act.architect-provider.outcome", outcome);
                     }
