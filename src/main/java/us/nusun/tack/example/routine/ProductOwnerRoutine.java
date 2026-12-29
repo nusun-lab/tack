@@ -81,12 +81,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               Wait for the assignee to reconcile in-review work.
                             - refine-epic: a verified Kaneo Epic ticket needs ownership, clarified Gherkin, priority or a
                               lifecycle change. Choose this to attach a missing epic label to a partially filed Epic.
-                              Move product-ready planned Epics to to-do. Activate a to-do Epic when its first Story is
+                              Move the current product-ready Epic to to-do. Activate it when its first Story is
                               assigned and to-do, in-progress, in-review or done. A single Epic with a working
                               team has capacity. Missing QA results gate acceptance only.
-                            - create-epic: the verified project has a required outcome without a Kaneo Epic.
-                            - project-setup: the latest scoped check found the mission project missing. Retry after a short
-                              delay and create the Epic in that same activity when the project becomes available.
+                            - create-epic: the verified project has no Epic yet. Define the first increment.
+                              Later increments go through investment review after acceptance.
+                            - project-setup: the latest scoped check found the mission project missing. Recheck after a short delay.
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
@@ -181,8 +181,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified Kaneo project or make one scoped project search using the current Mission ID.
                         If the project is absent, outline the most valuable acceptance criteria and return setup pending.
-                        Once verified, inspect its Epic coverage with a small filtered query and reuse overlapping or
-                        partially created work. Create one Epic for the highest-value required outcome lacking coverage. Define observable
+                        Check the project for an existing Epic, including partially filed work. If found, return
+                        its exact locator and current decision for refinement or acceptance. Keep prospective
+                        outcomes in its outlook. Otherwise create the first Epic for the core journey. Define observable
                         Given/When/Then acceptance and assign yourself. If product-ready, create it in to-do and attach the
                         epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
                         the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
@@ -388,7 +389,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-project-setup")
                 .routeId("po-focus-project-setup")
                 .delay(60000)
-                .to("direct:po-focus-create-epic");
+                .to("direct:po-focus-refresh");
 
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")

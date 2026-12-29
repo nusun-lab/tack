@@ -357,7 +357,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         If absent, kind: API, wrong System or
                         unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
                         Otherwise claim the assigned to-do task using update_task_status with in-progress.
-                        If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.
+                        Check the owning repository for an in-progress task's PR. No PR is normal while coding.
+                        Resume that checkout unless blocked. A PR awaiting someone else's action frees you for other work.
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""

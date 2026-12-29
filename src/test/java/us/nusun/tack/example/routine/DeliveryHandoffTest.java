@@ -666,6 +666,27 @@ class DeliveryHandoffTest {
         }
     }
 
+    @Test
+    void productSetupObservesTheProjectBeforeOfferingEpicCreation() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("po-focus-project-setup")).toList());
+            model.getRouteDefinition("po-focus-project-setup").getOutputs().removeFirst(); // skip startup delay
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:po-focus-refresh").setBody(constant("observe"));
+                    from("direct:po-focus-create-epic").setBody(constant("author"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals("observe", producer.requestBody("direct:po-focus-project-setup", "resume"));
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"invest,po-next-increment,false", "rest,po-product-awareness,true", "resume,none,false"})
     void investmentDeterminesWhetherTheProductOwnerFinishes(String choice, String expected, boolean done) throws Exception {
