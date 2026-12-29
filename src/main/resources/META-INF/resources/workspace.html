@@ -92,7 +92,13 @@
     .agent-run-preview.selected { border-color:var(--accent); background:linear-gradient(180deg, rgba(245,137,32,.16), rgba(23,23,25,.98)); }
     .agent-run-preview-title { display:flex; align-items:center; gap:.5rem; min-width:0; }
     .agent-run-preview-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .agent-run-preview-meta { display:grid; gap:.18rem; color:var(--muted); font-size:.76rem; }
+    .agent-run-preview-meta { min-width:0; display:grid; gap:.18rem; color:var(--muted); font-size:.76rem; }
+    .agent-run-preview-meta > .step-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .run-status, .run-activity { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+    .run-activity { color:var(--muted); font-size:.76rem; font-variant-numeric:tabular-nums; }
+    .run-spinner { width:.74rem; height:.74rem; border:1.5px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 1s linear infinite; }
+    @keyframes spin { to { transform:rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { .run-spinner { animation:none; } }
     .agent-run-detail { min-width:0; }
     .agent-run-detail > .card > .inventory-title { margin-bottom:.85rem; }
     .agent-run-detail-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(17rem,.8fr); gap:1rem; align-items:start; }
@@ -105,7 +111,7 @@
     .thought-reference { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem .6rem; align-items:start; padding:.5rem 0; border-top:1px solid var(--line2); }
     .thought-reference code { display:block; margin-top:.2rem; white-space:pre-wrap; overflow-wrap:anywhere; }
     .terminal { background:#050505; color:#F2F0EA; border-color:#1D1D20; font-size:.78rem; max-height:21rem; }
-    .terminal-line { display:block; padding:.1rem 0; }
+    .terminal-line { display:block; line-height:1.32; }
     .terminal-time { color:#8D877E; }
     .terminal-event { color:var(--accent2); }
     .terminal-step { color:#F2F0EA; }
@@ -200,7 +206,7 @@
   <script>
     let latest = {};
     let selectedAgentRunId = localStorage.getItem('agent-workspace:selected-agent-run') || '';
-    const TIMELINE_LIMIT = 10;
+    const TIMELINE_LIMIT = 20;
     const TEXT_TRUNCATE_LIMIT = 900;
     const DETAILS_STORAGE_KEY = 'agent-workspace:open-details';
     const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'medium' });
@@ -292,7 +298,6 @@
       const rows = [
         ['AgentRuns', arr(data.agentRunProjections).length],
         ['Failed runs', arr(data.agentRunProjections).filter(p => p.status === 'failed').length],
-        ['Awaiting claim', arr(data.outstandingRequests).filter(r => !r.claimed).length],
         ['Personas', arr(data.personas).length],
         ['Routines', arr(data.routines).length],
         ['InferenceLanes', arr(data.inferenceLanes).length],
@@ -327,18 +332,28 @@
       renderProjections(arr(latest.agentRunProjections));
     }
 
+    function renderRunStatus(p) {
+      const job = arr(latest.outstandingRequests).find(r => r.agentRunId === p.agentRunId);
+      const waiting = p.current?.primitive === 'decide' && p.latestResult?.type === 'decision' && p.latestResult.result === 'wait';
+      let activity = '';
+      if (p.status === 'running' && job) {
+        activity = `<span class="run-activity" title="${job.claimed ? 'Executing' : 'Queued'}"><span class="run-spinner"></span>${Math.floor(job.ageMs / 1000)}s</span>`;
+      } else if (p.status === 'running' && waiting) {
+        activity = '<svg class="run-activity" role="img" aria-label="Waiting" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/></svg>';
+      }
+      return `<span class="run-status"><span class="label status ${p.status === 'failed' ? 'danger' : ''}">${esc(p.status)}</span>${activity}</span>`;
+    }
+
     function renderAgentRunPreview(p) {
       const persona = obj(p.persona);
       const routine = obj(p.routine);
       const subroutine = obj(p.subroutine);
       const selected = p.agentRunId === selectedAgentRunId;
-      const job = arr(latest.outstandingRequests).find(r => r.agentRunId === p.agentRunId);
       return `<button type="button" class="agent-run-preview ${selected ? 'selected' : ''}" data-agent-run-select="${esc(p.agentRunId)}">
         <span class="agent-run-preview-title"><span class="persona-dot" style="background:${ansiToCss(persona.color)}"></span><strong>${esc(persona.name || persona.id || 'AgentRun')}</strong></span>
         <span class="agent-run-preview-meta">
-          <span>${esc(routine.name || routine.id || '')}${subroutine.id ? ` / ${esc(subroutine.id)}` : ''}</span>
-          <span><span class="label status ${p.status === 'failed' ? 'danger' : ''}">${esc(p.status)}</span></span>
-          ${job ? `<span title="${esc(job.jobId)}" class="label status ${!job.claimed && job.ageMs > 30000 ? 'danger' : ''}">${job.claimed ? 'Executing' : 'Awaiting claim'} ${Math.floor(job.ageMs / 1000)}s</span>` : ''}
+          <span class="step-name">${esc(routine.name || routine.id || '')}${subroutine.id ? ` / ${esc(subroutine.id)}` : ''}</span>
+          ${renderRunStatus(p)}
           <span>${timeTag(p.updatedAt)}</span>
         </span>
       </button>`;
@@ -358,7 +373,7 @@
         <div class="inventory-title">
           <div>
             <h3><span class="persona-dot" style="background:${ansiToCss(persona.color)}"></span> ${esc(persona.name || persona.id || 'AgentRun')} <span class="muted">/</span> ${esc(routine.name || routine.id || '')}</h3>
-            <div class="row"><span class="label status ${p.status === 'failed' ? 'danger' : ''}">${esc(p.status)}</span><span class="pill subtle mono">${esc(p.agentRunId)}</span></div>
+            <div class="row">${renderRunStatus(p)}<span class="pill subtle mono">${esc(p.agentRunId)}</span></div>
           </div>
           <code>${timeTag(p.updatedAt)}</code>
         </div>
@@ -436,7 +451,7 @@
 
     function renderTimeline(timeline) {
       if (!timeline.length) return '<div class="empty">No timeline entries yet.</div>';
-      return `<pre class="terminal timeline-terminal" data-timeline-terminal>${timeline.map(t => `<span class="terminal-line"><span class="terminal-time">${esc(formatTime(t.at) || t.at || '')}</span> <span class="terminal-event">${esc(t.type || '')}</span>${t.primitive ? ` <span class="terminal-step">${esc(t.primitive)}:${esc(t.stepId || '')}</span>` : ''}</span>`).join('\n')}</pre>`;
+      return `<pre class="terminal timeline-terminal" data-timeline-terminal>${timeline.map(t => `<span class="terminal-line"><span class="terminal-time">${esc(formatTime(t.at) || t.at || '')}</span> <span class="terminal-event">${esc(t.type || '')}</span>${t.primitive ? ` <span class="terminal-step">${esc(t.primitive)}:${esc(t.stepId || '')}</span>` : ''}</span>`).join('')}</pre>`;
     }
 
     function renderThought(agentRunId, t, index, hasAncestorReferences) {

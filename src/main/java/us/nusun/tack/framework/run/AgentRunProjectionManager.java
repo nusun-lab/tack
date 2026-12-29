@@ -28,7 +28,7 @@ import java.util.Objects;
 
 @ApplicationScoped
 public class AgentRunProjectionManager {
-    private static final int MAX_TIMELINE_ENTRIES = 10;
+    private static final int MAX_TIMELINE_ENTRIES = 20;
 
     @Inject ProjectionStore store;
     @Inject PersonaCatalog personas;
