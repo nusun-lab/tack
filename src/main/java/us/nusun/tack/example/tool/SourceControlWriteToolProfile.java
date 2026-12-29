@@ -42,10 +42,8 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                         DeserializationFeature.FAIL_ON_TRAILING_TOKENS. Validate before mutation. Catch parse
                         failures and return the contract error. Set HTTP status, declared Content-Type and
                         writeValueAsString output explicitly. Verify filters, malformed and trailing inputs over HTTP.
-                        For downstream calls use the JDK HttpClient and the generated host setting. Test with
-                        a local fixture. The generated API host may differ from the provider Service.
-                        Use platform-http for extra UI routes and preserve contract dispatch. Keep missing
-                        operations mocked. Do not duplicate contract paths with Rest DSL mappings.
+                        Use platform-http for extra UI routes. In providers preserve contract dispatch.
+                        Keep missing operations mocked. Do not duplicate provider paths with Rest DSL mappings.
                         """)
                 .build());
     }
