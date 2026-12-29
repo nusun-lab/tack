@@ -62,12 +62,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
+                              You own the Component's runtime settings. If your client targets the wrong address
+                              and the provider Service is known, choose implementation and fix your client now.
                               This focus selects work and then supplies OpenShell and native source-write tools.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - refresh: a specific task, PR, inbound report, or newly available provider needs a fresh check.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
-                            - wait: nothing else is actionable, including when provisioning is still in progress or a blocker has been reported.
+                            - wait: nothing is actionable. A reported problem only blocks work when the next
+                              required change is outside your ownership.
                             Orientation reviews API PRs and records the decision on the Epic. Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
@@ -109,7 +112,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Failed package: record PipelineRun, revision and failed step once, return your Story to
                         in-progress now. Next implementation activity reproduces with mvn -B clean verify
                         without other services running.
-                        A merged PR with failed build requires a new fix PR from current main.
+                        A merged PR with failed build or live behavior requires a new fix PR from current main.
+                        A wrong peer URL is a client repair on your existing Story when the provider exists.
+                        No Architect decision or alias is needed. Record the expected target and return to implementation.
                         Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
                         Exercise your deployed slice directly with unique inputs. For rendered UI
                         use the browser recipe in tool guidance. Confirm a real interaction and service response

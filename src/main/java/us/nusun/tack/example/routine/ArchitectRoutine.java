@@ -157,6 +157,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           consumer against its published contract while DEV implements the provider. QA owns System tests. Do not create extra API
                           endpoints to expose a contract already in the Registry for test discovery.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
+                          Answer a blocked engineer even without an assigned task. If an existing provider's
+                          Service is known, confirm its address and leave client configuration with the client owner.
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
                           closure of assigned work. While a provider Story or QA work is pending, stay available
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
