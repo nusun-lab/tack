@@ -40,6 +40,9 @@ class DeliveryToolProfileTest {
                     .filter(p -> WorkspaceReadonlyToolProfile.PLANNING_ID.equals(p.id())).findFirst().orElseThrow();
             assertTrue(planning.allowsTool(provider.id(), "list_pull_requests"));
             assertTrue(planning.allowsTool(provider.id(), "pull_request_read"));
+            assertFalse(planning.allowsTool(provider.id(), "pull_request_write"));
+            assertFalse(planning.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(planning.allowsTool("kaneo", "update_task_status"));
         }
     }
 

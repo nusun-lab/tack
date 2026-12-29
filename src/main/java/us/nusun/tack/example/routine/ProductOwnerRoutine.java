@@ -123,15 +123,17 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
                         Once active, use the known project, Epic and channel IDs directly. Check one
-                        changed dependency or recent question. Look up child relations for a missing
-                        handoff only. Never repeat discovery while these identifiers work.
+                        changed dependency or recent question. If a specific PR is blocking your walkthrough,
+                        read its current state in the base repository. An in-review Story can already be
+                        merged. On merge choose experience to check the Route yourself. Leave code review
+                        and integration to the engineers. Never repeat discovery while these identifiers work.
                         When the first engineering Story starts, choose refine-epic to activate the Epic.
                         A deployed slice, in-review UI Story or QA browser finding is a reason to try the
                         product now. Identify the journey and choose experience even with an open Defect.
                         Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
                         the pending dependency and stop. When ready, route to Epic acceptance.
                         """))
-                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
