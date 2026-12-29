@@ -65,14 +65,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
-                            For delivery check all SIX roles individually: Director, PM, PO, Architect, Developer,
-                            Quality Engineer (QA). Missing initial QA means choose staffing now, even before coding.
-                            Mission history, newest first. Only accepted, scheduled and running roles cover work.
-                            Replace a failed required role promptly unless a newer run covers it. A failed QA
-                            leaves verification uncovered. Failed engineering leaves its PRs or merges uncovered.
-                            An open Epic ready for acceptance needs a live PO. A completed run has exited
-                            and cannot act. Reactivate a completed PO for missing acceptance. Use staffing
-                            for these gaps.
+                            Staff only uncovered work. PM, PO and Architect lead a new delivery.
+                            Defer QA until both acceptance intent and a usable System repository exist.
+                            Defer DEV until a reviewable contract PR or executable assignment exists.
+                            Once either condition is observed, staff that role immediately. Early QA
+                            engineering and independent DEV contract review precede implementation.
+                            Intentional deferral is healthy. Only accepted, scheduled or running roles
+                            cover work. Replace failed owners. Reactivate completed owners for new work.
                             Current AgentRuns:
                             ${header.directorRoster}
 
@@ -81,10 +80,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Never restart a completed PO solely because all work was accepted.
                             After staffing, prioritize a milestone over waiting for every material new outcome.
                             If two owners are waiting on each other, choose guidance and break the cycle now.
-                            - staffing: an active or imminent delivery responsibility lacks an owner on the roster.
-                              A Developer or QA PR awaiting integration with no active Architect requires staffing now.
-                              Reactivate the Architect even if its provisioning run completed. PO, PM and QA lack
-                              merge tools. Waiting for their response cannot cover the missing integration role.
+                            - staffing: an uncovered role can act now, including an Architect needed to integrate.
                             - milestone: after staffing, set one clear direction in the mission channel.
                               Later recognize a concrete new achievement once, credit its owners and set
                               the next outcome. Skip unchanged progress. Staffing outranks celebration.
@@ -124,14 +120,16 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        The next decision receives fresh role coverage automatically. Keep the project, Epic IDs
-                        and channel ID. Once known, skip workspace/team discovery. Check the latest project Epics
-                        and recent channel messages for a changed decision or new user value. Look for a first
-                        working journey, an accepted increment or two owners waiting on one another.
-                        Compare the next investment with the vision. Identify the people and impact of an
-                        unrecognized milestone. If unchanged, report the single pending dependency and stop.
+                        Roster coverage is supplied. Keep the project, channel and System identifiers.
+                        Until QA starts, look for a usable System repository and the PO's first scenarios.
+                        Until DEV starts, check for an authored API PR or executable development work.
+                        Check the System wiring PR to locate the API repo. Report which role to start now.
+                        Once staffed, read only recent mission messages or the specific unresolved outcome.
+                        Check Kaneo for a new milestone or acceptance when relevant. Do not audit the board.
+                        Recognize useful results once. Avoid directing routine reviews and coding handoffs.
+                        If unchanged, report the dependency and stop.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -147,12 +145,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Recent staffing rationale, when available:
                         ${exchangeProperty.directorStaffingReason}
 
-                        For contract-first delivery start all five teammates at kickoff: PM, PO, Architect,
-                        Developer and Quality Engineer. Include Quinn (quality-engineer) for early test design,
-                        fixtures and exploratory planning. DEV reviews the Architect's API PR before coding.
-                        Staff unmet responsibilities from the mission and current evidence. Consider what each missing
-                        teammate can start in parallel while other work is in flight. List teammates who can begin
-                        useful work immediately before those preparing for later milestones.
+                        For a new product start only the Project Manager, Product Owner and Architect.
+                        Leave DEV and QA out until their triggers are verified. Add QA when an Epic has
+                        concrete acceptance intent and a usable System repository exists. Add DEV on an
+                        authored contract PR needing independent review or actionable development work.
+                        An existing product may already satisfy those conditions. For narrower requests
+                        staff just the roles with work to do. Include exact known project, channel and
+                        source references relevant to each new role in its input.
                         Check the latest run per persona. Select whole-mission routines.
                         Replace a FAILED teammate with an ordinary request containing only personaId and routineId.
                         Never set reactivateAfter for failed or active runs. A declined request starts nobody.
@@ -181,12 +180,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the recent mission channel for a stalled handoff. If the same PR is repeatedly
-                        waiting on an unavailable reviewer, route it once to its owner. DEV reviews the API on
-                        the Epic, ARCH reviews DEV/QA code and owns merges. Reassess missing roles at staffing.
-                        If implementation is waiting on missing Components after API merges, remind ARCH once to
-                        verify Registry publications and run Component golden paths. PM then assigns Stories before
-                        DEV starts. API repositories are contract sources only.
+                        Resolve a concrete cross-role issue or missing responsibility once. Keep technical
+                        handoffs with the team. ARCH owns integration via its integration focus even if
+                        the last observation was read-only. Do not act as a relay for routine approvals.
                         Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker
                         needs a decision above PO/PM/ARCH/DEV/QA ownership. Do not invent source-control approval roles,

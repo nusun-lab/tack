@@ -20,10 +20,7 @@ class ScmMcpServerTest {
         assertFalse(read.allowsTool("github", "create_pull_request"));
         var kaneo = new KaneoMcpServer("https://kaneo.example/mcp");
         var observation = new OpenShiftObservationToolProfile("https://observer.example/mcp", Optional.empty());
-        var rules = "https://example.org/rules.yaml";
-        var developer = new SourceControlWriteToolProfile(scm, kaneo, observation, rules).toolProfiles().getFirst();
-        assertTrue(developer.promptGuidance().contains(rules));
-        assertTrue(developer.promptGuidance().contains("spectral-cli"));
+        var developer = new SourceControlWriteToolProfile(scm, kaneo, observation).toolProfiles().getFirst();
         assertTrue(developer.allowsTool("github", "create_pull_request"));
         assertTrue(developer.allowsTool("github", "fork_repository"));
         assertFalse(developer.allowsTool("github", "merge_pull_request"));

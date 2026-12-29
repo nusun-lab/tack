@@ -131,8 +131,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus")
-                .to("direct:dev-check-handoffs")
-                .to("direct:dev-focus-refresh");
+                .to("direct:dev-check-handoffs");
 
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
@@ -426,74 +425,22 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                     .end().endChoice()
                                 .otherwise()
                                     .setHeader(TackHeaders.PROMPT, constant("""
-                                        Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
-                                        criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Open the verified implementation repository. Check its Git origin and read
-                                        `git show origin/main:catalog-info.yaml` to verify kind: Component and the expected
-                                        System and provided or consumed APIs. A kind: API entry identifies the contract repository.
-                                        For a repository mismatch, stop immediately. Report the kind to PM and return
-                                        to orientation. Never adapt a different application's scaffold or code an API repo.
-                                        Use git status and git diff to recover work after a tool-pass limit. If a source path fails,
-                                        run git ls-files from the checkout root to find the actual path. Preserve useful edits in place.
-                                        Checkpoint them on the local task branch before any reset or replacement of the checkout.
-                                        Read the task once per pass and keep the exact checkout path, branch and validation result in evidence.
-                                        Start with a small test or one direct handler. Write it to disk before planning
-                                        the remaining operations. Keep each edit small enough to compile immediately.
-                                        For UI work reuse existing backend handlers. Preserve the published paths.
-                                        A client-only Component calls the configured provider Service. Verify the Service and
-                                        port. Test against a fixture and use the live provider for deployed checks.
-                                        Apply contract dispatch guidance only to operations this Component provides.
-                                        For CF-IDP, read the provider instructions near the top of the Component README if present.
-                                        Check the exact published API version in the generated Maven configuration
-                                        and verify the relevant paths and operation IDs against that artifact.
-                                        Run ordinary Maven goals and flags in the scoped checkout. Treat a contradiction
-                                        with the work item as a PO/Architect question. Keep the Camel rest().openApi() binding.
-                                        The stock starter mocks missing operations. Implement from("direct:<operationId>") for
-                                        each assigned operation in the Component using the exact published operationId.
-                                        Keep missingOperation("mock") for unimplemented operations. Do not add rest().get()
-                                        or similar Rest DSL mappings alongside the contract: they can make contract paths
-                                        return 404. Use separate platform-http routes for extra UI proxy endpoints.
-                                        Replace any placeholder for that operation. Test status, response Content-Type, body and
-                                        state changes over HTTP. Match each declared media type, including application/hal+json
-                                        when specified. Check error paths too. When the request
-                                        schema sets additionalProperties to false, reject unknown fields before storing data.
-                                        Test missing, empty, wrong-type and extra fields and unchanged state after rejection.
-                                        Test malformed JSON and trailing JSON over HTTP. Enforce one document before mutation
-                                        and check the actual 400 body even for errors raised before the handler. Respect any
-                                        identifier pattern. For unrestricted strings test URL-sensitive values, encode HAL
-                                        path segments and verify a client can follow the returned link.
-                                        Leave the platform template intact and keep Apicurio retrieval in Maven initialize. If it fails,
-                                        capture its exact error and repair or escalate it. Never bundle the specification or disable retrieval.
-                                        Own Component design and automated tests. Refactor the affected code
-                                        when it simplifies the next change. Keep a coherent edit-test-fix cycle
-                                        together. Checkpoint before switching concerns. For dependent services use
-                                        java.net.http.HttpClient with a configurable URL (same namespace http://<component>:8080,
-                                        read the actual Service name from the provider wiring or cluster
-                                        and check client properties against it before packaging. An API
-                                        name can differ from its provider Service). Use exact pinned schemas, propagate errors and change local
-                                        state only on successful downstream operations. Tekton runs mvn -B clean verify in
-                                        a fresh pod with no other application on localhost. Start a JDK HttpServer fixture
-                                        inside tests or use an injected fake. See the generated README fixture. Inject a
-                                        @TestHTTPResource URI and resolve("/path") to avoid double slashes.
-                                        A live sibling integration test needs explicit opt-in. Leave real two-service
-                                        execution to deployed QA. Validate with the same Maven
-                                        command and no manually started servers. If a previous merge failed package, fix
-                                        the failure before continuing new work. Preserve real coverage in the default suite.
-                                        Check the expected identity or version inside the atomic transition. Exercise concurrent
-                                        requests and stale retries. Keep restricted data out of client assets and responses.
-                                        For a browser Story serve the page and same-origin proxy through the owning service.
-                                        Camel OpenAPI can shadow static files and later routes. Put the HTML in
-                                        src/main/resources/META-INF/resources/index.html and serve it explicitly with
-                                        from("platform-http:/?httpMethodRestrict=GET").startupOrder(1), read the classpath
-                                        resource as bytes and set text/html. Give each extra platform-http route a distinct
-                                        early startupOrder(2), (3), ... before OpenAPI. Use {id} for a path parameter.
-                                        Read Exchange.HTTP_METHOD, HTTP_QUERY and path parameters from message headers.
-                                        Verify the HTML, proxy GET/POST and original API over HTTP together on a cold start.
-                                        Show real responses and errors. Give the entry URL and controls in the PR.
-                                        Exercise rendered UI yourself during reconciliation. QA tests independently.
-                                        Commit the validated changes on the local task branch. Stop at a local checkpoint.
-                                        Report exact path, branch, HEAD, git status and test command/result. Packaging has a
-                                        separate source-write activity. On a test failure keep the checkout for repair.
+                                        Advance only the selected ticket. Verify its criteria with get_task,
+                                        the checkout origin and kind: Component on main. Confirm the System
+                                        and API relationships. On mismatch return the gap to PM without writes.
+                                        Reuse the task branch, inspect status and preserve unfinished edits.
+                                        Start with one failing behavior test or the smallest handler. Write
+                                        it before further exploration. Use the generated README and pinned
+                                        contract for the affected operations. Diagnose the first real test
+                                        failure from its report, correct it and rerun in this checkout.
+                                        Exercise HTTP status, media type, response and actual state. Include
+                                        malformed inputs, isolation and concurrency where applicable.
+                                        For a client verify the configured provider against the real Service
+                                        name and port. Exercise rendered controls and proxy calls. Use a local
+                                        HTTP fixture for builds and the deployed provider for live proof.
+                                        Run mvn -B clean verify. Commit validated edits locally. Report path,
+                                        branch, HEAD, status, test receipt, gaps and precise next action.
+                                        Leave push and PR to packaging.
                                         """))
                                     .to("direct:dev-code")
                                     .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
@@ -560,12 +507,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-code")
                 .to("direct:dev-code-pass")
                 .setProperty("devContinuations", constant(0))
-                .loopDoWhile(and(exchangeProperty("act.dev-delivery-step.budgetExhausted").isEqualTo(true),
+                .loopDoWhile(and(or(exchangeProperty("act.dev-delivery-step.budgetExhausted").isEqualTo(true),
+                                exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true)),
                         exchangeProperty("devContinuations").isLessThan(2)))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Continue this task after the pass limit. Check the task is still yours
+                            Resume this interrupted task in place. Check the task is still yours
                             and confirm the recorded checkout, branch, HEAD and git status/diff. Use the last
-                            command result and completed edits. If no implementation edit occurred, change tactics:
+                            command result and completed edits. If a test failed, inspect that failure
+                            and change one thing before rerunning it. If no implementation edit occurred, change tactics:
                             write the smallest handler or regression test now. Resume the edit or focused test
                             directly. Do not spend this pass researching libraries or re-reading whole files.
                             Resolve uncertain writes by inspecting their effects. Never repeat a confirmed write.

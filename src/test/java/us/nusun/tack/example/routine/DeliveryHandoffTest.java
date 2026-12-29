@@ -325,8 +325,8 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0,1", "1,2", "2,3", "10,3"})
-    void onlyBudgetStopsResumeInTheSameTask(int stops, int expected) throws Exception {
+    @CsvSource({"0,1,false", "1,2,true", "1,2,false", "2,3,true", "10,3,true", "10,3,false"})
+    void boundedContinuationAfterToolLimitOrInterruptedResponse(int stops, int expected, boolean budget) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
@@ -338,8 +338,8 @@ class DeliveryHandoffTest {
                     from("direct:dev-code-pass").process(exchange -> {
                         assertEquals("task-2", exchange.getProperty("selected"));
                         prompts.add(exchange.getMessage().getHeader(TackHeaders.PROMPT, String.class));
-                        exchange.setProperty("act.dev-delivery-step.interrupted", true);
-                        exchange.setProperty("act.dev-delivery-step.budgetExhausted", prompts.size() <= stops);
+                        exchange.setProperty("act.dev-delivery-step.interrupted", prompts.size() <= stops);
+                        exchange.setProperty("act.dev-delivery-step.budgetExhausted", budget && prompts.size() <= stops);
                     });
                 }
             });
@@ -353,7 +353,7 @@ class DeliveryHandoffTest {
                 assertEquals(expected, prompts.size());
                 assertEquals("initial", prompts.getFirst());
                 assertFalse(prompts.stream().skip(1).anyMatch("initial"::equals));
-                assertEquals(stops >= expected, result.getProperty("act.dev-delivery-step.budgetExhausted"));
+                assertEquals(budget && stops >= expected, result.getProperty("act.dev-delivery-step.budgetExhausted"));
             }
         }
     }

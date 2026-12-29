@@ -2,7 +2,6 @@ package us.nusun.tack.example.tool;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.framework.tool.ToolProfileProvider;
 import us.nusun.tack.framework.tool.ToolProfile;
 
@@ -15,13 +14,10 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
     private final ScmMcpServer scm;
     private final OpenShiftObservationToolProfile observations;
     private final KaneoMcpServer kaneo;
-    private final String contractPreflight;
 
     @Inject
     public SourceControlWriteToolProfile(
-            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations,
-            @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
-        this.contractPreflight = RepositoryWritingGuidance.contractPreflight(spectralRulesUrl);
+            ScmMcpServer scm, KaneoMcpServer kaneo, OpenShiftObservationToolProfile observations) {
         this.scm = scm;
         this.observations = observations;
         this.kaneo = kaneo;
@@ -47,8 +43,10 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                         failures and return the contract error. Set HTTP status, declared Content-Type and
                         writeValueAsString output explicitly. Verify filters, malformed and trailing inputs over HTTP.
                         For downstream calls use the JDK HttpClient and the generated host setting. Test with
-                        a local fixture. Preserve actual Service access in production.
-                        """ + contractPreflight)
+                        a local fixture. The generated API host may differ from the provider Service.
+                        Use platform-http for extra UI routes and preserve contract dispatch. Keep missing
+                        operations mocked. Do not duplicate contract paths with Rest DSL mappings.
+                        """)
                 .build());
     }
 }

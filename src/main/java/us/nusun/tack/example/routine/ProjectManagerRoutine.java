@@ -91,7 +91,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: assign DEV and move a planned Story to to-do when its Component exists. Resolve a real
+                            - active-flow: assign an engineer and move a planned Story to to-do when its Component exists. Resolve a real
                               dependency or route new review evidence. Avoid repeated status audits and nudges.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
@@ -169,6 +169,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         If a previous create returned this mission's project ID, finish marking it before creating another.
                         Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
                         name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
+                        Use the active roster for team identities. A repository creator or PR author may
+                        be a platform identity. Never infer a teammate from generated Git history.
                         Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
                         Invite missing teammates from the active roster above. Post one kickoff with the Mission ID
                         and exact project link. Use Kaneo for work assignments.
@@ -267,7 +269,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         repository. A repository with catalog-info.yaml kind: API cannot own provider code.
                         If the Component is absent, ask ARCH once for Component provisioning and leave it planned.
                         As soon as a matching Component repo exists, set the existing planned Story's assignee to
-                        DEV and move it to to-do in Kaneo now. Verify both fields. Work starts AFTER assignment.
+                        DEV and move it to to-do. When the published API allows a consumer to proceed
+                        independently, give that Component to ARCH while DEV builds the provider.
+                        Respect existing assignments and review load. Verify both fields. The named
+                        engineer claims the work. A missing live owner is a staffing signal for Director.
                         Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.
                         Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
                         to-do, in-progress, in-review or done Story covers its own scope. Keep unrelated planned
@@ -288,7 +293,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-focus-planning")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Select the latest unaccepted, ready PO Epic. Reuse the SAME System on later increments.
-                        Decompose one existing PO Epic into Developer Stories only. Preserve exact Epic and Story IDs,
+                        Decompose one existing PO Epic into engineering Stories. Preserve exact Epic and Story IDs,
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
@@ -310,7 +315,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         even when the provider does not yet exist. Split by independently testable user
                         outcomes, risk and delivery order. A repository can support several Stories.
                         Group changes that only make sense together. Keep one coherent edit-test cycle
-                        per Story. Put edge cases with their behavior. Avoid additional CRUD, roles, security
+                        per Story. Put edge cases with their behavior. Use independent browser sessions
+                        to demonstrate multiple users. Require specific engines only for an explicit
+                        compatibility goal. Verify the team's available test environment first.
+                         Avoid additional CRUD, roles, security
                         or admin features beyond mission scope. PO and ARCH maintain their System guides
                         independently. Developer Stories own product code, not those guides. Name the owning Component and
                         distinguish the smallest usable journey from later refinements. Revisit boundaries

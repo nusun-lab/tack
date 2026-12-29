@@ -152,8 +152,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
                           outranks new architecture implementation.
                         - implementation: an assigned architecture Story or Defect is actionable in its verified owning
-                          repository. Application behavior belongs to DEV in the owning Component, including
-                          a consumer-only browser client. QA owns System tests. Do not create extra API
+                          repository. DEV owns normal provider work. You can build an independently assigned
+                          consumer against its published contract while DEV implements the provider. QA owns System tests. Do not create extra API
                           endpoints to expose a contract already in the Registry for test discovery.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
@@ -367,7 +367,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Read git rev-parse HEAD and label lint output with the real head after commit. Push the
                         branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
                         warning counts and head copied from output. Re-read the PR and correct mismatches before
-                        requesting DEV review on the Epic. Preserve the exact PR and head. Stop before integration.
+                        requesting DEV review on the Epic. If DEV is deferred, announce the exact
+                        reviewable PR and Epic to the Director for staffing. Preserve the exact PR and head. Stop before integration.
                         """.formatted(contractPreflight)))
                 .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
                 .to("direct:architect-after-contract");
@@ -460,11 +461,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Reconcile one ARCH-assigned Story or Defect using its exact SCM PR. Leave an open PR awaiting
                         merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
                         to in-progress. Before closing a Story after merge, read its current acceptance criteria and match
-                        each to integrated behavior and relevant checks. Keep or return incomplete Stories to in-progress
+                        each to integrated behavior and relevant checks. Match clone COMMIT to merge and
+                        IMAGE_DIGEST to the ready Pod, exercise the live Route including rendered UI.
+                        Keep or return incomplete Stories to in-progress
                         with the exact gap. Return a merged Defect to in-progress for QA retest. Record exact merge/validation
                         evidence, and leave successful Defect closure to QA.
                         """))
-                .to("tack:act?id=architect-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
+                .to("tack:act?id=architect-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE)
                 .to("direct:architect-awareness");
 
         from("direct:architect-focus-implementation")
@@ -534,7 +537,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         An API contract Story belongs in its scaffolded API repository. Work there and verify the
                         authored revision in the Registry before reporting delivery. Repair a failed quality gate there.
                         %s
-                        Provider business behavior belongs to DEV. Do not edit it to close an architecture Story.
+                        For an assigned client Story, verify the consumer repository. Implement and test
+                        against the pinned API and an isolated fixture. Check the actual provider Service
+                        and port before using the generated host setting. Read the generated README.
+                        Preserve independent DEV work. Ensure build verification passes before pushing.
                         Use the Component golden path for a new provider and keep its generated delivery configuration.
                         Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
                         compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current

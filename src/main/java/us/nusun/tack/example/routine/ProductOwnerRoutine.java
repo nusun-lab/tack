@@ -121,8 +121,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         the current Mission ID. When no project matches, work out acceptance criteria from the mission
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
-                        Once active, keep project, Epic and channel IDs. Check recent questions and the Epic's
-                        get_task_relations for unresolved children. Inspect a specific new decision or blocker.
+                        Once active, use the known project, Epic and channel IDs directly. Check one
+                        changed dependency or recent question. Look up child relations for a missing
+                        handoff only. Never repeat discovery while these identifiers work.
+                        When the first engineering Story starts, choose refine-epic to activate the Epic.
                         Check newly deployed Stories for a usable Route. If product behavior is available,
                         name a journey to try or a guide update. If no other work can advance, record
                         the pending dependency and stop. When ready, route to Epic acceptance.
@@ -145,6 +147,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         latest contract review, prototype, builder questions and test findings. Put material
                         decisions from chat into Kaneo so they survive the conversation. Recheck what a user
                         can do when something goes wrong. Do not invent progress or repeat earlier comments.
+                        Develop Next while the current increment is being delivered. Use concrete
+                        friction from your walkthrough or team feedback. Describe the underserved user,
+                        the current workaround, an improved journey, success and failure examples, cost
+                        and a reason to drop or revisit it. Keep this proposal in the current outlook.
+                        Wait for acceptance and the investment review before opening another Epic.
                         Compare the current Epic against the new evidence. Resolve an ambiguous decision or
                         usability gap with a concrete example, preserve existing requirements and update the
                         same Epic. Keep one Now (this delivery), at most one Next candidate and up to three
@@ -258,12 +265,16 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         the agreed journey from future opportunities. For a blocker include reproduction
                         steps and request a QA assessment on this Epic. QA verifies and files Defects.
                         Identify the improvement with the strongest payoff and what would prove it.
+                        Check how a second user recovers without taking control of another user's state.
                         Reuse observations for unchanged behavior. Do not repeat the same comment.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
                 .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
                         && tools.contains("sandbox_exec") && tools.contains("kaneo__create_task_comment"))
                     .to("direct:po-focus-refine-epic")
+                    .filter(exchangeProperty("act.po-documentation.outcome").isNull())
+                        .to("direct:po-documentation-entry")
+                    .end()
                 .end();
 
         from("direct:po-focus-acceptance")
