@@ -2,7 +2,9 @@ package us.nusun.tack.example.routine;
 
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.ChoiceDefinition;
 import org.apache.camel.model.Model;
+import org.apache.camel.model.ToDefinition;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.framework.run.AgentRun;
 import us.nusun.tack.framework.run.AgentRunStore;
@@ -31,11 +33,21 @@ class DirectorRoutineTest {
             context.addRoutes(director);
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !route.getId().equals("director-check-progress"))
+                    .filter(route -> !List.of("director-check-progress", "director-select-focus").contains(route.getId()))
                     .toList());
+            var focus = (ChoiceDefinition) model.getRouteDefinition("director-select-focus").getOutputs().getFirst();
+            var decisions = List.of((ToDefinition) focus.getWhenClauses().getFirst().getOutputs().getFirst(),
+                    (ToDefinition) focus.getOtherwise().getOutputs().getFirst());
             context.addRoutes(new RouteBuilder() {
                 @Override
                 public void configure() {
+                    from("direct:tick").to("direct:director-check-progress", "direct:director-select-focus");
+                    for (var decision : decisions) {
+                        var choices = List.of(decision.getUri().split("choices=")[1].split(","));
+                        var stub = "direct:decide-" + decisions.indexOf(decision);
+                        decision.setUri(stub);
+                        from(stub).process(e -> visits.add(choices.contains("staffing") ? "can-restaff" : "other-focus"));
+                    }
                     for (var step : List.of("orientation", "focus-staffing", "team-update")) {
                         from("direct:director-" + step).process(exchange -> visits.add(step));
                     }
@@ -43,12 +55,12 @@ class DirectorRoutineTest {
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                producer.send("direct:director-check-progress", e -> e.setProperty("agentRun", current));
-                assertEquals(List.of("orientation", "focus-staffing"), visits);
+                producer.send("direct:tick", e -> e.setProperty("agentRun", current));
+                assertEquals(List.of("orientation", "focus-staffing", "other-focus"), visits);
                 visits.clear();
                 runs.putRun(new AgentRun("second", "here", "director", qa));
-                producer.send("direct:director-check-progress", e -> e.setProperty("agentRun", current));
-                assertEquals(List.of("team-update"), visits);
+                producer.send("direct:tick", e -> e.setProperty("agentRun", current));
+                assertEquals(List.of("team-update", "can-restaff"), visits);
             }
         }
     }

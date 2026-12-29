@@ -74,8 +74,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
-                            Initial staffing is checked separately. Replace failed owners.
-                            Reactivate completed teammates only when new work requires them.
+                            Initial staffing is checked separately. A deferred specialty is healthy.
                             Current AgentRuns:
                             ${header.directorRoster}
 
@@ -84,7 +83,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Never restart a completed PO solely because all work was accepted.
                             After staffing, prioritize a milestone over waiting for every material new outcome.
                             If two owners are waiting on each other, choose guidance and break the cycle now.
-                            - staffing: replace a failed owner, recover declined admission or reactivate a completed role.
+                            - staffing (when offered): replace a failed owner, recover declined admission
+                              or reactivate a completed role for new work.
                             - milestone: after staffing, set one clear direction in the mission channel.
                               Later recognize a concrete new achievement once, credit its owners and set
                               the next outcome. Skip unchanged progress. Staffing outranks celebration.
@@ -95,7 +95,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
                             """))
                     .removeHeader("directorRoster")
-                    .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,complete,wait")
+                    .to("direct:director-select-focus")
                     .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
                         .setProperty("directorStaffingReason", simple("${body.reason}"))
                     .end()
@@ -118,10 +118,22 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-check-progress")
                 .choice()
                     .when(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
+                        .setProperty("directorStaffingChecked", constant(true))
                         .to("direct:director-orientation")
                         .to("direct:director-focus-staffing")
                     .otherwise()
+                        .removeProperty("directorStaffingChecked")
                         .to("direct:director-team-update")
+                .end();
+
+        // Do not reconsider a deferred admission on the very same observation.
+        from("direct:director-select-focus")
+                .routeId("director-select-focus")
+                .choice()
+                    .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
+                        .to("tack:decide?id=director-focus&lane=low-pass&choices=guidance,milestone,complete,wait")
+                    .otherwise()
+                        .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,complete,wait")
                 .end();
 
         from("direct:director-team-update")
