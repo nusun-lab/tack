@@ -14,22 +14,43 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DirectorRoutineTest {
     @Test
-    void directorChecksForDeferredRolesOnlyUntilBothJoinThisMission() {
+    void directorChecksForDeferredRolesOnlyUntilBothJoinThisMission() throws Exception {
         var runs = new AgentRunStore();
         var director = new DirectorRoutine(runs);
+        var current = new AgentRun("director", "here", null,
+                new AgentRunRequest("director", DirectorRoutine.ID, Map.of()));
         var qa = new AgentRunRequest("qa", QualityEngineerRoutine.ID, Map.of());
         var dev = new AgentRunRequest("dev", ApplicationDeveloperRoutine.ID, Map.of());
         runs.putRun(new AgentRun("elsewhere", "other", "director", qa));
         runs.putRun(new AgentRun("start", "here", "director", dev));
-        assertTrue(director.initialStaffingOpen("here"));
-        runs.putRun(new AgentRun("second", "here", "director", qa));
-        assertFalse(director.initialStaffingOpen("here"));
-        assertTrue(director.initialStaffingOpen("other"));
+        var visits = new ArrayList<String>();
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(director);
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("director-check-progress"))
+                    .toList());
+            context.addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    for (var step : List.of("orientation", "focus-staffing", "team-update")) {
+                        from("direct:director-" + step).process(exchange -> visits.add(step));
+                    }
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                producer.send("direct:director-check-progress", e -> e.setProperty("agentRun", current));
+                assertEquals(List.of("orientation", "focus-staffing"), visits);
+                visits.clear();
+                runs.putRun(new AgentRun("second", "here", "director", qa));
+                producer.send("direct:director-check-progress", e -> e.setProperty("agentRun", current));
+                assertEquals(List.of("team-update"), visits);
+            }
+        }
     }
 
     @Test
