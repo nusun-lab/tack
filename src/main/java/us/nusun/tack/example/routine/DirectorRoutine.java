@@ -137,15 +137,14 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Use the active roster. Keep verified project, channel and System identifiers.
-                        First report which uncovered teammates have work with supporting evidence.
-                        Until QA starts, look for a usable System repository and the PO's first scenarios.
-                        Until DEV starts, check for an authored API PR or executable development work.
-                        An existing deployed application with open delivery work requires both roles.
-                        Use the known System and project directly. Skip global catalog and workspace lists.
-                        If unchanged, report the dependency and stop.
+                        Check each missing role independently. Reuse known project and repository names.
+                        QA's first job is WRITING tests. A nonempty System repository and acceptance
+                        scenarios in the Epic are sufficient, even with zero Stories and no endpoints.
+                        DEV's first job can be independent review. Look for an authored contract PR
+                        in the API repository or an executable development assignment.
+                        Report the evidence or the missing prerequisite for each uncovered role and stop.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -163,8 +162,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
                         With no teammates start the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
-                        Leave DEV and QA out until their triggers are verified. Add QA when an Epic has
-                        concrete acceptance intent and a usable System repository exists. Add DEV on an
+                        Decide QA independently of DEV. An Epic with scenarios plus a System repository
+                        means start QA now to author tests, even before API design. Add DEV on an
                         authored contract PR needing independent review or actionable development work.
                         For a deployed product with unfinished verification and open implementation
                         work, start both missing roles immediately. For narrower requests

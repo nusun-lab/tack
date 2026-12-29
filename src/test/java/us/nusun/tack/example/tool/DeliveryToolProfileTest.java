@@ -22,6 +22,21 @@ class DeliveryToolProfileTest {
     private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
 
     @Test
+    void staffingFindsTestAndReviewWorkWithoutInspectingImplementation() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var staffing = new WorkspaceReadonlyToolProfile(kaneo, provider, chat, observer, hub).toolProfiles().stream()
+                    .filter(p -> WorkspaceReadonlyToolProfile.STAFFING_ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(staffing.allowsTool("kaneo", "get_task"));
+            assertTrue(staffing.allowsTool(provider.id(), provider == github ? "search_repositories" : "search_repos"));
+            assertTrue(staffing.allowsTool(provider.id(), "list_pull_requests"));
+            assertFalse(staffing.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(staffing.allowsTool(provider.id(), "get_repository_tree"));
+            assertFalse(staffing.allowsTool("kaneo", "update_task_status"));
+        }
+    }
+
+    @Test
     void productExperienceAndDocumentationHaveSeparateCapabilities() {
         var experience = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles().stream()
                 .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();

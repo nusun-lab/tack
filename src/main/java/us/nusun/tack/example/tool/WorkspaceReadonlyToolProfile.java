@@ -11,6 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
+    public static final String STAFFING_ID = "team-staffing";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -37,18 +38,19 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
-                developerReview(), teamStatus());
+                developerReview(), teamStatus(STATUS_ID).build(),
+                teamStatus(STAFFING_ID).mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.pullRequestReads()).build());
     }
 
-    private ToolProfile teamStatus() {
-        return ToolProfile.builder(STATUS_ID)
+    private ToolProfile.Builder teamStatus(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "get_project", "list_tasks",
                         "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY)
-                .build();
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY);
     }
 
     private ToolProfile developerReview() {
