@@ -89,8 +89,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
                               shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
                             - viability: evidence suggests product scope/value or mission interpretation needs Director input.
-                            - coordination: a fresh product question needs a concise response, or a recorded product
-                              decision needs a handoff that will help a named teammate act sooner.
+                            - coordination: relay an already recorded product decision. For an unanswered
+                              question or a change to promised behavior, choose qa-feedback first.
                             - refresh: current evidence leaves a specific product decision open and a targeted read can settle it.
                             - wait: a specific external dependency is outstanding and useful work is exhausted.
                               While engineering proceeds, use refine-epic once to rank opportunities in Kaneo
@@ -204,8 +204,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Triage one planned QA Defect using the originating Test via its related relation, reproduction evidence,
-                        and candidate Epic acceptance. If validated, add a subtask relation from the Epic to the Defect, set
+                        Triage one planned QA Defect using the related Test, reproduction evidence and candidate
+                        Epic acceptance. Compare the build under test with the first build implementing that
+                        operation. An older mock result needs a retest, not a new repair. If already addressed,
+                        request QA verification on the actual release. QA alone closes verified Defects. If validated, add a subtask relation from the Epic to the Defect, set
                         product priority, and comment whether it blocks acceptance and why. An acceptance-blocking Defect goes
                         to-do for PM routing. Verify the Defect status and Epic subtask relation before
                         handing off. Priority or a blocks relation alone leaves the repair unassigned.
@@ -214,7 +216,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         If the claim is invalid or duplicate, comment with the disposition and archive it. Clarify Epic
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.
                         """))
-                .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
+                .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.TRIAGE_ID)
                 .to("tack:thought-exit?name=po-defect-triage-focus");
 
         from("direct:po-documentation-entry")
@@ -321,7 +323,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         establish what shipped. Keep unverified behavior open.
                         Record intended behavior and rationale on the Epic. Revise conflicting acceptance criteria and
                         name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
-                        Leave Story, test and interface changes to their owners. Escalate only unresolved mission-level intent.
+                        Before changing a rule, replay the original example with two independent users.
+                        Check who gains or loses control. Preserving the user outcome comes before avoiding
+                        a contract revision. Leave Story, test and interface changes to their owners.
                         """))
                 .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID);
 
@@ -343,7 +347,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-product-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current-mission shared channel. At an investment decision tell Director and PM why to proceed or rest.
-                        For a verified new Epic give the ticket, outcome and first question for PM, QA and ARCH.
+                        Relay product decisions only from the Epic. If a new question changes behavior,
+                        bring it back to qa-feedback before answering. For a verified new Epic give the
+                        ticket, outcome and first question for PM, QA and ARCH.
                         For rest state the reason and evidence needed to resume. Otherwise send once when an Epic lifecycle change,
                         defect triage, acceptance decision, product clarification, or viability question will help PM, QA,
                         Architect, Developer, or Director act sooner. For a product clarification, link the Epic decision

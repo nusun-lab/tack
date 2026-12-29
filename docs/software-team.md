@@ -49,6 +49,8 @@ For a bounded assignment or when further work needs new evidence, the PO records
 
 For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
 
+When the Architect inspects an individual PR during read-only observation, the routine transfers it to integration. Listing repositories or PRs alone does not trigger a review. Integration rechecks eligibility and the current head.
+
 Before the first Component attempt, the Architect follows integration writes with a publication check. After that attempt, the Architect selects publication explicitly for new API wiring or a missing contract version. Reviewing a handbook change can then lead straight back to design work. Every Component submission still requires verified pins for its provided and consumed APIs.
 
 After packaging, DEV checks the handoff once. Use reconciliation when a release decision is due. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
@@ -121,7 +123,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
 | `product-experience` | PO sandbox and Kaneo observations without status changes |
-| `product-ownership` | PO acceptance, feedback and defect triage with read-only access to linked PRs and files |
+| `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
+| `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |

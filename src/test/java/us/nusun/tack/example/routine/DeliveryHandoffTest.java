@@ -274,6 +274,31 @@ class DeliveryHandoffTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"gitea__pull_request_read,true", "github__pull_request_read,true",
+            "gitea__list_pull_requests,false", "kaneo__get_task,false"})
+    void detailedPrInspectionHandsOffToIntegrationEvenWhenNoStoryIsAssigned(String tool, boolean review)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-after-orientation")).toList());
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:architect-focus-integration").setProperty("review", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-after-orientation",
+                        exchange -> exchange.setProperty("lastSuccessfulTools", List.of(tool)));
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(review, result.getProperty("review", false, Boolean.class));
+            }
+        }
+    }
+
     @Test
     void submittedTemplateMovesToObservationButMetadataReadDoesNot() throws Exception {
         try (var context = new DefaultCamelContext()) {

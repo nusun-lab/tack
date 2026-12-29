@@ -23,7 +23,7 @@ class DeliveryToolProfileTest {
 
     @Test
     void productExperienceAndDocumentationHaveSeparateCapabilities() {
-        var experience = new ProductOwnershipToolProfile(kaneo, observer, scm).toolProfiles().stream()
+        var experience = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles().stream()
                 .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();
         assertTrue(experience.allowsTool("openshift", "resources_list"));
         assertFalse(experience.allowsTool("openshift", "resources_create_or_update"));
@@ -41,10 +41,28 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void productTriageCanRouteOrArchiveButOnlyAcceptanceCanFinishAnEpic() {
+        var profiles = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles();
+        var triage = profiles.stream().filter(p -> p.id().equals(ProductOwnershipToolProfile.TRIAGE_ID))
+                .findFirst().orElseThrow();
+        var acceptance = profiles.stream().filter(p -> p.id().equals(ProductOwnershipToolProfile.ID))
+                .findFirst().orElseThrow();
+        String status = "{\"taskId\":\"t\",\"status\":\"%s\"}";
+        for (var tool : java.util.List.of("update_task_status", "update_task")) {
+            assertNotNull(triage.argumentRejection("kaneo", tool, status.formatted("done")));
+            assertNull(acceptance.argumentRejection("kaneo", tool, status.formatted("done")));
+        }
+        for (var value : java.util.List.of("planned", "to-do", "archived", "in-progress")) {
+            assertNull(triage.argumentRejection("kaneo", "update_task_status", status.formatted(value)));
+        }
+        assertNull(triage.argumentRejection("kaneo", "update_task", "{\"priority\":\"high\"}"));
+    }
+
+    @Test
     void productAcceptanceCanInspectLinkedChangesWithoutWritingSource() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {
-            var ownership = new ProductOwnershipToolProfile(kaneo, observer, provider).toolProfiles().stream()
+            var ownership = new ProductOwnershipToolProfile(kaneo, observer, provider, new ObjectMapper()).toolProfiles().stream()
                     .filter(p -> ProductOwnershipToolProfile.ID.equals(p.id())).findFirst().orElseThrow();
             assertTrue(ownership.allowsTool("kaneo", "update_task_status"));
             assertTrue(ownership.allowsTool(provider.id(), "pull_request_read"));

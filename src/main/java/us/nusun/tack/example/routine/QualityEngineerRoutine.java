@@ -363,7 +363,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Record a reproducible product failure only when no equivalent open Defect exists. Create a planned
+                        Match each failed operation to its implemented Story and the revision actually tested.
+                        A mixed deployment can still serve mocks for unfinished operations. Keep those cases
+                        pending for retest. File a failure of implemented behavior on the current release only
+                        when no equivalent open Defect exists. Create a planned
                         Defect with defect classification and no-priority. Put expected and actual behavior in its description.
                         Add reproduction and relevant test commit/PR evidence in a comment. Relate the originating Test to
                         the Defect with related. Leave Epic association, product priority and repair assignment unset until

@@ -176,9 +176,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Report open System PRs and your unresolved assigned work first. For each, name
-                        the next focus, including any failed post-merge verification. This activity is
-                        read-only. Implementation and design have their own write tools.
+                        Report open PRs and your unresolved assigned work first. List open PRs. Use
+                        pull_request_read for one open candidate when its head needs review or integration.
+                        That read hands the PR to your integration activity, which has the merge tools.
+                        Give owner, repo, number, exact head and any hold. Do not review the diff here.
+                        For unchanged holds, check only the missing prerequisite. An empty assignment
+                        queue does not release you from integrating your team's work.
                         Retain verified System, API and Component refs, repositories and publication IDs. During
                         provisioning compare required backends to confirmed Components. Check only the next gap.
                         After provisioning, check System PRs for documentation, tests and wiring as well as
@@ -203,7 +206,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
                         decision affecting the interface when they could change the next action. Report exact locators.
                         """))
-                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
+                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
+                .to("direct:architect-after-orientation");
+
+        // A detailed read is a handoff for eligibility checks, never permission to merge.
+        from("direct:architect-after-orientation")
+                .routeId("architect-after-orientation")
+                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
+                        && (tools.contains("gitea__pull_request_read") || tools.contains("github__pull_request_read")))
+                    .to("direct:architect-focus-integration")
+                .end();
 
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
@@ -568,7 +580,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-integration")
                 .setProperty("decision.architect-needs-conflict-recovery.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Review one actionable PR. Check a related System API wiring PR immediately after API merge.
+                        Review one actionable PR. Recheck the selected PR first. If already closed, or a prior
+                        hold still stands, leave it alone. This activity has merge tools even when observation
+                        reported no write access. Check related System API wiring immediately after API merge.
                         When a different repo is blocked, handle independent ready PRs first.
                         Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
                         repository and environment a generated change affects before merging. A PR that first adds a

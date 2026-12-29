@@ -1,5 +1,7 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import us.nusun.tack.framework.tool.ToolProfileProvider;
@@ -10,6 +12,7 @@ import java.util.List;
 @ApplicationScoped
 public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
+    public static final String TRIAGE_ID = "product-defect-triage";
     public static final String EXPERIENCE_ID = "product-experience";
     public static final String EPIC_WORK_ID = "product-epic-work";
     public static final String NEW_EPIC_ID = "product-new-epic";
@@ -17,10 +20,13 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     private final KaneoMcpServer kaneo;
     private final OpenShiftObservationToolProfile observer;
     private final ScmMcpServer scm;
+    private final ObjectMapper mapper;
 
     @Inject
     public ProductOwnershipToolProfile(
-            KaneoMcpServer kaneo, OpenShiftObservationToolProfile observer, ScmMcpServer scm) {
+            KaneoMcpServer kaneo, OpenShiftObservationToolProfile observer,
+                                       ScmMcpServer scm, ObjectMapper mapper) {
+        this.mapper = mapper;
         this.observer = observer;
         this.kaneo = kaneo;
         this.scm = scm;
@@ -29,8 +35,11 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(
-                profile(ID).mcpServer(scm.definition())
-                        .allowTools(scm.id(), "pull_request_read", "get_file_contents").build(),
+                review(ID).build(),
+                review(TRIAGE_ID)
+                        .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::triageRejection)
+                        .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::triageRejection)
+                        .build(),
                 observer.addTo(ToolProfile.builder(EXPERIENCE_ID))
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",
@@ -44,6 +53,23 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
                                 + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
                         .build());
+    }
+
+    private ToolProfile.Builder review(String id) {
+        return profile(id).mcpServer(scm.definition())
+                .allowTools(scm.id(), "pull_request_read", "get_file_contents");
+    }
+
+    private String triageRejection(String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request != null && "done".equalsIgnoreCase(request.path("status").asText().strip())) {
+                return "QA closes Defects after retest. Record the disposition and request verification on the Test.";
+            }
+            return null;
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return "Supply the task ID and triage change as a JSON object.";
+        }
     }
 
     private ToolProfile.Builder profile(String id) {
