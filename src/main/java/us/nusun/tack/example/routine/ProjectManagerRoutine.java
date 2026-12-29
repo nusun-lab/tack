@@ -273,6 +273,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
                         a bad edge. Identify obsolete Stories and the reason for retirement in planning.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
+                        A defect records what failed on the tested revision. After a merge, leave the
+                        current deployment unknown until the engineer or QA verifies the replacement.
                         A merged Developer Story belongs to DEV for build verification and closure. A missing
                         optional host review comment after merge requires no follow-up.
                         A failed service package belongs to the implementation owner. Send the failed build
@@ -343,6 +345,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         defect routing, merge reconciliation, QA handoff, blocker, or WIP pressure will help another
                         routine act sooner. For a selected PR mismatch, link the exact PR and ticket, state expected
                         versus changed behavior, and ask its owner and Architect to correct, re-scope, or hold it.
+                        Date runtime claims to the check that established them. Never send a rebuild
+                        or retest hold based on a pre-merge pod or an earlier defect report.
                         Chat is awareness only: acknowledgments, approval phrases, "green" signals,
                         and handoff messages never gate Kaneo lifecycle or SCM integration. Missing channel access is
                         onboarding work, not a reason to use a DM. Avoid generic status.

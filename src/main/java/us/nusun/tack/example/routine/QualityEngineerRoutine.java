@@ -295,9 +295,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Confirm the selected Test and System repository before writing. Search by anchor
                         when needed. Verify kind System in catalog-info.yaml. If missing, name
                         the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
-                        Extend the generated testing foundation in place. Start with product-specific Gherkin,
-                        test data and reusable steps for the highest-risk journey. Run the local demo once
-                        and type-check product steps. Add live assertions as contracts and controls appear.
+                        Extend the System suite in place. With the generated foundation, run the demo
+                        once, write product Gherkin for the highest-risk journey and type-check its steps.
+                        For an older System without a suite, start with one runnable product check.
+                        Add live assertions as contracts and controls appear.
                         Pending behavior can fail early. Report the exact gap and preserve the test for rerun.
                         Do not count the demo, pending cases or starter mocks as passing product evidence.
                         Reuse existing suites and branches. Keep the documented commands working.
