@@ -53,8 +53,10 @@ public final class RepositoryWritingGuidance {
             Avoid overlapping builds, sleeps and pgrep loops that match their own shell.
 
             In a Camel consumer, generated direct: routes call a peer. Supply your own HTTP entry points.
-            Build a fresh outbound request with only the contract's headers and parameters. Forwarding
-            CamelHttpPath can double the path. removeHeaders("*") also drops required parameters.
+            Keep only validated contract parameters. For example, removeHeaders("*", "itemId", "Accept")
+            retains those two headers. Extra arguments are exceptions. Forwarding CamelHttpPath can
+            double the path. removeHeaders("*") wipes even temporary headers. Use exchange properties
+            to save values across it. Check the fixture's received request before changing the client.
             Check the generated host property against the provider Service name and port.
             For isolated Quarkus tests start a JDK HttpServer on 127.0.0.1:0 in a QuarkusTestResourceLifecycleManager.
             Return the client host property with the fixture URL from start(), stop the server in stop(),
