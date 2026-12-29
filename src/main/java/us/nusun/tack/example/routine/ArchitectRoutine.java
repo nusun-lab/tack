@@ -367,7 +367,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         requesting DEV review on the Epic. If DEV is deferred, announce the exact
                         reviewable PR and Epic to the Director for staffing. Preserve the exact PR and head. Stop before integration.
                         """.formatted(contractPreflight)))
-                .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                .choice()
+                    .when(exchangeProperty("act.architect-contract.interrupted").isEqualTo(true))
+                        .setHeader(TackHeaders.PROMPT, simple("""
+                                Resume the interrupted contract. Inspect branch, diff and existing PR first.
+                                Preserve completed writes. Work in small edits, starting with a usable operation.
+                                Validate the complete document before requesting review.
+                                ${header.TackPrompt}
+                                """))
+                        .to("tack:act?id=architect-contract&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                    .otherwise()
+                        .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                .end()
                 .to("direct:architect-after-contract");
 
         from("direct:architect-after-contract")

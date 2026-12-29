@@ -141,10 +141,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         QA's first job is WRITING tests. A nonempty System repository and acceptance
                         scenarios in the Epic are sufficient, even with zero Stories and no endpoints.
                         DEV's first job can be independent review. Look for an authored contract PR
-                        in the API repository or an executable development assignment.
+                        in the API repository or assigned work with a usable Component repository.
+                        Planned, unassigned Stories and an empty API draft are not executable.
                         Report the evidence or the missing prerequisite for each uncovered role and stop.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
+                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -164,7 +165,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Reuse the active roster. A deferred role may now have work even while others are busy.
                         Decide QA independently of DEV. An Epic with scenarios plus a System repository
                         means start QA now to author tests, even before API design. Add DEV on an
-                        authored contract PR needing independent review or actionable development work.
+                        authored contract PR needing independent review or an executable assignment.
+                        Planned, unassigned Stories alone do not need a Developer yet.
                         For a deployed product with unfinished verification and open implementation
                         work, start both missing roles immediately. For narrower requests
                         staff just the roles with work to do. Include exact known project, channel and

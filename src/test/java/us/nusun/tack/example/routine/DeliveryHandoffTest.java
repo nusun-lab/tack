@@ -24,6 +24,41 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
+    @Test
+    void onlyAnInterruptedContractUsesTheRecoveryLaneAndStillChecksForReview() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(route -> !route.getId().equals("architect-author-contract")).toList());
+            var choice = (org.apache.camel.model.ChoiceDefinition) model.getRouteDefinition("architect-author-contract")
+                    .getOutputs().get(1);
+            var resume = (org.apache.camel.model.ToDefinition) choice.getWhenClauses().getFirst().getOutputs().getLast();
+            var initial = (org.apache.camel.model.ToDefinition) choice.getOtherwise().getOutputs().getFirst();
+            assertTrue(resume.getUri().contains("lane=low-pass"));
+            assertFalse(initial.getUri().contains("lane=low-pass"));
+            resume.setUri("direct:resume");
+            initial.setUri("direct:initial");
+            var events = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:initial").process(e -> events.add("initial"));
+                    from("direct:resume").process(e -> events.add("resume"));
+                    from("direct:architect-after-contract").process(e -> events.add("review"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (boolean interrupted : List.of(false, true, false)) {
+                    var result = producer.request("direct:architect-author-contract", e ->
+                            e.setProperty("act.architect-contract.interrupted", interrupted));
+                    assertFalse(result.isFailed());
+                }
+                assertEquals(List.of("initial", "review", "resume", "review", "initial", "review"), events);
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"true,2", "false,1"})
     void coverageResumesOnceAfterExhaustingTheToolBudget(boolean exhausted, int expected) throws Exception {
