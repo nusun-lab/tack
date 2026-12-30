@@ -10,16 +10,23 @@ import java.util.List;
 @ApplicationScoped
 public class QualitySourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-source-control-write";
+    public static final String TEST_EDIT_ID = "quality-test-edit";
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private static final String SYSTEM_CHECKS = """
+    private static final String SYSTEM_SUITE = """
             Read docs/testing.md and tests/package.json in the System first. For the generated
             Cucumber + TypeScript starter work in tests/. Reuse SystemWorld, named Playwright pages,
             API client, fixtureId and reports. Put Gherkin in features/ and steps in step_definitions/.
             Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
             For older Systems use the existing suite and its documented command.
-            In OpenShell run npm ci once in tests/. For browser support install outside the repo:
+            Use git ls-files tests/ from the root. Avoid searching node_modules and build output.
+            In OpenShell run npm ci once in tests/. For the generated suite run npm test -- --dry-run
+            to compile and check product step bindings offline. Check for undefined or ambiguous steps.
+            """;
+
+    private static final String SYSTEM_CHECKS = SYSTEM_SUITE + """
+            For browser support install outside the repo:
             npm install --prefix /sandbox/ui --no-audit --no-fund --ignore-scripts @sparticuz/chromium@158.0.1
             Save the following as /sandbox/browser-env.sh, source it before each browser command:
               export AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x
@@ -54,7 +61,20 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 sourceControl(ID).build(),
-                testRecords(sourceControl(TEST_AUTHORING_ID)),
+                ToolProfile.builder(TEST_EDIT_ID)
+                        .allowTool("sandbox", "sandbox_exec")
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.repositoryReads())
+                        .promptGuidance(SYSTEM_SUITE)
+                        .build(),
+                testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
+                        .allowTool("sandbox", "sandbox_exec")
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.contributionTools())
+                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE + """
+                                For denied branch writes reuse your fork or fork the verified System.
+                                Push there and submit to upstream with head <login>:<branch>.
+                                """)),
                 testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())

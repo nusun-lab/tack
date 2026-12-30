@@ -60,8 +60,10 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"true,2", "false,1"})
-    void coverageResumesOnceAfterExhaustingTheToolBudget(boolean exhausted, int expected) throws Exception {
+    @CsvSource({"0,SUCCEEDED,false,1,true", "1,PARTIAL,false,2,true", "2,PARTIAL,false,2,false",
+            "0,BLOCKED,false,1,false", "0,NOOP,false,1,false", "0,SUCCEEDED,true,1,false"})
+    void coverageResumesOnceAndHandsOnlyCompletedEditsToVerification(
+            int exhaustedPasses, String outcome, boolean interrupted, int expected, boolean verify) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
@@ -72,13 +74,18 @@ class DeliveryHandoffTest {
                 public void configure() {
                     from("direct:qa-coverage-pass").process(exchange -> {
                         visits.add(exchange.getProperty("selected", String.class));
-                        exchange.setProperty("act.qa-author-coverage.budgetExhausted", exhausted);
+                        exchange.setProperty("act.qa-author-coverage.budgetExhausted", visits.size() <= exhaustedPasses);
+                        exchange.setProperty("act.qa-author-coverage.interrupted", interrupted);
+                        exchange.setProperty("act.qa-author-coverage.outcome", outcome);
                     });
+                    from("direct:qa-submit-coverage").setProperty("verify", constant(true));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                producer.send("direct:qa-author-coverage", e -> e.setProperty("selected", "assessment"));
+                var result = producer.request("direct:qa-author-coverage", e -> e.setProperty("selected", "assessment"));
+                assertFalse(result.isFailed());
+                assertEquals(verify, Boolean.TRUE.equals(result.getProperty("verify")));
                 assertEquals(java.util.Collections.nCopies(expected, "assessment"), visits);
             }
         }
@@ -585,7 +592,7 @@ class DeliveryHandoffTest {
                         e -> e.setProperty("act.dev-package.outcome", "SUCCEEDED"));
                 producer.send("direct:dev-check-handoffs", dev);
                 var qa = producer.request("direct:qa-wait-review",
-                        e -> e.setProperty("act.qa-author-coverage.outcome", "SUCCEEDED"));
+                        e -> e.setProperty("act.qa-submit-coverage.outcome", "SUCCEEDED"));
                 producer.send("direct:qa-wait-review", qa);
                 producer.sendBody("direct:po-focus-wait", "initial");
                 producer.request("direct:po-focus-wait", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));

@@ -136,6 +136,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `source-control` | Read-only SCM source discovery and evidence |
 | `source-control-write` | DEV source writes in Architect-established component repositories |
 | `quality-source-control-write` | QA source writes and defect retesting |
+| `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
+| `quality-test-authoring` | Offline verification, System PR submission and Test handoff |
 | `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |

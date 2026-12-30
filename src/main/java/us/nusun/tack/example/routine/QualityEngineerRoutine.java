@@ -15,6 +15,8 @@ import us.nusun.tack.framework.routine.TackHeaders;
 
 import java.util.List;
 
+import static org.apache.camel.builder.PredicateBuilder.and;
+
 @ApplicationScoped
 public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/quality-engineer";
@@ -334,41 +336,52 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-author-coverage")
                 .routeId("qa-author-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Confirm the selected Test and this mission's System repository before writing.
-                        Match the System name and kind in catalog-info.yaml to the mission's provisioning
-                        receipt. A similar project's tests belong to that project. If missing, name
-                        the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
-                        On requested changes, fetch your existing PR head, correct the cited problem,
-                        verify it and push to the same branch. Report the replacement head for review.
-                        Otherwise extend the System suite in place. Reconcile existing helpers with the exact
-                        reviewed specification first. Check fields, paths, statuses and identity semantics.
-                        Implement one missing high-risk behavior with real assertions. Use the scaffold's
-                        type check and Cucumber dry run before a live target exists. No live target is
-                        required to correct code, check discovery of steps or publish changes for review.
-                        For an older System without a suite, start with one runnable product check.
-                        Add live assertions as contracts and controls appear.
-                        Pending behavior can fail early. Report the exact gap and preserve the test for rerun.
-                        Do not count the demo, pending cases or starter mocks as passing product evidence.
-                        Reuse existing suites and branches. Keep the documented commands working.
-                        Verify checkout and base, test, push and open or update the PR. Record the actual
-                        command, result, PR and head on the Test. Move to in-review only for an open PR.
-                        Hand off to Architect for review. Keep the Test open for integrated behavioral QA.
+                        Edit one System test for the selected assessment. Start in the known checkout,
+                        verify kind System and its name in catalog-info.yaml. Inspect status, fetch the
+                        upstream default branch and check tracked files under tests/. Preserve pending edits.
+                        For requested changes use the open PR branch. After a merge branch from updated
+                        upstream, even when a squash means the old head is absent from Git history.
+                        Compare the relevant helper or assertion to the reviewed API specification.yaml
+                        at its exact revision. Repair the first concrete mismatch or add one missing case.
+                        Work only under tests/. Stay out of Component source, live Routes and the demo.
+                        A deployment is unnecessary. Check the diff and pass the checkout, branch,
+                        changed files, Test, contract revision and expected behavior to verification.
+                        Leave verification, commit and submission for the next activity. Return NOOP
+                        if already covered, BLOCKED with the missing prerequisite if unable to edit.
                         """))
                 .to("direct:qa-coverage-pass")
                 .filter(exchangeProperty("act.qa-author-coverage.budgetExhausted").isEqualTo(true))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Resume the same assessment in its System checkout. Confirm the branch,
-                            status, and last command result. Inspect the effects of an uncertain write
-                            before continuing. Finish the smallest runnable case, check it and submit
-                            or update its System PR. Reuse the existing tools and fixtures. Report
-                            failures honestly. If blocked, record the cause and next concrete step.
+                            Resume the same System test edit. Check status and diff, preserve the current
+                            work, finish one assertion or helper only. Hand the exact checkout and change
+                            to verification. Skip repeated discovery, branch history and deployment checks.
                             """))
                     .to("direct:qa-coverage-pass")
+                .end()
+                .filter(and(exchangeProperty("act.qa-author-coverage.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-author-coverage.budgetExhausted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-author-coverage.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:qa-submit-coverage")
                 .end();
 
         from("direct:qa-coverage-pass")
                 .routeId("qa-coverage-pass")
-                .to("tack:act?id=qa-author-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);
+                .to("tack:act?id=qa-author-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID);
+
+        from("direct:qa-submit-coverage")
+                .routeId("qa-submit-coverage")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify the same System change locally. Check kind, base, branch, status and diff.
+                        Confirm assertions cover the selected Test and match the reviewed contract. Run the
+                        documented offline checks and repair failures in tests/ before submission. Do not
+                        wait for deployment. If unchanged, incomplete or unverified, report the gap and stop.
+                        Commit only the intended tests/ changes. Check existing remote head and PR before
+                        pushing. Update the same open PR for corrections, otherwise open one System PR.
+                        Record the exact command, result, PR and verified head on the Test. Request Architect
+                        review. Move to in-review only for an open PR. Keep behavioral execution outstanding.
+                        Discovery of steps or successful compilation proves no live product behavior.
+                        """))
+                .to("tack:act?id=qa-submit-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);
 
         from("direct:qa-test-behavior")
                 .routeId("qa-test-behavior")
@@ -534,8 +547,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                     .when(exchangeProperty("decision.qa-next-test-step.result").isEqualTo("none"))
                         .removeProperty("decision.qa-next-test-step.result")
                         .to("direct:qa-focus-test-planning")
-                    .when(exchangeProperty("act.qa-author-coverage.outcome").isNotNull())
-                        .removeProperty("act.qa-author-coverage.outcome")
+                    .when(exchangeProperty("act.qa-submit-coverage.outcome").in("SUCCEEDED", "PARTIAL"))
+                        .removeProperty("act.qa-submit-coverage.outcome")
                         .to("direct:qa-focus-test-review")
                     .otherwise()
                         .to("direct:qa-focus-refresh")
