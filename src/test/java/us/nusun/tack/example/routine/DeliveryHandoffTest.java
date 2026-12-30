@@ -340,7 +340,7 @@ class DeliveryHandoffTest {
     }
 
     @Test
-    void initialWaitChecksForUnplannedScopeBeforeSleeping() throws Exception {
+    void secondaryWorkChecksForUnplannedScopeBeforeSleeping() throws Exception {
         var account = new PersonaAccounts.Account() {
             public Optional<String> email() { return Optional.empty(); }
             public Map<String, PersonaAccounts.Identity> identity() { return Map.of(); }
@@ -349,7 +349,7 @@ class DeliveryHandoffTest {
             context.addRoutes(new ProjectManagerRoutine(() -> Map.of("miles", account, "avery", account), new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !route.getId().equals("pm-focus-wait")).toList());
+                    .filter(route -> !route.getId().equals("pm-focus-secondary")).toList());
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:pm-focus-planning").setBody(constant("planning"));
@@ -359,8 +359,8 @@ class DeliveryHandoffTest {
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals("planning", producer.requestBody("direct:pm-focus-wait", "wait"));
-                var planned = producer.request("direct:pm-focus-wait", exchange ->
+                assertEquals("planning", producer.requestBody("direct:pm-focus-secondary", "secondary"));
+                var planned = producer.request("direct:pm-focus-secondary", exchange ->
                         exchange.setProperty("act.pm-planning.outcome", "SUCCEEDED"));
                 assertFalse(planned.isFailed());
                 assertEquals("docs", planned.getMessage().getBody());
@@ -505,7 +505,8 @@ class DeliveryHandoffTest {
                     .filter(route -> !route.getId().equals(role + "-focus-complete")).toList());
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:" + role + "-focus-wait").setProperty("observing", constant(true));
+                    from("direct:" + role + (role.equals("director") ? "-focus-wait" : "-focus-secondary"))
+                            .setProperty("observing", constant(true));
                 }
             });
             context.start();
@@ -532,19 +533,19 @@ class DeliveryHandoffTest {
             context.addRoutes(new ProductOwnerRoutine());
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("architect-focus-pause");
+            var keep = List.of("architect-focus-secondary");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
             var calls = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:architect-focus-design").process(e -> calls.add("architect-focus-design"))
                             .setProperty("act.architect-design.durableProgress", exchangeProperty("changed"));
-                    from("direct:architect-idle").process(e -> calls.add("idle"));
+                    from("direct:architect-consider-work").process(e -> calls.add("capacity"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var arch = producer.request("direct:architect-focus-pause",
+                var arch = producer.request("direct:architect-focus-secondary",
                         e -> {
                             e.setProperty("act.architect-provider.outcome", "SUCCEEDED");
                             e.setProperty("changed", true);
@@ -553,16 +554,16 @@ class DeliveryHandoffTest {
                 calls.clear();
                 arch.setProperty("act.architect-design.outcome", "SUCCEEDED");
                 arch.setProperty("act.architect-design.durableProgress", false);
-                producer.send("direct:architect-focus-pause", arch);
-                assertEquals(List.of("idle"), calls);
+                producer.send("direct:architect-focus-secondary", arch);
+                assertEquals(List.of("capacity"), calls);
                 calls.clear();
                 arch.setProperty("act.architect-design.interrupted", true);
-                producer.send("direct:architect-focus-pause", arch);
+                producer.send("direct:architect-focus-secondary", arch);
                 assertEquals(List.of("architect-focus-design"), calls);
                 calls.clear();
                 arch.setProperty("changed", false);
-                producer.send("direct:architect-focus-pause", arch);
-                assertEquals(List.of("architect-focus-design", "idle"), calls);
+                producer.send("direct:architect-focus-secondary", arch);
+                assertEquals(List.of("architect-focus-design", "capacity"), calls);
             }
         }
     }
@@ -574,7 +575,7 @@ class DeliveryHandoffTest {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             context.addRoutes(new ProductOwnerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-focus-wait");
+            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-focus-secondary");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
 
             var events = new java.util.ArrayList<String>();
@@ -596,8 +597,8 @@ class DeliveryHandoffTest {
                 var qa = producer.request("direct:qa-wait-review",
                         e -> e.setProperty("act.qa-submit-coverage.outcome", "SUCCEEDED"));
                 producer.send("direct:qa-wait-review", qa);
-                producer.sendBody("direct:po-focus-wait", "initial");
-                producer.request("direct:po-focus-wait", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
+                producer.sendBody("direct:po-focus-secondary", "initial");
+                producer.request("direct:po-focus-secondary", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
                 assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-review",
                         "qa-focus-refresh", "po-focus-discovery", "po-consider-work"), events);
             }

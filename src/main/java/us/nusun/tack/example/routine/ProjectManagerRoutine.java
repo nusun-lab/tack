@@ -102,7 +102,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               If a reviewer is missing ask the Director to staff that role.
                             - refresh: one project, work, or membership fact needs a targeted read before a decision.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
-                            - wait: none of the other actions is useful now.
+                            - secondary: check for an independent planning or documentation need.
                             Planning and delivery flow have the Kaneo write tools. Establish a grant problem with an actual
                             failed write. After acceptance, check for the next PO Epic by project before waiting.
                             An empty Epic queue calls for Product Owner scope before Story planning.
@@ -115,7 +115,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             """))
                     .removeHeader("pmRoster")
                     .to("tack:decide?id=pm-focus&lane=low-pass&choices=bootstrap,onboarding,documentation,defect-flow,"
-                            + "active-flow,planning,coordination,refresh,complete,wait")
+                            + "active-flow,planning,coordination,refresh,complete,secondary")
                     .filter(exchangeProperty("decision.pm-focus.result").in("active-flow", "planning", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
@@ -378,13 +378,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .choice()
                     .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
-                        .to("direct:pm-focus-wait")
+                        .to("direct:pm-focus-secondary")
                     .otherwise()
                         .setProperty("decision.project-manager-mission-complete.result", constant("yes"))
                 .end();
 
-        from("direct:pm-focus-wait")
-                .routeId("pm-focus-wait")
+        from("direct:pm-focus-secondary")
+                .routeId("pm-focus-secondary")
                 .choice()
                     .when(exchangeProperty("act.pm-planning.outcome").isNull())
                         .to("direct:pm-focus-planning")
@@ -404,15 +404,15 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         - documentation: update System navigation for new pages or changed project basics.
                         - coordination: a concrete unresolved product, design, guide or coverage gap
                           needs its owner. Ask once. Leave the work and lifecycle with that owner.
-                        - pause: all actionable work has owners and nothing changed. No status chatter.
+                        - wait: all actionable work has owners and nothing changed. No status chatter.
                         Do not fill capacity with speculative tasks or duplicate a pending handoff.
                         """))
-                .to("tack:decide?id=pm-capacity&lane=low-pass&choices=active-flow,planning,documentation,coordination,pause")
+                .to("tack:decide?id=pm-capacity&lane=low-pass&choices=active-flow,planning,documentation,coordination,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:pm-focus-${exchangeProperty.decision.pm-capacity.result}");
 
-        from("direct:pm-focus-pause")
-                .routeId("pm-focus-pause")
+        from("direct:pm-focus-wait")
+                .routeId("pm-focus-wait")
                 .delay(120000)
                 .to("direct:pm-focus-refresh");
     }

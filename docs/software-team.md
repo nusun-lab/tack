@@ -49,7 +49,7 @@ For a bounded assignment or when further work needs new evidence, the PO records
 
 For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
 
-A focus decision of `wait` is a proposal. Before sleeping, the team considers work independent of the named dependency. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.
+Choose `secondary` to look for work independent of a blocked assignment. The team uses `wait` only to enter a Camel delay. The Director can wait directly after checking staffing, milestones and organizational blockers. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.
 
 - PO runs discovery on the first spare turn of an increment and compares alternatives in Kaneo. A successful walkthrough leads directly to a guide check. Publish only behavior that users can actually exercise.
 - PM checks the next handoff, gaps in ownership and navigation. Leave unready work planned. The Director can challenge a specific gap between the mission and the emerging product without assigning work.

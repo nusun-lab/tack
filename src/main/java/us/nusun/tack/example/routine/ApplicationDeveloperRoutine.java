@@ -57,7 +57,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - reconcile: use this for a merged in-review Story, review feedback or evidence contradicting
                               a Done Story. It provides OpenShift reads and update_task_status. A pending build from a
                               previous turn needs a fresh check here, even without a new message. Only a build just
-                              observed running in this turn warrants a wait or another ready task.
+                              observed running in this turn warrants another ready task or secondary work.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
@@ -70,12 +70,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
-                            - wait: nothing is actionable. A reported problem only blocks work when the next
+                            - secondary: look for work independent of the current blocker. A reported problem only blocks work when the next
                               required change is outside your ownership.
                             Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "reconcile,implementation,coordination,refresh,complete,wait")
+                            + "reconcile,implementation,coordination,refresh,complete,secondary")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -156,13 +156,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .choice()
                     .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
-                        .to("direct:dev-focus-wait")
+                        .to("direct:dev-focus-secondary")
                     .otherwise()
                         .setProperty("decision.application-developer-mission-complete.result", constant("yes"))
                 .end();
 
-        from("direct:dev-focus-wait")
-                .routeId("dev-focus-wait")
+        from("direct:dev-focus-secondary")
+                .routeId("dev-focus-secondary")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Before yielding, consider work independent of the blocker.
                         - refresh: an authored API head still needs your independent review.
@@ -170,9 +170,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         - implementation: a different ready assignment or an unfinished local test or
                           refactoring on an active ticket can advance without the pending dependency.
                         - investigate: a concrete engineering question would unblock design or a test.
-                        - pause: no productive work. Name the external change needed. Do not repeat a check.
+                        - wait: no productive work. Name the external change needed. Do not repeat a check.
                         """))
-                .to("tack:decide?id=dev-capacity&lane=low-pass&choices=refresh,reconcile,implementation,investigate,pause")
+                .to("tack:decide?id=dev-capacity&lane=low-pass&choices=refresh,reconcile,implementation,investigate,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:dev-focus-${exchangeProperty.decision.dev-capacity.result}");
 
@@ -188,8 +188,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .to("direct:dev-work-closeout-no-source")
                 .end();
 
-        from("direct:dev-focus-pause")
-                .routeId("dev-focus-pause")
+        from("direct:dev-focus-wait")
+                .routeId("dev-focus-wait")
                 .delay(120000)
                 .to("direct:dev-focus-refresh");
 

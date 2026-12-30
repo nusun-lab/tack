@@ -68,7 +68,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Choose exactly one highest-value QA focus. After acceptance, check the current
                             project for a new Epic. Give each new Epic its own assessment and Final.
-                            An executed Test without an open required PR needs your closure now, before wait.
+                            An executed Test without an open required PR needs your closure now, before secondary work.
                             - defect-retest: an in-progress defect has merged-fix evidence and needs QA retest.
                             - defect-feedback: an implemented revision has reproducible product-failure evidence.
                               A starter's expected example responses are never grounds for a Defect.
@@ -91,10 +91,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
                             - refresh: look up a missing Epic, Test or pending review decision once. Release
                               readiness belongs to test-engineering. After a pending build check, choose
-                              independent coverage or wait for a change before checking again.
+                              independent coverage or secondary work.
                             - complete: every required product Epic is accepted and done, no QA test engineering/evidence remains,
                               no repaired defect awaits retest, and no unresolved QA finding remains.
-                            - wait: the mission is not complete and none of the other focuses is useful now.
+                            - secondary: seek independent coverage while your primary check is blocked.
                             Work from the most recent direct observations first. Coordination reports are leads for verification.
                             An assigned ready Test on the current Epic takes precedence over blocked future work.
                             Browser access is checked inside test-engineering with sandbox_exec. A read-only
@@ -104,7 +104,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             after merge could already be the intended release. Never wait for a second rollout.
                             """))
                     .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,"
-                            + "foundation,test-planning,epic-evidence,coordination,refresh,complete,wait")
+                            + "foundation,test-planning,epic-evidence,coordination,refresh,complete,secondary")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()
                 .end()
@@ -533,7 +533,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .choice()
                     .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
-                        .to("direct:qa-focus-wait")
+                        .to("direct:qa-focus-secondary")
                     .otherwise()
                         .setProperty("decision.qa-mission-complete.result", constant("yes"))
                 .end();
@@ -551,8 +551,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("direct:qa-focus-refresh")
                 .end();
 
-        from("direct:qa-focus-wait")
-                .routeId("qa-focus-wait")
+        from("direct:qa-focus-secondary")
+                .routeId("qa-focus-secondary")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Set aside live verification. Which independent test contribution is still open?
                         - foundation: any known contract mismatch, deferred helper change, missing browser
@@ -561,15 +561,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         - test-review: a review response or merged suite needs disposition.
                         - test-engineering: a changed slice permits a partial run or exploratory check.
                         - test-planning: the Epic lacks an assessment or a separately planned Final.
-                        - pause: only external work remains. Name the missing evidence. Skip completed
+                        - wait: only external work remains. Name the missing evidence. Skip completed
                           investigations and do not repeat an unchanged PR, board or release check.
                         """))
-                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=foundation,test-review,test-engineering,test-planning,pause")
+                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=foundation,test-review,test-engineering,test-planning,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:qa-focus-${exchangeProperty.decision.qa-capacity.result}");
 
-        from("direct:qa-focus-pause")
-                .routeId("qa-focus-pause")
+        from("direct:qa-focus-wait")
+                .routeId("qa-focus-wait")
                 .delay(120000)
                 .to("direct:qa-wait-review");
     }

@@ -18,6 +18,8 @@ import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
 
 import java.util.List;
 
+import static org.apache.camel.builder.PredicateBuilder.and;
+
 @ApplicationScoped
 public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
@@ -71,6 +73,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:director-check-progress")
+                    .filter(and(exchangeProperty("act.director-orientation.outcome").isNotNull(),
+                            exchangeProperty("act.director-milestone.outcome").isNull()))
+                        .to("direct:director-focus-milestone")
+                    .end()
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
@@ -268,12 +274,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-focus-wait")
                 .routeId("director-focus-wait")
-                .choice()
-                    .when(exchange -> exchange.getProperty("act.director-orientation.outcome") != null
-                            && exchange.getProperty("act.director-milestone.outcome") == null)
-                        .to("direct:director-focus-milestone")
-                    .otherwise()
-                        .delay(120000)
-                .end();
+                .delay(120000);
     }
 }

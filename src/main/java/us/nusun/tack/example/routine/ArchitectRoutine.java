@@ -116,7 +116,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         1. Generated API repo + open System API wiring = draft. Choose contract now to author
                            specification.yaml. The initial commit is a placeholder even if visible in the catalog.
                         2. Await DEV's independent Epic verdict on your current API head. REQUEST CHANGES
-                           means contract. Missing or outdated verdict means review other PRs, design or wait.
+                           means contract. Missing or outdated verdict means review other PRs, design or choose secondary.
                            Only APPROVE on this head allows integration of the API then its System wiring.
                         3. Choose publication after each new API wiring merge or when a required pin is missing.
                            A docs, test or implementation merge alone needs no API publication check.
@@ -156,15 +156,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
                           closure of assigned work. While a provider Story or QA work is pending, stay available
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
-                        - wait: the mission is incomplete and the next useful action needs fresh external evidence.
+                        - secondary: check independent engineering work while awaiting external evidence.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         If only the generated API draft exists, choose contract before publication or provider.
-                        When a pending GitOps change has just been checked, choose another useful focus or wait.
+                        When a pending GitOps change has just been checked, choose another useful focus or choose secondary.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,implementation,design,coordination,complete,wait")
+                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,implementation,design,coordination,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
@@ -721,13 +721,29 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .choice()
                     .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
-                        .to("direct:architect-focus-wait")
+                        .to("direct:architect-focus-secondary")
                     .otherwise()
                         .setProperty("decision.architect-mission-complete.result", constant("yes"))
                 .end();
 
-        from("direct:architect-focus-wait")
-                .routeId("architect-focus-wait")
+        from("direct:architect-focus-secondary")
+                .routeId("architect-focus-secondary")
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
+                            && (exchange.getProperty("act.architect-design.outcome") == null
+                                || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
+                                || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
+                        .to("direct:architect-focus-design")
+                        // Return to focus immediately after new work. Otherwise consider independent work.
+                        .filter(exchangeProperty("act.architect-design.durableProgress").isNotEqualTo(true))
+                            .to("direct:architect-consider-work")
+                        .endChoice()
+                    .otherwise()
+                        .to("direct:architect-consider-work")
+                .end();
+
+        from("direct:architect-consider-work")
+                .routeId("architect-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Look for a contribution independent of the reported blocker.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
@@ -735,31 +751,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs a concrete answer.
-                        - pause: only external dependencies remain. Name one and what will change.
+                        - wait: only external dependencies remain. Name one and what will change.
                         Do not recheck an unchanged review hold or repeat a completed investigation.
                         """))
-                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,pause")
+                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 
-        from("direct:architect-focus-pause")
-                .routeId("architect-focus-pause")
-                .choice()
-                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
-                            && (exchange.getProperty("act.architect-design.outcome") == null
-                                || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
-                                || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
-                        .to("direct:architect-focus-design")
-                        // Return to focus immediately after new work. A failed or unchanged check still yields.
-                        .filter(exchangeProperty("act.architect-design.durableProgress").isNotEqualTo(true))
-                            .to("direct:architect-idle")
-                        .endChoice()
-                    .otherwise()
-                        .to("direct:architect-idle")
-                .end();
-
-        from("direct:architect-idle")
-                .routeId("architect-idle")
+        from("direct:architect-focus-wait")
+                .routeId("architect-focus-wait")
                 .delay(120000)
                 .to("direct:architect-orientation");
     }

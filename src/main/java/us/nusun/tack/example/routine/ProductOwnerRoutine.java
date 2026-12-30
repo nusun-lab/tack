@@ -80,11 +80,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - coordination: share an established decision once with its affected owner.
                             - viability: a mission boundary needs Director judgment.
                             - refresh: one changed fact could unlock one of these actions.
-                            - wait: current delivery needs an external change. Consider independent product work next.
+                            - secondary: current delivery needs an external change. Consider independent product work next.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
                     .to("tack:decide?id=po-focus&lane=low-pass&choices=defect-triage,acceptance,refine-epic,create-epic,"
-                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,refresh,wait")
+                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,refresh,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
                             "refine-epic", "create-epic", "qa-feedback", "coordination"))
                         .setHeader(TackHeaders.DECISION, body())
@@ -389,8 +389,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .delay(60000)
                 .to("direct:po-focus-refresh");
 
-        from("direct:po-focus-wait")
-                .routeId("po-focus-wait")
+        from("direct:po-focus-secondary")
+                .routeId("po-focus-secondary")
                 .choice()
                     .when(exchangeProperty("act.po-discovery.outcome").isNull())
                         .to("direct:po-focus-discovery")
@@ -407,15 +407,15 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
                         - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
                           authority tradeoff, or design a test of the strongest assumption. This needs no deployment.
-                        - pause: these are covered or require a specific external fact. Name the dependency.
+                        - wait: these are covered or require a specific external fact. Name the dependency.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
-                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,refine-epic,discovery,pause")
+                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,refine-epic,discovery,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:po-focus-${exchangeProperty.decision.po-capacity.result}");
 
-        from("direct:po-focus-pause")
-                .routeId("po-focus-pause")
+        from("direct:po-focus-wait")
+                .routeId("po-focus-wait")
                 .delay(120000)
                 .to("direct:po-focus-refresh");
 
