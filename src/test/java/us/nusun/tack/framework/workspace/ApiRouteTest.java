@@ -40,7 +40,7 @@ class ApiRouteTest {
             });
             context.addComponent("platform-http", http);
             context.addRoutes(new ApiRoute());
-            context.addRoutes(new HttpApiRoute());
+            context.addRoutes(new HttpApiRoute(new WorkspaceWriteAuthorization("test-token")));
             context.addRoutes(new RouteBuilder() {
                 @Override
                 public void configure() {
@@ -56,15 +56,19 @@ class ApiRouteTest {
             context.start();
 
             var mapper = new ObjectMapper();
+            var authorized = Map.<String, Object>of("Authorization", "Bearer test-token");
+            httpRequest(endpoints.get("/missions"), "POST", 401, "{}", Map.of());
+            httpRequest(endpoints.get("/workspace/reset"), "POST", 401, null,
+                    Map.of("Authorization", "Bearer incorrect"));
             assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202, """
-                    {"goal":"Build","agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
-                    """, Map.of())).get("missionId").textValue());
+                    {"goal":"Build","scope":{"target":"operator-approved"},"agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
+                    """, authorized)).get("missionId").textValue());
             assertEquals("OK", mapper.readTree(httpRequest(endpoints.get("/workspace/view"), "GET", 200, null, Map.of()))
                     .get("status").textValue());
-            assertEquals("RESET", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null, Map.of()))
+            assertEquals("RESET", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null, authorized))
                     .get("status").textValue());
             assertEquals("request-1", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null,
-                    Map.of("requestId", "request-1"))).get("requestId").textValue());
+                    Map.of("requestId", "request-1", "Authorization", "Bearer test-token"))).get("requestId").textValue());
         }
     }
 

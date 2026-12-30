@@ -23,6 +23,28 @@ class ToolTranscriptCompactionTest {
     private static final List<ChatMessage> PROMPTS = List.of(SystemMessage.from("System prompt"), UserMessage.from("Inspect the project"));
 
     @Test
+    void fitsLongReasoningWithoutLosingToolArgumentsResultsOrOriginalMemory() {
+        var receipt = result("write", "commit-123".repeat(90), false);
+        var initial = request(receipt);
+        var call = ((AiMessage) initial.messages().get(2)).toBuilder()
+                .thinking("x".repeat(9000)).text("write").build();
+        var messages = new ArrayList<>(initial.messages());
+        messages.set(2, call);
+        var full = initial.toBuilder().messages(messages).build();
+
+        var projected = project(full, 1000);
+        assertTrue(projected.rawTokens() > projected.budget());
+        assertTrue(projected.projectedTokens() <= projected.budget());
+        assertEquals(0, projected.omittedResults());
+        var sent = assertInstanceOf(AiMessage.class, projected.request().messages().get(2));
+        assertNull(sent.thinking());
+        assertEquals("write", sent.text());
+        assertEquals(call.toolExecutionRequests(), sent.toolExecutionRequests());
+        assertSame(receipt, projected.request().messages().get(3));
+        assertEquals(9000, ((AiMessage) full.messages().get(2)).thinking().length());
+    }
+
+    @Test
     void preservesTheNativeRequestAtAndBelowItsEffectiveBudget() {
         var result = result("read", "complete".repeat(100), false);
         var request = request(result);

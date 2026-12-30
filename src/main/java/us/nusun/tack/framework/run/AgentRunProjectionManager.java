@@ -223,7 +223,7 @@ public class AgentRunProjectionManager {
     private static List<Map<String, Object>> timeline(AgentRunProjection previous, ProjectionEvent event) {
         List<Map<String, Object>> history = previous == null ? List.of() : previous.timeline();
         var entries = new ArrayList<>(history.subList(Math.max(0, history.size() - MAX_TIMELINE_ENTRIES + 1), history.size()));
-        entries.add(event.row("MEMORY_UPDATE_RETRY".equals(event.type())));
+        entries.add(event.row(event.type().startsWith("MEMORY_UPDATE_")));
         return List.copyOf(entries);
     }
 
