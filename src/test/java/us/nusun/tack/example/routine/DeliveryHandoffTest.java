@@ -64,6 +64,55 @@ class DeliveryHandoffTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"implementation,SUCCEEDED,false,SUCCEEDED,false,true",
+            "implementation,SUCCEEDED,true,SUCCEEDED,false,false",
+            "implementation,PARTIAL,false,SUCCEEDED,false,false",
+            "implementation,SUCCEEDED,false,BLOCKED,false,false",
+            "implementation,SUCCEEDED,false,SUCCEEDED,true,false",
+            "implementation,skipped,false,SUCCEEDED,false,false",
+            "investigation,skipped,false,SUCCEEDED,false,false",
+            "none,skipped,false,NOOP,false,false"})
+    void architectReviewsOnlyTheCurrentPackagedAndReconciledAssignment(String kind, String packaged,
+            boolean interrupted, String evidence, boolean evidenceInterrupted, boolean review) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("architect-implementation")).toList());
+            var route = model.getRouteDefinition("architect-implementation");
+            for (var to : ProcessorDefinitionHelper.filterTypeInOutputs(route.getOutputs(), ToDefinition.class)) {
+                String uri = to.getUri();
+                if (uri.contains("id=architect-work-evidence&")) to.setUri("direct:evidence");
+                else if (uri.startsWith("tack:")) to.setUri("direct:select");
+            }
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:select").setProperty("decision.architect-work-kind.result", constant(kind));
+                    from("direct:architect-work-investigation").setBody(constant("findings"));
+                    from("direct:architect-work-implementation").process(e -> {
+                        if (!packaged.equals("skipped")) {
+                            e.setProperty("act.architect-package.outcome", packaged);
+                            e.setProperty("act.architect-package.interrupted", interrupted);
+                        }
+                    });
+                    from("direct:evidence").setProperty("act.architect-work-evidence.outcome", constant(evidence))
+                            .setProperty("act.architect-work-evidence.interrupted", constant(evidenceInterrupted));
+                    from("direct:architect-review").setProperty("reviewed", constant(true));
+                    from("direct:architect-awareness").setProperty("awareness", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:architect-implementation",
+                        e -> e.setProperty("act.architect-package.outcome", "SUCCEEDED"));
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(review, result.getProperty("reviewed", false, Boolean.class));
+                assertEquals(!kind.equals("none"), result.getProperty("awareness", false, Boolean.class));
+            }
+        }
+    }
+
     @Test
     void onlyAnInterruptedContractUsesTheRecoveryLaneAndStillChecksForReview() throws Exception {
         try (var context = new DefaultCamelContext()) {

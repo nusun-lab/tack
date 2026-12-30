@@ -496,7 +496,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-implementation-focus&maxTokens=500")
                 .to("direct:architect-implementation")
-                .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-implementation-focus");
 
         from("direct:architect-implementation")
@@ -519,17 +518,27 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
                 .filter(exchangeProperty("decision.architect-work-kind.result").isNotEqualTo("none"))
+                    // This assignment may stop before packaging or be an investigation.
+                    .removeProperty("act.architect-package.outcome")
                     .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Leave closed, archived or reassigned tasks unchanged. For current work
                             record exact owner/repo/PR, head and criteria demonstrated or still open.
                             Move it to in-review when the open PR matches its stated task scope and has relevant validation.
                             Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
-                            Reconcile after merge in the separate focus.
+                            Leave System regression work to QA. Reconcile after merge in the separate focus.
                             For an investigation, record verified findings for PM. A Story whose sole evidence
                             objective is fulfilled can be done without a PR.
                             """))
                     .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
+                    .filter(and(
+                            and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
+                                    exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)),
+                            and(exchangeProperty("act.architect-work-evidence.outcome").isEqualTo("SUCCEEDED"),
+                                    exchangeProperty("act.architect-work-evidence.interrupted").isNotEqualTo(true))))
+                        .to("direct:architect-review")
+                    .end()
+                    .to("direct:architect-awareness")
                 .end();
 
         from("direct:architect-work-investigation")
@@ -670,7 +679,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         in contract work. Warnings alone do not block.
                         After merge confirm main contains the authored paths, then merge the matching System
                         API wiring PR. Publication waits for wiring. Never wait for publication before wiring.
-                        For DEV or QA code you are the reviewer. Inspect diff and test evidence. CI with zero checks
+                        Own integration for your own Component PRs too. Check actual required approvals.
+                        QA owns System regression coverage. A pending System test alone need not block
+                        a Component fix. Inspect diff and test evidence. CI with zero checks
                         proves nothing. When no check is required, do not wait for a post-merge build. If eligible,
                         merge now. Use a head precondition where supported. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.
@@ -755,7 +766,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Look for a contribution independent of the reported blocker.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
-                        - implementation: independent assigned work or unfinished edits you can test locally.
+                        - implementation: assigned to-do or in-progress work. Your open PR goes to
+                          integration. Hand missing System coverage to QA.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs a concrete answer.

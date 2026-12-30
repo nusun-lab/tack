@@ -347,8 +347,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         in a Component Story. Name the owning Component and
                         distinguish the smallest usable journey from later refinements. Revisit boundaries
                         and dependencies after technical findings. Reuse overlapping work and preserve
-                        completed history. Include browser behavior, cross-service tests, concurrency
-                        and state isolation in the owning Story's criteria. Avoid separate Stories for contracts,
+                        completed history. Specify observable browser behavior, cross-service effects,
+                        concurrency and state isolation. Hand System regression coverage to QA on the
+                        Epic's Test. Never assign it as a Component Story deliverable. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
                         Each Story needs one owning Component. Use the actual API
                         owner for service behavior and the consumer for UI. An API repo is never a Component.
