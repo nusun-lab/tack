@@ -743,23 +743,35 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true", "PARTIAL,false", "NOOP,false", "BLOCKED,false"})
-    void liveCheckRequiresCompletedReleaseEvidence(String outcome, boolean expected) throws Exception {
+    @CsvSource({"SUCCEEDED,false,SUCCEEDED,false,result", "SUCCEEDED,false,PARTIAL,false,result",
+            "SUCCEEDED,false,PARTIAL,true,check", "SUCCEEDED,false,BLOCKED,false,check",
+            "SUCCEEDED,false,FAILED,false,check", "SUCCEEDED,true,SUCCEEDED,false,release",
+            "PARTIAL,false,SUCCEEDED,false,release", "NOOP,false,SUCCEEDED,false,release",
+            "BLOCKED,false,SUCCEEDED,false,release"})
+    void developerChecksAReadyReleaseBeforeJudgingTheEvidence(
+            String release, boolean releaseInterrupted, String check, boolean checkInterrupted, String expected)
+            throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !r.getId().equals("dev-reconcile-assignment")).toList());
+                    .filter(r -> !List.of("dev-reconcile-assignment", "dev-live-check").contains(r.getId())).toList());
             replaceStep(model, "dev-reconcile-assignment", "direct:release");
+            replaceStep(model, "dev-live-check", "direct:check");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:release").setProperty("act.dev-story-reconcile.outcome", constant(outcome));
-                    from("direct:dev-live-check").setBody(constant(true));
+                    from("direct:release").setBody(constant("release"))
+                            .setProperty("act.dev-story-reconcile.outcome", constant(release))
+                            .setProperty("act.dev-story-reconcile.interrupted", constant(releaseInterrupted));
+                    from("direct:check").setBody(constant("check"))
+                            .setProperty("act.dev-live-check.outcome", constant(check))
+                            .setProperty("act.dev-live-check.interrupted", constant(checkInterrupted));
+                    from("direct:dev-live-result").setBody(constant("result"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals(expected, producer.requestBody("direct:dev-reconcile-assignment", false));
+                assertEquals(expected, producer.requestBody("direct:dev-reconcile-assignment", "start"));
             }
         }
     }

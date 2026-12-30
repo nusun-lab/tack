@@ -32,10 +32,9 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                 observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search").build(),
                 observer.addPodRead(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "list_task_comments",
-                                "create_task_comment", "update_task_status")
+                        .allowTool(KaneoMcpServer.ID, "get_task")
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(KaneoWorkGuidance.LIFECYCLE + BrowserGuidance.JOURNEY)
+                        .promptGuidance(BrowserGuidance.JOURNEY)
                         .build());
     }
 

@@ -298,7 +298,10 @@ class DeliveryToolProfileTest {
                 .findFirst().orElseThrow();
         assertTrue(live.allowsTool("sandbox", "sandbox_exec"));
         assertTrue(live.allowsTool("kaneo", "get_task"));
-        assertTrue(live.allowsTool("kaneo", "update_task_status"));
+        assertFalse(live.allowsTool("kaneo", "update_task_status"));
+        assertFalse(live.allowsTool("kaneo", "create_task_comment"));
+        assertTrue(claim.allowsTool("kaneo", "update_task_status"));
+        assertTrue(claim.allowsTool("kaneo", "create_task_comment"));
         assertTrue(live.allowsTool("openshift", "pods_get"));
         assertFalse(live.allowsTool("openshift", "resources_list"));
         assertFalse(live.allowsTool("gitea", "get_file_contents"));

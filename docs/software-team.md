@@ -144,7 +144,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
 | `engineering-reconcile` | DEV checks one assignment and its PR, build, ready image and Route. A pending build leaves the ticket in review. |
-| `engineering-live-check` | After successful reconciliation DEV rechecks the named Pod, exercises the release and updates the assignment. Source investigation belongs to implementation. |
+| `engineering-live-check` | After successful reconciliation DEV checks the named Pod and exercises the release on low-pass. The subsequent high-pass `dev-live-result` uses `engineering-work` to judge the evidence and update the assignment. |
 | `source-control` | Read-only SCM source discovery and evidence |
 | `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
 | `source-control-write` | DEV publication of a validated Component commit and its PR |

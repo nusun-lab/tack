@@ -115,33 +115,46 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         is BLOCKED. Leave behavior, diagnosis and closure to the next activities.
                         """))
                 .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE)
-                .filter(exchangeProperty("act.dev-story-reconcile.outcome").isEqualTo("SUCCEEDED"))
+                .filter(and(exchangeProperty("act.dev-story-reconcile.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.dev-story-reconcile.outcome").isEqualTo("SUCCEEDED")))
                     .to("direct:dev-live-check")
                 .end();
 
         from("direct:dev-live-check")
                 .routeId("dev-live-check")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Exercise the identified change and settle this ticket. Confirm get_task
-                        matches your assignment, project, status and criteria. For a service require
-                        the verified merge, build and URL. Check pods_get for the same ready Pod
-                        and digest. If evidence changed or a dependency is still a starter, return
-                        BLOCKED with the missing proof. Leave pending work in-review.
-                        Use unique inputs at the deployed Route. For UI reuse a phone browser
-                        script where possible. Follow one real control and check the resulting
-                        state before moving on. A successful HTTP status with no expected change
-                        is already a failure. Test a provider against
-                        its own criteria independently of downstream UI and Final verification.
-                        On the first confirmed failure, comment with revision, URL, action, expected
-                        and actual behavior. Return your ticket to in-progress with update_task_status,
-                        read it back and stop. Diagnosis, code inspection and repair belong to
-                        implementation. Use the sandbox only for the live check, never to clone or edit.
-                        On success match each criterion to its evidence, including any non-service
-                        change. Record the PR, merge, verification and release on the assignment once.
-                        Move a verified Story to done. Return a merged Defect to in-progress for
-                        QA retest. QA owns Defect closure. Read back the resulting state.
+                        Check the assigned change on the release just identified. Confirm the same
+                        Pod and digest with pods_get. A changed release or missing prerequisite
+                        is BLOCKED. For a non-service change report the integrated evidence instead.
+                        Use the sandbox only for the live check. Run an existing probe if available.
+                        Use unique inputs. For UI follow a phone browser control, verify the intended
+                        selection before submitting and check the resulting visible state. Test a
+                        provider independently of downstream UI. Stop on the first demonstrated
+                        mismatch, even on HTTP success. Reproducing a failure completes the check.
+                        Return the revision, URL, action, expected and actual result, and any
+                        untested criteria. Leave diagnosis to implementation.
                         """))
-                .to("tack:act?id=dev-live-check&toolProfile=" + EngineeringWorkToolProfile.LIVE);
+                .to("tack:act?id=dev-live-check&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.LIVE)
+                .filter(and(exchangeProperty("act.dev-live-check.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.dev-live-check.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:dev-live-result")
+                .end();
+
+        from("direct:dev-live-result")
+                .routeId("dev-live-result")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Reconcile the live observation on this assignment only. Verify get_task,
+                        owner, project, status and criteria. Stop on reassignment or stale evidence.
+                        Record the PR, merge, build, ready image and observed behavior once.
+                        For a reproduced mismatch include the URL, action, expected and actual result
+                        and return the ticket to in-progress for repair. A failed probe alone or
+                        missing evidence leaves the assignment open. Name what still needs checking.
+                        Match every criterion to actual evidence before closing a Story. HTTP tests
+                        with a simulated service cannot establish a browser journey. For a verified
+                        merged Defect return it to in-progress for QA retest. QA owns Defect closure.
+                        Read back any change. Leave coding and further investigation to implementation.
+                        """))
+                .to("tack:act?id=dev-live-result&toolProfile=" + EngineeringWorkToolProfile.ID);
 
         from("direct:dev-focus-implementation")
                 .routeId("dev-focus-implementation")
