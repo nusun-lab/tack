@@ -162,6 +162,7 @@ final class PrimitivePrompts {
 
                 Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
+                Each identifier value must be a single uninterrupted locator. Copy it exactly. Move descriptions, parenthetical notes, status and dates into the label or prose. Separate multiple locators.
                 Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
                 Copy the complete canonical locator from the source tool result when it has one. Prefer a resource URL or scoped reference over a bare number or name. Keep the repository, project, or namespace association with that locator.
                 Attribute reported state to the source that establishes it. A message or comment is evidence of what its author said. A locator’s tool provenance identifies where the framework found it. It does not certify claims about the resource. Verify the underlying state with the authoritative tool when it affects a decision.
