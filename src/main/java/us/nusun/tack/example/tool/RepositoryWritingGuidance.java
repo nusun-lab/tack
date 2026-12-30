@@ -38,10 +38,13 @@ public final class RepositoryWritingGuidance {
             commit_read method=list. Compare, status and branch methods may be disabled. Retain denials.
             """;
 
-    static final String REPOSITORY_GUIDANCE = DISCOVERY + """
+    static final String CHECKOUT = DISCOVERY + """
             Use the returned clone_url and reuse the checkout under /sandbox/repos, task branch and PR.
             Inspect git status and diff before editing, including unfinished changes after a restart.
             Use git commit -m with the provisioned identity. Omit -c user.*, --author and identity overrides.
+            """;
+
+    static final String REPOSITORY_GUIDANCE = CHECKOUT + """
             Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs. Merge through integration.
             """;
 

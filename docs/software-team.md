@@ -55,7 +55,7 @@ Choose `secondary` to look for work independent of a blocked assignment. The tea
 - PM checks the next handoff, gaps in ownership and navigation. Leave unready work planned. The Director can challenge a specific gap between the mission and the emerging product without assigning work.
 - QA can start a suite under `tests/` in a System with no generated tests or extend an existing suite. An open test PR prevents closure but still allows early behavioral checks. The first secondary turn with an open assessment attempts test selection if it has not run yet. After recording behavior, review the Test against its required evidence and integrated automation. A completed assessment can have a failing verdict. Keep Final verification separate.
 - ARCH checks integration eligibility and the current head before a merge. Select publication for new API wiring or a missing contract version. Each Component still requires verified pins for its provided and consumed APIs. DEV retains independent review of ARCH's API changes.
-- DEV classifies the assignment during selection. The source activity supplies the sandbox and repository writes. Both engineers work in the same checkout across focused edits, verification and packaging. A validation interruption or failure prevents packaging. Recheck the live assignment before validation and submission. Preserve local work if ownership or scope changed. Reconcile merged work against the build and running image before closure.
+- DEV classifies the assignment during selection. Editing and validation share a local checkout. Only packaging offers DEV the fork and PR creation tools. The sandbox still runs ordinary Git commands. Both engineers work in the same checkout across focused edits, verification and packaging. A validation interruption or failure prevents packaging. Recheck the live assignment before validation and submission. Preserve local work if ownership or scope changed. Reconcile merged work against the build and running image before closure.
 
 Transitions use activity outcomes or decisions about the work. A successful tool invocation alone cannot establish a submission, a merge, a test verdict or acceptance.
 
@@ -137,7 +137,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
 | `source-control` | Read-only SCM source discovery and evidence |
-| `source-control-write` | DEV source writes in Architect-established component repositories |
+| `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
+| `source-control-write` | DEV publication of a validated Component commit and its PR |
 | `quality-source-control-write` | QA source writes and defect retesting |
 | `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
 | `quality-test-authoring` | Offline verification, System PR submission and Test handoff |

@@ -186,7 +186,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         with a small isolated check. Keep the task checkout intact. Return the result,
                         reproducible check and affected decision. Leave source changes for assigned work.
                         """))
-                .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.ID)
+                .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID)
                 .filter(exchangeProperty("act.dev-investigation.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:dev-work-closeout-no-source")
                 .end();
@@ -533,7 +533,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-code-pass")
                 .routeId("dev-code-pass")
-                .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID);
+                .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID);
 
         from("direct:dev-after-edit")
                 .routeId("dev-after-edit")
@@ -565,7 +565,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         for a verified commit with exact HEAD, test command, counts and remaining limitations.
                         If still failing, preserve the edits and name the next concrete fix. Leave push to packaging.
                         """))
-                .to("tack:act?id=dev-validation-step&toolProfile=" + SourceControlWriteToolProfile.ID);
+                .to("tack:act?id=dev-validation-step&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID);
 
         from("direct:dev-package")
                 .routeId("dev-package")

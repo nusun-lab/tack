@@ -131,6 +131,32 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void developerPublishesOnlyFromPackaging() throws Exception {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            for (var provider : java.util.List.of(scm, github)) {
+                var profiles = new SourceControlWriteToolProfile(provider, kaneo, observer).toolProfiles();
+                for (String route : java.util.List.of("dev-code-pass", "dev-verify", "dev-package")) {
+                    var act = assertInstanceOf(ToDefinition.class, model.getRouteDefinition(route).getOutputs().getLast());
+                    var profile = profiles.stream().filter(p -> act.getUri().endsWith("&toolProfile=" + p.id()))
+                            .findFirst().orElseThrow();
+                    assertTrue(profile.allowsTool("sandbox", "sandbox_exec"));
+                    assertTrue(profile.allowsTool("kaneo", "get_task"));
+                    assertTrue(profile.allowsTool(provider.id(), "get_file_contents"));
+                    assertTrue(profile.allowsTool("openshift", "resources_list"));
+                    boolean packaging = route.equals("dev-package");
+                    assertEquals(packaging, profile.allowsTool(provider.id(),
+                            provider == scm ? "pull_request_write" : "create_pull_request"));
+                    assertEquals(packaging, profile.allowsTool(provider.id(),
+                            provider == scm ? "repo_write" : "fork_repository"));
+                }
+            }
+        }
+    }
+
+    @Test
     void bothEngineersCanRecheckAssignmentsDuringSourceWorkWithoutChangingTaskState() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {
