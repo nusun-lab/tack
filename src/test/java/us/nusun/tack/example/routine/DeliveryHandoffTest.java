@@ -167,7 +167,7 @@ class DeliveryHandoffTest {
                         exchange.setProperty("act.qa-author-coverage.interrupted", interrupted);
                         exchange.setProperty("act.qa-author-coverage.outcome", outcome);
                     });
-                    from("direct:qa-submit-coverage").setProperty("verify", constant(true));
+                    from("direct:qa-verify-coverage").setProperty("verify", constant(true));
                 }
             });
             context.start();
@@ -176,6 +176,36 @@ class DeliveryHandoffTest {
                 assertFalse(result.isFailed());
                 assertEquals(verify, Boolean.TRUE.equals(result.getProperty("verify")));
                 assertEquals(java.util.Collections.nCopies(expected, "assessment"), visits);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SUCCEEDED,false,false,true", "SUCCEEDED,true,false,false", "SUCCEEDED,false,true,false",
+            "PARTIAL,false,false,false", "FAILED,false,false,false", "NOOP,false,false,false", "BLOCKED,false,false,false"})
+    void systemTestPublicationRequiresCurrentCompletedVerification(
+            String outcome, boolean interrupted, boolean exhausted, boolean expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("qa-verify-coverage")).toList());
+            replaceStep(model, "qa-verify-coverage", "direct:verify");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:verify")
+                            .setProperty("act.qa-verify-coverage.outcome", constant(outcome))
+                            .setProperty("act.qa-verify-coverage.interrupted", constant(interrupted))
+                            .setProperty("act.qa-verify-coverage.budgetExhausted", constant(exhausted));
+                    from("direct:qa-submit-coverage").setProperty("published", constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:qa-verify-coverage",
+                        e -> e.setProperty("act.qa-verify-coverage.outcome", "SUCCEEDED"));
+                assertFalse(result.isFailed());
+                assertEquals(expected, result.getProperty("published", false, Boolean.class));
             }
         }
     }

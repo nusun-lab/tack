@@ -418,32 +418,54 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Resume the same System test edit. Check status and diff, preserve the current
                             work, finish one assertion or helper only. Hand the exact checkout and change
-                            to verification. Skip repeated discovery, branch history and deployment checks.
+                            to verification. Skip discovery, validation, commit, push and PR creation.
                             """))
                     .to("direct:qa-coverage-pass")
                 .end()
                 .filter(and(exchangeProperty("act.qa-author-coverage.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.qa-author-coverage.budgetExhausted").isNotEqualTo(true),
                         exchangeProperty("act.qa-author-coverage.outcome").in("SUCCEEDED", "PARTIAL")))
-                    .to("direct:qa-submit-coverage")
+                    .to("direct:qa-verify-coverage")
                 .end();
 
         from("direct:qa-coverage-pass")
                 .routeId("qa-coverage-pass")
                 .to("tack:act?id=qa-author-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID);
 
+        from("direct:qa-verify-coverage")
+                .routeId("qa-verify-coverage")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify the proposed System test itself. Inspect the complete change against
+                        upstream. Trace each action through its binding. After switching users, whose
+                        page, record and state does the next assertion use? Which served control did
+                        the user operate? Keep fixture setup separate. A missing product control must
+                        cause the test to fail. Never manufacture it to get past the failing step.
+                        Correct test mistakes under tests/ and run the documented offline checks.
+                        If the implementation and isolated fixtures are already available, also try
+                        the changed scenario on the known Route. Skip that run if unavailable.
+                        A genuine failing product assertion is valid coverage. A broken harness,
+                        misleading assertion or inconclusive validation needs repair before submission.
+                        Preserve the real failure. Return SUCCEEDED only for a verified contribution
+                        with Test, checkout, branch, paths, commands, results and scope limits.
+                        Otherwise identify the remaining correction. Leave Git writes to submission.
+                        """))
+                .to("tack:act?id=qa-verify-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID)
+                .filter(and(exchangeProperty("act.qa-verify-coverage.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-verify-coverage.budgetExhausted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-verify-coverage.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:qa-submit-coverage")
+                .end();
+
         from("direct:qa-submit-coverage")
                 .routeId("qa-submit-coverage")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify the same System change locally. Check kind, base, branch, status and diff.
-                        Confirm assertions cover the selected Test and match the reviewed contract. Run the
-                        documented offline checks and repair failures in tests/ before submission. Do not
-                        wait for deployment. If unchanged, incomplete or unverified, report the gap and stop.
-                        Commit only the intended tests/ changes. Check existing remote head and PR before
-                        pushing. Update the same open PR for corrections, otherwise open one System PR.
-                        Record the exact command, result, PR and verified head on the Test. Request Architect
-                        review. Move to in-review only for an open PR. Keep behavioral execution outstanding.
-                        Discovery of steps or successful compilation proves no live product behavior.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Verification: ${exchangeProperty.act.qa-verify-coverage.summary}
+                        Confirm the same System, branch and verified diff. Stop on a mismatch.
+                        Commit only the intended tests/ changes. Check existing remote head and PR
+                        before pushing. Update the same open PR for corrections, otherwise open one
+                        System PR. Record commands, actual results, limits, PR and verified head on
+                        the Test. Request Architect review. Move to in-review only for an open PR.
+                        Leave integrated behavioral verification outstanding.
                         """))
                 .to("tack:act?id=qa-submit-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);
 

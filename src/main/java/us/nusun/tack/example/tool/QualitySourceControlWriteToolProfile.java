@@ -23,7 +23,10 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             API client, fixtureId and reports. Put Gherkin in features/ and steps in step_definitions/.
             Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
             For the generated suite run npm ci once in tests/ and npm test -- --dry-run to check
-            step bindings offline. Avoid node_modules searches. Leave browser runs to execution.
+            step bindings offline. Avoid node_modules searches. For a targeted verification run
+            use the test tag and existing APP_URL, API_URL and browser setup. For example,
+            source /sandbox/browser-env.sh if present, then npm test -- --tags '@yourTag'.
+            Check the scenario count and first failure. A dry run executes no assertions.
             """;
 
     private static final String SYSTEM_CHECKS = BrowserGuidance.COVERAGE + """
