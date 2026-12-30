@@ -138,6 +138,72 @@ class LlmQueueLifecycleTest {
     }
 
     @Test
+    void failedPoolHandoffAfterCommitSettlesOnlyUnclaimedRequests() throws Exception {
+        var registry = new InferenceLaneRegistry(List.of(InferenceLaneDefinition.builder("high-pass")
+                .requestTopic("test.llm.requests.high").responseTopic("test.llm.replies.high")
+                .parallelism(2).partitionKeyStrategy(PartitionKeyStrategy.JOB).build()));
+        var replies = new InFlightReplyManager();
+        var commits = new AtomicInteger();
+        try (var context = TestCamelContexts.quiet()) {
+            context.addRoutes(route(context, replies, registry));
+            context.removeRouteDefinitions(context.getRouteDefinitions().stream()
+                    .filter(definition -> !"llm-worker-high-pass".equals(definition.getRouteId())).toList());
+            AdviceWith.adviceWith(context, "llm-worker-high-pass", advice ->
+                    advice.replaceFromWith("direct:handoff"));
+            // Leave the real SEDA queue without consumers.
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (boolean claimed : List.of(false, true)) {
+                    var job = queuedJob(UUID.randomUUID(), "high-pass", LlmPassType.ACTION, Map.of());
+                    replies.register(job.jobId(), "owner");
+                    if (claimed) assertTrue(replies.claim(job.jobId()));
+                    var result = producer.request("direct:handoff", e -> {
+                        e.getMessage().setBody(TestJson.write(job));
+                        e.getMessage().setHeader(KafkaConstants.MANUAL_COMMIT, (KafkaManualCommit) commits::incrementAndGet);
+                    });
+                    assertTrue(result.isFailed());
+                    assertFalse(replies.claim(job.jobId()));
+                    if (claimed) {
+                        assertTrue(replies.outstanding().getFirst().claimed());
+                        replies.complete(LlmJobResult.succeeded(job, "model", "done", "done", Instant.now()));
+                        assertEquals("done", replies.await(job.jobId(), 100).content());
+                    } else {
+                        assertTrue(replies.outstanding().isEmpty());
+                        assertEquals(LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM,
+                                replies.await(job.jobId(), 100).failureKind());
+                    }
+                }
+                assertEquals(2, commits.get());
+                assertEquals(0, replies.inFlightCount());
+            }
+        }
+    }
+
+    @Test
+    void malformedClaimTimeoutLeavesCleanupWithTheRoute() throws Exception {
+        try (var context = TestCamelContexts.quiet()) {
+            Properties config = new Properties();
+            config.setProperty("llm.claim-timeout-ms", "invalid");
+            context.getPropertiesComponent().setOverrideProperties(config);
+            var manager = new InFlightReplyManager();
+            var support = routeSupport(manager);
+            var exchange = new DefaultExchange(context);
+            var job = queuedJob(UUID.randomUUID());
+            FrameworkFixtures.restoreJob(exchange, job);
+            support.registerReply(exchange);
+            try {
+                assertThrows(LlmRouteSupport.LlmAvailabilityException.class, () -> support.awaitReply(exchange));
+            } finally {
+                support.discardReply(exchange);
+            }
+            assertEquals(0, manager.inFlightCount());
+            assertFalse(manager.claim(job.jobId()));
+            support.registerReply(exchange);
+            support.discardReply(exchange);
+        }
+    }
+
+    @Test
     void inFlightRegistrationIsDiscardedWhenRouteFailsBeforeAwait() throws Exception {
         InFlightReplyManager manager = new InFlightReplyManager();
         UUID jobId = UUID.randomUUID();

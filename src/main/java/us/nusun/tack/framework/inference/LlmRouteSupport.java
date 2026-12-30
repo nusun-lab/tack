@@ -79,9 +79,10 @@ public class LlmRouteSupport {
         long timeoutMs = Long.parseLong(exchange.getContext().resolvePropertyPlaceholders("{{llm.reply-timeout-ms:900000}}"));
         var invocation = LlmExecutionContext.require(exchange);
         try {
-            exchange.removeProperty(REGISTERED);
             long claimTimeout = Long.parseLong(exchange.getContext()
                     .resolvePropertyPlaceholders("{{llm.claim-timeout-ms:180000}}"));
+            // Only awaitReply owns cleanup from here. Until then the route's finally must discard.
+            exchange.removeProperty(REGISTERED);
             var reply = inFlightReplyManager.awaitReply(invocation.jobId(), Math.min(timeoutMs, claimTimeout));
             if (invocation.passType() == LlmPassType.ACTION) {
                 exchange.setProperty(ActionEvidence.PROPERTY, reply.evidence());
@@ -111,6 +112,14 @@ public class LlmRouteSupport {
                     workerContext(exchange), settled);
             throw failure;
         }
+    }
+
+    public void rejectWorkerHandoff(Exchange exchange) {
+        var job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
+        var failure = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+        boolean settled = inFlightReplyManager.rejectUnclaimed(job, "Worker handoff failed before claim");
+        LOG.warnf(failure, "LLM worker handoff failed: jobId=%s settled=%s", job.jobId(), settled);
+        exchange.setException(failure);
     }
 
     public boolean claimWorkerJob(Exchange exchange) {

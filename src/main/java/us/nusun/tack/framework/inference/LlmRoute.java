@@ -146,7 +146,11 @@ public class LlmRoute extends RouteBuilder {
                 .setProperty("llmJob", body())
                 .bean(routeSupport, "commitWorkerRequest");
         if (pooled) {
-            ingress.to(workQueue);
+            ingress.doTry()
+                    .to(workQueue)
+                .doCatch(Exception.class)
+                    .process(routeSupport::rejectWorkerHandoff)
+                .end();
         } else {
             executeJobs(ingress, publishReplyUri);
         }
