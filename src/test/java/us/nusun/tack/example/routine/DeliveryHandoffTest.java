@@ -156,7 +156,7 @@ class DeliveryHandoffTest {
 
     @ParameterizedTest
     @CsvSource({"assessment,SUCCEEDED,true", "assessment,NOOP,false", "assessment,BLOCKED,false",
-            "final,SUCCEEDED,false", "none,SUCCEEDED,false", "retest,SUCCEEDED,false",
+            "final,SUCCEEDED,false", "gated,NOOP,false", "none,SUCCEEDED,false", "retest,SUCCEEDED,false",
             "retest,NOOP,false", "retest,BLOCKED,false", "retest,PARTIAL,false"})
     void planningRechecksTheAssessmentBeforeStartingWork(String decision, String outcome, boolean author)
             throws Exception {
@@ -177,6 +177,7 @@ class DeliveryHandoffTest {
                             .setProperty("act.qa-defect-retest-context.outcome", constant(outcome));
                     from("direct:qa-reproduce-defect").setProperty("retest", constant(true));
                     from("direct:qa-focus-test-engineering").setProperty("select", constant(true));
+                    from("direct:qa-focus-explore").setProperty("explore", constant(true));
                     from("direct:assessment").setProperty("checked", constant(true))
                             .setProperty("act.qa-foundation-context.outcome", constant(outcome));
                     from("direct:qa-author-coverage").setProperty("author", constant(true));
@@ -189,6 +190,7 @@ class DeliveryHandoffTest {
                 assertEquals(author, result.getProperty("author", false, Boolean.class));
                 assertEquals(decision.equals("assessment"), result.getProperty("checked", false, Boolean.class));
                 assertEquals(decision.equals("final"), result.getProperty("select", false, Boolean.class));
+                assertEquals(decision.equals("gated"), result.getProperty("explore", false, Boolean.class));
                 assertEquals(decision.equals("retest"), result.getProperty("fixCheck", false, Boolean.class));
                 assertEquals(decision.equals("retest") && outcome.equals("SUCCEEDED"),
                         result.getProperty("retest", false, Boolean.class));

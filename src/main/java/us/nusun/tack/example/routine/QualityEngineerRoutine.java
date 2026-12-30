@@ -90,7 +90,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             - explore: try a newly available journey or reproduce a PO walkthrough
                               failure while Final is gated. This activity can open an early assessment.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
-                              has cleared, or scope, test ownership or regression needs changed.
+                              has cleared, or scope, test ownership or regression needs changed. An unchanged
+                              plan with a gated Final calls for secondary work, not replanning.
                             - epic-evidence: publish results on the Epic once per material change.
                               After publication leave acceptance to PO. Never repost unchanged results.
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
@@ -159,19 +160,22 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Which work did planning identify? Classify the board, ignoring deployment status.
-                        - retest: a Defect has a reported merge to verify, even while Final is planned.
-                        - assessment: an early assessment exists and is still open. Include blocked and
-                          in-review assessments. A missing endpoint does not change the kind of Test.
-                        - final: only Final verification remains and its Stories are done.
-                        - none: neither, or no Epic has a Test yet.
+                        Classify the Test records. Which state is present?
+                        - retest: a Defect has a reported merge to verify.
+                        - assessment: an early assessment is still open, including blocked and in-review.
+                        - gated: the early assessment is done and Final verification is still planned
+                          behind unfinished Stories. This includes unchanged status and complete plans.
+                        - final: only Final verification remains and all required Stories are done.
+                        - none: there is no active Epic with Test records.
                         """))
-                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=retest,assessment,final,none")
+                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=retest,assessment,gated,final,none")
                 .choice()
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("retest"))
                         .to("direct:qa-focus-defect-retest")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("assessment"))
                         .to("direct:qa-focus-foundation")
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("gated"))
+                        .to("direct:qa-focus-explore")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("final"))
                         .to("direct:qa-focus-test-engineering")
                 .end();
@@ -189,7 +193,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Return SUCCEEDED with its ID, the live slice, owning services and the exact
                         action and expected result. The next activity finds the Route and runs it.
                         If already exercised on this revision, no new risk exists or the journey
-                        is only planned, return NOOP. Skip status commentary and release checks.
+                        is only planned, return NOOP. If the Test cannot be verified, return BLOCKED.
+                        Skip status commentary and release checks.
                         """))
                 .to("tack:act?id=qa-exploration-select&toolProfile=" + QualityManagementToolProfile.PLANNING)
                 .filter(exchangeProperty("act.qa-exploration-select.outcome").isEqualTo("SUCCEEDED"))
