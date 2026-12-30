@@ -45,7 +45,17 @@ public final class RepositoryWritingGuidance {
             Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs. Merge through integration.
             """;
 
-    static final String BUILD = """
+    static final String CLIENT_TARGET = """
+            When a Component calls a peer, compare its effective runtime URL with the provider.
+            Read src/main/resources/application.properties at the relevant revision and check any
+            deployment override. A generated openapi.client.<client>.host can default to the API
+            name. Use resources_list with apiVersion v1, kind Service and the development namespace.
+            Compare the actual Service metadata.name and spec.ports[].port to the host and port.
+            A test fixture overrides that URL and can pass despite an unreachable runtime target.
+            A mismatch belongs in the client configuration. Keep the provider and contract intact.
+            """;
+
+    static final String BUILD = CLIENT_TARGET + """
             Test one observable at the HTTP boundary first. For a consumer capture the exact upstream
             method, path, query and headers in the fixture. For a provider assert the response and resulting
             state. Start from the generated README, pinned specification and one relevant source file.
@@ -63,7 +73,6 @@ public final class RepositoryWritingGuidance {
             retains those two headers. Extra arguments are exceptions. Forwarding CamelHttpPath can
             double the path. removeHeaders("*") wipes even temporary headers. Use exchange properties
             to save values across it. Check the fixture's received request before changing the client.
-            Check the generated host property against the provider Service name and port.
             For isolated Quarkus tests start a JDK HttpServer on 127.0.0.1:0 in a QuarkusTestResourceLifecycleManager.
             Return the client host property with the fixture URL from start(), stop the server in stop(),
             and register via @QuarkusTestResource. Assert the received path, parameters and response.

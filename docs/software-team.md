@@ -142,7 +142,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
-| `integration` | ARCH pull-request inspection and integration under SCM permissions |
+| `integration` | ARCH review and merge under SCM permissions, with OpenShift resource reads to check client targets |
 | `team-chat` | Mattermost conversation and notifications |
 
 Profiles expose capabilities for each Act. The backing services enforce resource permissions, and Kaneo holds durable work ownership and lifecycle state. See [authority and verification](cf-idp-native-authority.md).

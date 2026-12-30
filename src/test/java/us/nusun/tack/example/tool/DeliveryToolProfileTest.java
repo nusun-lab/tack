@@ -281,8 +281,12 @@ class DeliveryToolProfileTest {
                 assertNull(p.argumentRejection("developer-hub", query, "{\"kind\":\"System\",\"name\":\"garden\"}"));
             }
         }
-        var integration = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
+        var integration = new IntegrationToolProfile(kaneo, scm, observer).toolProfiles().getFirst();
         assertTrue(integration.allowsTool("gitea", "get_file_contents"));
+        assertTrue(integration.allowsTool("openshift", "resources_get"));
+        assertTrue(integration.allowsTool("openshift", "resources_list"));
+        assertFalse(integration.allowsTool("openshift", "resources_create_or_update"));
+        assertFalse(integration.allowsTool("openshift", "pods_exec"));
         assertFalse(integration.allowsTool("gitea", "push_files"));
         var status = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.STATUS_ID.equals(p.id()))
                 .findFirst().orElseThrow();

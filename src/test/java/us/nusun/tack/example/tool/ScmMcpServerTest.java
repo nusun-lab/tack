@@ -25,12 +25,14 @@ class ScmMcpServerTest {
         assertTrue(developer.allowsTool("github", "fork_repository"));
         assertFalse(developer.allowsTool("github", "merge_pull_request"));
         assertFalse(developer.allowsTool("github", "create_repository"));
-        var merge = new IntegrationToolProfile(kaneo, scm).toolProfiles().getFirst();
+        var merge = new IntegrationToolProfile(kaneo, scm, observation).toolProfiles().getFirst();
         assertTrue(merge.promptGuidance().contains("Spectral validation of this head"));
         assertTrue(merge.allowsTool("github", "merge_pull_request"));
         assertFalse(merge.allowsTool("github", "push_files"));
         assertTrue(merge.allowsTool("github", "pull_request_read"));
         assertTrue(merge.allowsTool("github", "get_file_contents"));
+        assertTrue(merge.allowsTool("openshift", "resources_list"));
+        assertFalse(merge.allowsTool("openshift", "resources_delete"));
     }
 
     @Test

@@ -540,8 +540,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work only on the selected ticket. Verify its criteria, ownership, current checkout,
                         branch and unfinished work. Keep the pinned contract and generated delivery setup.
-                        For a client, build the smallest working user interaction with a real request and
-                        an isolated provider fixture. For other changes implement one testable behavior.
+                        For a client, first check its running entry point if deployed. Fix a broken
+                        connection to the provider before adding another interaction. Exercise one
+                        real request with an isolated fixture. For other changes implement one testable behavior.
                         Run a focused check and fix the first failure. Preserve your edits in the checkout.
                         Return the exact path, branch, edits, test result and remaining gap. Leave full
                         validation, commit and PR to the next activities.
@@ -579,7 +580,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         command first. Fix the concrete failure or missing assertion, then check the
                         affected behavior. For a UI exercise rendered interactions and the actual proxy
                         request including credentials and query parameters with an isolated fixture.
-                        Confirm the real provider Service and port separately from fixture settings.
+                        Report the runtime client URL and the actual provider Service and port. Repair a
+                        mismatch before committing. Keep fixture settings confined to tests.
                         For Maven run clean verify. For a guide check its references. Commit only validated
                         edits locally. Return commit, diff scope, counts and gaps. Report success only for
                         the validated local change. Do not push here.
@@ -641,6 +643,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and applicable repository requirements. For provider code check tests against the pinned
                         contract, including response media types and closed request schemas. A default test that
                         calls another service on localhost must start its own fixture for the clean build pod.
+                        For a client verify the runtime target at this head, even when the default host
+                        is unchanged in the diff. Return a confirmed mismatch to the client owner.
                         Coach the author on material design or test gaps and identify follow-up for design.
                         Review System docs for accuracy and working links. Merge useful QA foundations
                         in the System before implementation with offline checks. Do not require the future

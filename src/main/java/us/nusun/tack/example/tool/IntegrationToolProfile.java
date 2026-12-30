@@ -13,13 +13,16 @@ public class IntegrationToolProfile implements ToolProfileProvider {
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
+    private final OpenShiftObservationToolProfile observations;
 
     @Inject
     public IntegrationToolProfile(
             KaneoMcpServer kaneo,
-            ScmMcpServer scm) {
+            ScmMcpServer scm,
+            OpenShiftObservationToolProfile observations) {
         this.kaneo = kaneo;
         this.scm = scm;
+        this.observations = observations;
     }
 
     @Override
@@ -27,6 +30,8 @@ public class IntegrationToolProfile implements ToolProfileProvider {
         return List.of(ToolProfile.builder(ID)
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
+                .mcpServer(observations.definition())
+                .allowTools(OpenShiftObservationToolProfile.SERVER, "resources_get", "resources_list")
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -38,7 +43,8 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_task_relations",
                         "list_task_comments")
                 .allowTools(scm.id(), scm.integrationTools())
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY + """
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY
+                        + RepositoryWritingGuidance.CLIENT_TARGET + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
                         - For an Architect-authored specification PR, first read list_task_comments on the Kaneo
                           Epic. Match Developer APPROVE to the exact current PR head. SCM reviews, mergeability
@@ -57,8 +63,6 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           target/generated-resources/openapi on the classpath. Check the pin, filename, resource
                           mapping and passing tests before requesting any source change. Keep generated files out
                           of Git. Once a concern is resolved, reuse matching review evidence and proceed now.
-                          When reviewing a client connection, compare the runtime host with the provider in
-                          the System configuration and PR evidence. A fixture can mask a wrong API-name default.
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
