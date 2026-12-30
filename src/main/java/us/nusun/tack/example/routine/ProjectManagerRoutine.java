@@ -202,6 +202,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Current active team
                         ${header.pmRoster}
 
+                        Established project and channel: ${exchangeProperty.act.pm-bootstrap.summary}
+                        Retain those exact IDs. Get_project needs the ID, never the slug.
                         Read get_channel_members for the verified mission channel. Match user_id to the verified
                         handle-to-ID pairs you already have. Resolve only unknown handles from the active roster
                         above. Never infer teammates from Git authors. Add missing members and retain the mapping.
@@ -260,13 +262,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check the earliest unassigned Story for the current journey. After planning,
                         prioritize the first independently implementable behavior over later work.
-                        With no candidate return NOOP. For behavior, query once:
-                        the exact System with verbose=true. Follow hasPart to a Component providing or
-                        consuming the required API. Read its annotated repository descriptor on main.
+                        With no candidate return NOOP. For behavior, query the exact System once
+                        with verbose=true. No hasPart of kind Component means provisioning is pending.
+                        Stop there without trying guessed names. Otherwise follow the exact Component
+                        providing or consuming the API and read its annotated repo descriptor on main.
                         Report ticket, kind, System, owner/repo and API relationship. An API publication
                         alone leaves provisioning with ARCH. If missing, name the gap and stop.
                         """))
-                .to("tack:act?id=pm-readiness&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
                         Choose assign for behavior in a verified Component or for a concrete independent
