@@ -5,6 +5,7 @@ import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.model.Model;
 import org.apache.camel.model.ProcessorDefinitionHelper;
 import org.apache.camel.model.ToDefinition;
+import us.nusun.tack.framework.routine.DecisionResult;
 import us.nusun.tack.framework.routine.TackComponent;
 import us.nusun.tack.framework.routine.TackHeaders;
 import us.nusun.tack.framework.routine.ThoughtStack;
@@ -755,6 +756,41 @@ class DeliveryHandoffTest {
                 arch.setProperty("changed", false);
                 producer.send("direct:architect-focus-secondary", arch);
                 assertEquals(List.of("architect-focus-design", "capacity"), calls);
+            }
+        }
+    }
+
+    @Test
+    void productCapacityReceivesTheCurrentProposalAndHandsOffItsOwnDecision() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !List.of("po-focus-secondary", "po-consider-work").contains(r.getId())).toList());
+            replaceStep(model, "po-consider-work", "direct:consider");
+            var selection = new DecisionResult("po-capacity", "documentation", 0.9, "Correct the guide");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:consider")
+                            .setProperty("proposal", header(TackHeaders.PROMPT))
+                            .setProperty("decision.po-capacity.result", constant(selection.result()))
+                            .setBody(constant(selection));
+                    from("direct:po-focus-documentation").setBody(header(TackHeaders.DECISION));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (String reason : List.of("Verify the new sign-in path", "Check the missing return link")) {
+                    var result = producer.request("direct:po-focus-secondary", e -> {
+                        e.getMessage().setBody(new DecisionResult("po-focus", "secondary", 0.8, reason));
+                        e.setProperty("act.po-discovery.outcome", "SUCCEEDED");
+                        e.setProperty("act.po-walkthrough-target.outcome", "SUCCEEDED");
+                        e.setProperty("act.po-documentation.outcome", "NOOP");
+                    });
+                    assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                    assertTrue(result.getProperty("proposal", String.class).contains(reason));
+                    assertEquals(selection, result.getMessage().getBody());
+                }
             }
         }
     }

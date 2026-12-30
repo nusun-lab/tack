@@ -432,7 +432,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-consider-work")
                 .routeId("po-consider-work")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Your proposed independent work: ${body.reason}
+                        If it is still useful, select its activity. A delivery blocker alone does not prevent product work.
                         Which independent contribution can you finish while delivery proceeds?
                         - experience: only this activity can check OpenShift for a pending rollout.
                           If a merged change awaits an image, verify it yourself. Look up the ready
