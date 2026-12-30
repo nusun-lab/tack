@@ -463,7 +463,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                 Advance only the selected ticket. Verify its criteria with get_task,
                                 the checkout origin and kind: Component on main. Confirm the System
                                 and API relationships. On mismatch return the gap to PM without writes.
-                                Reuse the task branch, inspect status and preserve unfinished edits.
+                                Continue unfinished edits. Start a follow-up to a merged PR from current main.
                                 On a live failure with passing tests, reproduce the difference in
                                 the fixture first. Compare the actual HTTP request and response
                                 headers, body and status before investigating dependencies.
@@ -570,7 +570,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-verify")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Recheck the live assignment first. Validate only current work in the same
-                        checkout. Compare the diff to the task's acceptance
+                        checkout. Include the latest upstream base before testing. Compare the diff to the task's acceptance
                         examples. Resolve the first failing test, rerun it and close missing coverage. Use
                         HTTP status, media type and state assertions for API changes. Include malformed
                         inputs, isolation and concurrency as applicable. For UI work exercise rendered
@@ -587,8 +587,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Recheck the live assignment before packaging. Read git status, HEAD, origin and
                         diff against current main. Match validation and actual files to the task. If no validated
-                        change exists, return the specific next coding or test step without pushing. Reuse the
-                        existing branch and PR. If the work already merged, return the merge SHA.
+                        change exists, return the specific next coding or test step without pushing.
+                        Reuse an open PR. If this exact fix already merged, return its merge SHA.
                         Reuse the verified clean build and test counts for this exact HEAD. Inspect
                         localhost fixtures and client targets against the verified Service without
                         repeating the build. Return a changed checkout to validation.

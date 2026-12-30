@@ -64,7 +64,8 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           Verify current head, base, mergeability and conflicts.
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
-                          main into the same contribution branch and rerun checks. Wait for the changed head and validation.
+                          main into the same contribution branch and rerun checks. A branch update creates a
+                          new head. Recheck the diff and validation against it. Renew API review for a changed head.
                           A method change, a recreated PR, or an approval comment leaves ancestry unchanged.
                           Use only a normal merge of the verified head. Stop when the repository shows the PR closed or merged.
                         """)

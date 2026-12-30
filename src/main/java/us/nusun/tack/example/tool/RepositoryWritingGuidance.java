@@ -39,14 +39,18 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String CHECKOUT = DISCOVERY + """
-            Use the returned clone_url and reuse the checkout under /sandbox/repos, task branch and PR.
-            Inspect git status and diff before editing, including unfinished changes after a restart.
+            Reuse the checkout under /sandbox/repos. Verify the upstream remote against clone_url.
+            Inspect git status and diff first. Preserve unfinished edits. Fetch the upstream base.
+            For new work after a merge, branch from that updated base, even if the last PR's
+            files look identical. For an open PR, keep its branch. If the base advanced, integrate
+            it into the clean feature branch and revalidate. Check ancestry with
+            git merge-base --is-ancestor <upstream>/<base> HEAD (exit 0 means included).
             Use git commit -m with the provisioned identity. Omit -c user.*, --author and identity overrides.
             """;
 
     static final String REPOSITORY_GUIDANCE = CHECKOUT + """
             Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs.
-            As author, create or update the PR, verify its head and stop. Never attempt a merge.
+            As author, create or update the PR, verify its head and stop. Leave PR merging to review.
             The Architect reviews and merges in the integration activity.
             """;
 
