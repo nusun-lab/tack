@@ -11,25 +11,35 @@ import java.util.List;
 public class ProjectDocumentationToolProfile implements ToolProfileProvider {
     public static final String ID = "project-documentation";
 
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
 
     @Inject
     public ProjectDocumentationToolProfile(
-            GiteaMcpServer gitea) {
-        this.gitea = gitea;
+            ScmMcpServer scm) {
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(ToolProfile.builder(ID)
-                .mcpServer(gitea.definition())
+                .mcpServer(scm.definition())
                 .allowTool("sandbox", "sandbox_exec")
-                .allowTools(GiteaMcpServer.ID,
-                        "get_me", "search_repos", "get_repository_tree", "get_dir_contents", "get_file_contents",
-                        "list_branches", "list_commits", "get_commit",
-                        "list_pull_requests", "pull_request_read", "pull_request_write")
+                .allowTools(scm.id(), scm.contributionTools())
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
-                        Limit changes to docs/project-basics.md in the established system repository.
+                        Use the established System repository exclusively. Start from its current main.
+                        If the repo is unknown, look up the mission System by name via the SCM tools.
+                        Reuse your checkout, branch and existing PR after interruptions. A merged PR needs
+                        a fresh branch from upstream main for any revision. Inspect only the relevant pages
+                        and the System wiring. Use a single shell command to check the diff and local links.
+                        Confirm kind System in catalog-info.yaml. Write only your assigned pages and navigation.
+                        Write only for a material change in user steps, system design, navigation or recovery.
+                        Describe current behavior, decisions, limitations and how to repeat the checks.
+                        Skip status updates, release chronology and suite counts. Batch related corrections.
+                        Explain how to find the running revision. Pod names, build receipts, test reports
+                        and acceptance next steps expire quickly and belong in Kaneo. Keep coordination
+                        in Mattermost. Link to the records instead of copying them into the handbook.
+                        Inspect the diff and links. Reuse your open docs PR, avoid
+                        empty commits and return its exact upstream locator for Architect integration.
                         """)
                 .build());
     }
