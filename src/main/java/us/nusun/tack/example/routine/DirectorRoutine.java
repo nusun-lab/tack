@@ -49,10 +49,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
     // While either specialty has yet to join, decide admission directly from the
     // observation. A second focus decision was discarding observed staffing gaps.
-    boolean initialStaffingOpen(String missionId) {
-        var history = runs.runsByMission(missionId);
-        return history.stream().noneMatch(run -> ApplicationDeveloperRoutine.ID.equals(run.routineId()))
-                || history.stream().noneMatch(run -> QualityEngineerRoutine.ID.equals(run.routineId()));
+    private boolean unstaffed(AgentRun current, String routineId) {
+        return runs.runsByMission(current.missionId()).stream().noneMatch(run -> routineId.equals(run.routineId()));
     }
 
     @Override
@@ -74,6 +72,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
+                            You alone staff roles here. Never delegate staffing to a teammate.
                             Initial staffing is checked separately. A deferred specialty is healthy.
                             Current AgentRuns:
                             ${header.directorRoster}
@@ -119,10 +118,14 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-check-progress")
                 .routeId("director-check-progress")
                 .choice()
-                    .when(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
+                    .when(exchange -> unstaffed(exchange.getProperty("agentRun", AgentRun.class), ApplicationDeveloperRoutine.ID)
+                            || unstaffed(exchange.getProperty("agentRun", AgentRun.class), QualityEngineerRoutine.ID))
                         .setProperty("directorStaffingChecked", constant(true))
                         .to("direct:director-orientation")
-                        .setProperty("directorStaffingReason", exchangeProperty("act.director-orientation.summary"))
+                        .setProperty("directorStaffingReason", simple("""
+                                Epic and review: ${exchangeProperty.act.director-orientation.summary}
+                                System: ${exchangeProperty.act.director-system.summary}
+                                """))
                         .to("direct:director-focus-staffing")
                     .otherwise()
                         .removeProperty("directorStaffingChecked")
@@ -152,16 +155,22 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Resolve the mission project once, then check list_tasks for the current Epic.
-                        Read list_task_comments on that Epic and recent handoffs in this channel.
-                        DEV ready: Architect requests independent review with an authored API PR URL
-                        and head, or a Component assignment is ready. System wiring for an API is
-                        a separate change and never a review request. Leave PR inspection to DEV.
-                        QA ready: a verified System repo and an Epic with acceptance criteria.
-                        Return each readiness and the exact Epic ID, System repo and any authored
-                        API review request. Keep an unannounced PR pending. Skip roster checks.
+                        Resolve only the current Epic and independent review request. Reuse exact IDs.
+                        If missing, find the mission project and first active Epic with list_tasks.
+                        Read list_task_comments on this Epic once. Look for the Architect's current
+                        API review request. Return the Epic ID, acceptance readiness, PR URL and full
+                        head for DEV immediately. Replace any previous absence. If missing, report
+                        pending and any executable Component assignment. Stop. System lookup is separate.
                         """))
-                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID)
+                .filter(exchange -> unstaffed(exchange.getProperty("agentRun", AgentRun.class), QualityEngineerRoutine.ID))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Check QA's repository prerequisite only. Query the mission System by its
+                            exact lowercase product name with verbose=true. Return its annotated source
+                            owner/repo, or pending if absent. No further discovery.
+                            """))
+                    .to("tack:act?id=director-system&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
+                .end();
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -183,7 +192,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         needs DEV for independent review. A System PR adding an API is wiring only.
                         Never pass a System PR as review context. An existing
                         Component with an executable assignment also needs DEV. An Epic with scenarios
-                        plus a System repo needs QA. When both qualify, return both starts now.
+                        plus a System repo needs QA. Neither requires Story assignment or the other
+                        role. When both qualify, return both starts now. You alone admit teammates.
                         For input.context copy stable locators only: exact owner/repo#PR, System
                         owner/repo, Kaneo project and Epic IDs, channel ID. Omit instructions, diagnoses,
                         team rosters, progress and assignments. This context persists for the whole run.

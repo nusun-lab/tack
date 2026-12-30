@@ -11,6 +11,8 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
+    public static final String REVIEW_REQUEST_ID = "review-request";
+    public static final String SYSTEM_ID = "system-lookup";
     public static final String VERDICT_ID = "contract-verdict";
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
@@ -49,8 +51,12 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                                 + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
                 developerOrientation(), developerReview(), engineeringUpdates(), teamStatus(STATUS_ID).build(),
+                developerHub.addNamedCatalogRead(ToolProfile.builder(SYSTEM_ID)).build(),
+                ToolProfile.builder(REVIEW_REQUEST_ID)
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks", "list_task_comments")
+                        .promptGuidance(KaneoWorkGuidance.PROJECT).build(),
                 ToolProfile.builder(VERDICT_ID)
-                        .mcpServer(scm.definition()).allowTool(scm.id(), "pull_request_read")
                         .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());

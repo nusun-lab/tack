@@ -332,7 +332,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         ambiguous ownership or residual wiring to the Director. Keep independent work moving.
                         Completed: verify generated repo, catalog metadata and actual generated PR. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
-                        merge that activation. Share the exact System repository in this mission's channel
+                        merge that activation. A successful merge is final. Verify with a read only.
+                        Share the exact System repository in this mission's channel
                         for QA staffing and documentation. An API draft always returns to contract without
                         merging its System PR. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. A completed task
@@ -434,15 +435,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-contract-feedback")
                 .delay(30000)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check one pending contract review. Read the current API PR head, then
-                        list_task_comments once on its Epic. Match the Developer's verdict by repository,
-                        PR and full SHA. Ignore other repos with the same PR number and superseded heads.
-                        Return the head, comment, verdict and specific findings. Stop on a missing verdict.
+                        Read list_task_comments once on the Kaneo Epic for your pending API review.
+                        Match the Developer's verdict to your request by repository, PR and full SHA.
+                        Your own review request is not a verdict. Return the matching head, comment,
+                        verdict and findings, or pending. Integration will recheck the live head.
                         """))
                 .to("tack:act?id=architect-contract-feedback&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.VERDICT_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Latest check: ${exchangeProperty.act.architect-contract-feedback.summary}
-                        Integrate for explicit Developer APPROVE on the current API head.
+                        Integrate for explicit Developer APPROVE on the requested API head.
                         Return to focus for contract changes or other work in every other case.
                         """))
                 .to("tack:decide?id=architect-verdict&lane=low-pass&choices=integrate,other")
