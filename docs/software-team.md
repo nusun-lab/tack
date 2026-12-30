@@ -79,7 +79,7 @@ DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer re
 
 QA owns black-box tests exclusively under `tests/` in the System repository. Component tests stay with DEV. Start an Epic assessment with reusable fixtures and offline checks while implementation is pending. Split only when test needs differ. After deployment QA runs the applicable System checks. This is an agent activity. No additional deployment trigger is installed.
 
-QA plans a **Final verification** Test for each Epic while implementation is underway. After an empty Test selection, QA uses its next idle turn to revisit coverage. A suspected defect on a live slice is ready for early assessment even before a fix exists. Record PASS or FAIL, file confirmed defects and repeat verification after repair. Execute Final verification after required Stories are done and deployed. A blocked check remains open. Only current passing evidence supports acceptance.
+QA plans a **Final verification** Test for each Epic while implementation is underway. After an empty Test selection, QA uses its next idle turn to revisit coverage. Turn a source concern into a test case. Before filing a Defect compare the deployed response and resulting state with the pinned contract. A rejected operation can be correct behavior. Record PASS or FAIL, file confirmed defects and repeat verification after repair. Execute Final verification after required Stories are done and deployed. A blocked check remains open. Only current passing evidence supports acceptance.
 
 PO acceptance opens the product review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
 
@@ -131,6 +131,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
+| `quality-test-planning` | Kaneo only. Reuse the assessment and Final, then select the next check. |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
 | `source-control` | Read-only SCM source discovery and evidence |

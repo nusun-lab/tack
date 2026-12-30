@@ -71,7 +71,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
-                            - defect-triage: validate, prioritize or return a QA Defect with a reason.
+                            - defect-triage: decide an untriaged Defect, including one sent straight to to-do.
                             - experience: try a newly usable slice yourself, including a changed UI or repair.
                               One working operation is enough. Final QA and unfinished Stories can wait.
                             - documentation: a verified user action or recovery path lacks a current System guide.
@@ -193,8 +193,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Triage one planned QA Defect using the related Test, reproduction evidence and candidate
-                        Epic acceptance. Compare the build under test with the first build implementing that
+                        Triage one unassessed QA Defect, even if already to-do. Check the latest disposition,
+                        related Test, reproduction and Epic. For an API claim read the response and error
+                        definitions at the exact contract pin. A source prediction needs a behavioral check.
+                        Compare the build under test with the first build implementing that
                         operation. An older mock result needs a retest, not a new repair. If already addressed,
                         request QA verification on the actual release. QA alone closes verified Defects. If validated, add a subtask relation from the Epic to the Defect, set
                         product priority, and comment whether it blocks acceptance and why. An acceptance-blocking Defect goes
@@ -202,7 +204,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         handing off. Priority or a blocks relation alone leaves the repair unassigned.
                         Reopen an affected done Epic first. Defer other validated Defects as planned
                         when appropriate. Leave repair assignment to PM.
-                        If the claim is invalid or duplicate, comment with the disposition and archive it. Clarify Epic
+                        If part is valid, correct the title and description to match the remaining issue.
+                        For an invalid or duplicate claim comment why and set status archived. Clarify Epic
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.
                         """))
                 .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.TRIAGE_ID)

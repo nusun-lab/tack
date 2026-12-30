@@ -102,6 +102,25 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void testPlanningUsesTheBoardAndDefectAssessmentCanCheckTheContract() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var profiles = new QualityManagementToolProfile(kaneo, provider).toolProfiles();
+            var plan = profiles.stream().filter(p -> QualityManagementToolProfile.PLANNING.equals(p.id()))
+                    .findFirst().orElseThrow();
+            assertTrue(plan.allowsTool("kaneo", "get_task_relations"));
+            assertTrue(plan.allowsTool("kaneo", "create_task"));
+            assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
+            assertFalse(plan.allowsTool(provider.id(), "pull_request_read"));
+            assertFalse(plan.allowsTool(provider.id(), "get_file_contents"));
+            var assess = profiles.stream().filter(p -> QualityManagementToolProfile.ID.equals(p.id()))
+                    .findFirst().orElseThrow();
+            assertTrue(assess.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(assess.allowsTool(provider.id(), "pull_request_write"));
+        }
+    }
+
+    @Test
     void liveChecksCanRecordEvidenceWithoutTheContributionToolset() {
         var profiles = new QualitySourceControlWriteToolProfile(scm, kaneo, observer).toolProfiles();
         var execute = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID.equals(p.id()))

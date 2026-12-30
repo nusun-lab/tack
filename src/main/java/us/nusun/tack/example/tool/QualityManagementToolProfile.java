@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class QualityManagementToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-management";
+    public static final String PLANNING = "quality-test-planning";
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
@@ -23,9 +24,17 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(
+                tasks(PLANNING).build(),
+                tasks(ID).mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.pullRequestReads())
+                        .allowTool(scm.id(), "get_file_contents")
+                        .build());
+    }
+
+    private ToolProfile.Builder tasks(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
-                .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -44,8 +53,7 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
                         "update_task_assignee",
                         "create_task_relation",
                         "create_task_comment")
-                .allowTools(scm.id(), scm.pullRequestReads())
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
-                .build());
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
+                        + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION);
     }
 }

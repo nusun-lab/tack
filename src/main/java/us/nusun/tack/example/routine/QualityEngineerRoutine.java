@@ -89,9 +89,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             - epic-evidence: publish results on the Epic once per material change.
                               After publication leave acceptance to PO. Never repost unchanged results.
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
-                            - refresh: a known project, Test, PR or runtime fact may have changed and needs a targeted read.
-                              Check the current Kaneo project when an earlier pass found no Epic. Refresh before repeating
-                              a blocker reported during onboarding.
+                            - refresh: look up a missing Epic, Test or pending review decision once. Release
+                              readiness belongs to test-engineering. After a pending build check, choose
+                              independent coverage or wait for a change before checking again.
                             - complete: every required product Epic is accepted and done, no QA test engineering/evidence remains,
                               no repaired defect awaits retest, and no unresolved QA finding remains.
                             - wait: the mission is not complete and none of the other focuses is useful now.
@@ -113,31 +113,24 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-refresh")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Refresh one fact that can change the next QA action. Start from the known Test and exact links in
-                        working memory. For an open PR check its merge state. For merged work check the
-                        specific PipelineRun by name and its build-and-push TaskRun for IMAGE_DIGEST. Match
-                        against the ready Pod imageID. Never infer starter vs implementation from a Deployment
-                        alone. If the build finished or its result is uncertain, return the Test ID and merge SHA
-                        for test-engineering to reconcile the release now. One check per dependency, then stop.
-                        Resolve an unknown deployment namespace from the System name and Domain environment
-                        namespaceSuffix. Confirm against build-namespace if present. Use backstage.io/kubernetes-id
-                        to locate the Deployment and Route. Supply the namespace explicitly on each observer call.
-                        Record the observed image, readiness, route and time. For a review or repair wait, check the
-                        referenced PR or Defect. If no Test is known, use the verified project to find one ready Epic
-                        and its acceptance criteria for Test planning. Report the observation or the specific missing fact
-                        as soon as it is clear. Contract paths and HTTP outcomes belong to Test execution.
+                        Check one missing project, assignment or review fact in the known project.
+                        For a pending PR look up its current state. A merge hands the Test and revision
+                        to test-engineering for release checks. A request for changes goes to foundation.
+                        If no Test is known, find the ready Epic and its children for planning.
+                        Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
-                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
+                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Select one ready or active Epic missing QA coverage. Read its Gherkin, latest
-                        PO observations and child relations. Reproduce a reported live gap in an early
-                        assessment. QA owns filing confirmed Defects. Do not wait for PO or PM to file.
-                        Create any missing Final verification now, even while Stories remain planned.
-                        Default to two QA-owned Test tasks per Epic, independent of Story count. Attach
-                        the test label, Epic subtask relation and yourself as assignee to each.
+                        Plan Tests only. Find the active or ready Epic, its acceptance criteria and
+                        existing child Tests. If the assessment and Final already cover it, return their
+                        IDs, status and next missing check immediately. Reuse partially filed work.
+                        Treat a suspected problem as a case to exercise. Leave investigation, execution
+                        and filing Defects to their respective activities.
+                        Default to two QA-owned Tests per Epic, independent of Story count. Create only
+                        missing coverage. Attach the test label, Epic subtask relation and yourself.
                         1. System assessment, to-do immediately. Build a reusable black-box suite in
                         the System, exercise available behavior early and record scope and limitations.
                         Split only for distinct fixtures, timing or risks that need separate evidence.
@@ -146,20 +139,20 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         the live services. Keep Final separate and preserve the earlier API verdict.
                         2. Final verification, planned. Promote to to-do after required Stories are done
                         and their implementations deployed. Rerun after fixes or relevant release changes.
-                        Cover the full user journey, UX, negative and concurrency cases, recovery and
-                        state isolation where relevant. Record expected outcomes from PO decisions and
-                        published contracts. Surface ambiguous results. Reuse tickets, avoid duplicates.
-                        In this activity use update_task_status only to promote a ready Test. Carry its exact
-                        ID into selection. Record results only after execution.
+                        Cover the user journey, mistakes, concurrent actions and recovery. Keep expected
+                        behavior distinct from results. Use update_task_status only to promote a ready Test.
+                        Carry one actionable Test and the next case into selection.
                         """))
-                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID)
+                .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.PLANNING)
                 .to("direct:qa-after-planning");
 
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        What can this assessment do now? Choose foundation for new coverage or repairs
-                        once a System exists. Choose execute for a runnable assessment or ready Final.
+                        What can this assessment do now? Choose foundation for missing scenarios,
+                        contract checks or repairs in an existing System even before deployment.
+                        Choose execute to check release readiness for an implemented slice or ready
+                        Final. An old environment report is not a current release check.
                         Choose defer if no Test was identified or the only work is externally blocked.
                         """))
                 .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=foundation,execute,defer")
@@ -438,9 +431,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Match each failed operation to its implemented Story and the revision actually tested.
-                        A mixed deployment can still serve mocks for unfinished operations. Keep those cases
-                        pending for retest. File a failure of implemented behavior on the current release only
+                        Start with the originating Test's actual request, response and observed state on a
+                        verified release. A source diff or a predicted failure is a test idea. Without a
+                        behavioral result return to execution. For HTTP behavior read the operation,
+                        response schema and error cases at the tested contract pin. Check the actual
+                        postcondition of a rejected request. Expected rejection can be a passing case.
+                        Leave unfinished Stories and mocks pending. File a demonstrated discrepancy only
                         when no equivalent open Defect exists. Create a planned
                         Defect with defect classification and no-priority. Put expected and actual behavior in its description.
                         Add reproduction and relevant test commit/PR evidence in a comment. Relate the originating Test to
