@@ -225,7 +225,7 @@ class TackComponentContractTest {
                 assertTrue(job.prompt().contains("[excerpt]"));
                 assertTrue(job.prompt().contains("long response tail"));
                 yield """
-                        {"content":"The operation created a pull request","summary":"Investigate the generated pull request",
+                        {"content":"The operation created a pull request","summary":"Inspect items[0] and [[ref:1]]",
                          "outcome":"PARTIAL","durableProgress":false,"confidence":0.9,
                          "identifiers":[{"label":"generated pull request","value":"%s"}],"invalidateIdentifiers":[]}
                         """.formatted(locator);
@@ -272,6 +272,7 @@ class TackComponentContractTest {
             assertEquals(budgetExhausted, result.getProperty("act.publish.budgetExhausted", Boolean.class));
             assertFalse(result.getProperty("act.publish.durableProgress", Boolean.class));
             assertEquals(locator, ThoughtStack.on(result).leaf().identifiers().getFirst().value());
+            assertEquals("Inspect items[0] and [[ref:?]]", result.getProperty("act.publish.summary"));
         }
     }
 
@@ -311,7 +312,7 @@ class TackComponentContractTest {
 
     @Test
     void actResultUsesTheThoughtThatFitsTheRetainedBudget() throws Exception {
-        String generated = "Act now. " + "history ".repeat(24) + "Check [5].";
+        String generated = "Act now. " + "history ".repeat(24) + "Check [[ref:5]].";
         ScriptedLlm llm = new ScriptedLlm(request -> request.passType() == LlmPassType.ACTION
                 ? "evidence" : "{\"content\":\"" + generated + "\"}");
         try (var context = context(new ProjectionStore(), llm)) {
@@ -320,7 +321,7 @@ class TackComponentContractTest {
                 public void configure() {
                     from("direct:bounded-thought")
                             .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Retain just the evidence."))
-                            .to("tack:thought-enter?name=bounded&maxTokens=8")
+                            .to("tack:thought-enter?name=bounded&maxTokens=12")
                             .setHeader(TackHeaders.PROMPT, constant("Inspect."))
                             .to("tack:act?id=inspect");
                 }
@@ -333,8 +334,8 @@ class TackComponentContractTest {
 
             assertTrue(retained.startsWith("Act now."));
             assertTrue(retained.contains(" … "));
-            assertTrue(retained.endsWith("Check [?]."));
-            assertTrue(retained.length() <= 32);
+            assertTrue(retained.endsWith("Check [[ref:?]]."));
+            assertTrue(retained.length() <= 48);
             assertTrue(retained.length() < generated.length());
             assertEquals(retained, completed.thought());
             assertEquals(completed, result.getProperty("agentRun", AgentRun.class).latestStepResult());
@@ -543,7 +544,7 @@ class TackComponentContractTest {
         var calls = new AtomicInteger();
         var llm = new ScriptedLlm(job -> calls.getAndIncrement() == 0
                 ? "{\"content\":\"" + "Qp8".repeat(2800)
-                : "{\"content\":\"graduated parent [3]\"}");
+                : "{\"content\":\"graduated parent [[ref:3]]\"}");
         try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
             context.addRoutes(new RouteBuilder() {
                 @Override public void configure() {
@@ -563,14 +564,14 @@ class TackComponentContractTest {
             assertNull(result.getException());
             assertEquals(List.of(LlmPassType.CONSOLIDATION, LlmPassType.CONSOLIDATION),
                     llm.requests.stream().map(LlmJobEnvelope::passType).toList());
-            assertTrue(llm.requests.getLast().prompt().contains("[3] ancestor = Id-19"));
-            assertTrue(llm.requests.getLast().prompt().contains("[1] parent locator = Id-20"));
-            assertTrue(llm.requests.getLast().prompt().contains("[2] child locator = Id-21"));
+            assertTrue(llm.requests.getLast().prompt().contains("[[ref:3]] ancestor = Id-19"));
+            assertTrue(llm.requests.getLast().prompt().contains("[[ref:1]] parent locator = Id-20"));
+            assertTrue(llm.requests.getLast().prompt().contains("[[ref:2]] child locator = Id-21"));
             assertTrue(llm.requests.getLast().systemPrompt().contains("Exact parent and child reference values and lists belong outside"));
             assertTrue(llm.requests.getLast().prompt().contains("Return empty arrays"));
             assertTrue(llm.requests.getLast().prompt().contains("obsolete or superseded"));
             assertTrue(llm.requests.getLast().prompt().contains("unnecessary for the parent's remaining work"));
-            assertEquals("graduated parent [3]", stack.leaf().content());
+            assertEquals("graduated parent [[ref:3]]", stack.leaf().content());
             assertEquals(List.of(parentId, childId), stack.leaf().identifiers());
             assertEquals(2, stack.frames().size());
         }

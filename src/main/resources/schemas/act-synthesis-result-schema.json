@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string", "minLength": 1,
-      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Cite needed references by their displayed [number]. Use labels for new evidence. Do not copy their values or lists here."
+      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Cite needed references using the exact displayed marker, for example [[ref:3]]. Use labels for new evidence. Do not copy their values or lists here."
     },
     "summary": {
       "type": "string", "minLength": 1,

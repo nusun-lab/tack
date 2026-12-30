@@ -128,9 +128,12 @@ public class PrimitiveExecutor {
                             text, ACT_SYNTHESIS_SCHEMA, profile.id()),
                     prompt, "act thought synthesis pass", ActSynthesisResult.class, ActSynthesisResult::content);
             projections.record(exchange, "SYNTHESIS_PASS_COMPLETED");
+            // A summary may cite only references both displayed to this pass and retained afterwards.
+            String summary = ThoughtBudget.visibleSummary(synthesis.summary(), stack.frames());
             ThoughtFrame rewritten = stack.synthesize(leaf, synthesis, evidence, Instant.now());
             recordThoughtRewritten(exchange, rewritten, "act", request.id());
-            result = new StepResult(request.id(), rewritten.content(), synthesis.summary(), synthesis.outcome(),
+            result = new StepResult(request.id(), rewritten.content(),
+                    ThoughtBudget.visibleSummary(summary, stack.frames()), synthesis.outcome(),
                     synthesis.durableProgress() && reportedChange
                             && ("SUCCEEDED".equals(synthesis.outcome()) || "PARTIAL".equals(synthesis.outcome())),
                     synthesis.confidence() == null ? 0 : synthesis.confidence());

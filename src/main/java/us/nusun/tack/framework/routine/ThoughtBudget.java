@@ -15,10 +15,14 @@ import java.util.regex.Pattern;
 
 /** One memory update. Only previously displayed numbers can be cited by the model. */
 final class ThoughtBudget {
-    private static final Pattern CITATION = Pattern.compile("\\[([0-9]+|[?])]");
-    private static final String MISSING = "[?]";
+    private static final Pattern CITATION = Pattern.compile("\\[\\[ref:([^\\[\\]\\r\\n]*)]]");
+    private static final String MISSING = citation("?");
     private static final String GAP = " … ";
     private static final System.Logger LOG = System.getLogger(ThoughtBudget.class.getName());
+
+    static String citation(String number) {
+        return "[[ref:" + number + "]]";
+    }
 
     private final ThoughtFrame frame;
     private final Map<String, String> aliases = new HashMap<>();
@@ -81,7 +85,7 @@ final class ThoughtBudget {
 
     ThoughtFrame finish(String content, Instant time, int rejected) {
         String generated = Objects.requireNonNullElse(content, "").strip();
-        String canonical = CITATION.matcher(generated).replaceAll(m -> "[" + aliases.getOrDefault(m.group(1), "?") + "]");
+        String canonical = CITATION.matcher(generated).replaceAll(m -> citation(aliases.getOrDefault(m.group(1), "?")));
         String prose = compact(canonical, frame.semanticChars());
         var cited = new HashSet<String>();
         CITATION.matcher(prose).results().forEach(m -> cited.add(m.group(1)));
@@ -119,7 +123,7 @@ final class ThoughtBudget {
 
     // The last step may belong to a child that has since exited.
     static String visibleSummary(String summary, List<ThoughtFrame> frames) {
-        if (summary == null || !summary.contains("[")) {
+        if (summary == null || !summary.contains("[[ref:")) {
             return summary;
         }
         var available = new HashSet<String>();

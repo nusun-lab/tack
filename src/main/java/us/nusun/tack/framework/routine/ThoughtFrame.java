@@ -18,7 +18,7 @@ public record ThoughtFrame(String id, String name, String context, int maxTokens
 
         String display() {
             String provenance = source == null ? "" : " (via " + source + ")";
-            return "[" + reference + "] " + label + " = " + value + provenance;
+            return ThoughtBudget.citation(Integer.toString(reference)) + " " + label + " = " + value + provenance;
         }
     }
 

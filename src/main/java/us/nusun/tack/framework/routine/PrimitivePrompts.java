@@ -28,7 +28,7 @@ final class PrimitivePrompts {
                 Fit the whole paragraph in %d characters (about %d tokens). Prioritize current responsibilities,
                 blockers, unresolved conditions and next actions. Compress completed history before omitting live work.
                 Keep relevant established facts unless new evidence warrants a correction.
-                Cite needed references by their displayed [number]. Use labels for new evidence. Never guess numbers.
+                Cite needed references using the exact displayed marker, for example [[ref:3]]. Use labels for new evidence. Never guess numbers.
                 Keep locator values out of prose. The separate reference allowance is %d characters.
                 """.formatted(target.semanticChars(), target.maxTokens(), target.referenceChars()).strip();
     }
@@ -55,7 +55,7 @@ final class PrimitivePrompts {
                     """;
             case SYNTHESIS -> """
 
-                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Cite displayed numbers or use labels in prose. Evaluate the latest act separately.
+                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use displayed reference markers or labels in prose. Evaluate the latest act separately.
                     """;
             case DECISION -> """
 
@@ -73,7 +73,7 @@ final class PrimitivePrompts {
                     """;
             case CONSOLIDATION -> """
 
-                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Cite displayed numbers or use labels in prose.
+                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use displayed reference markers or labels in prose.
                     """;
         };
     }
@@ -270,7 +270,7 @@ final class PrimitivePrompts {
                 %s
                 In `invalidateParentIdentifiers` retire obsolete or superseded parent entries.
                 In `excludeChildIdentifiers` omit child entries unnecessary for the parent's remaining work.
-                Return empty arrays when none apply. Use reference numbers and omit internal thought identifiers.
+                Return empty arrays when none apply. Use integers in the arrays and omit internal thought identifiers.
                 """.formatted(
                 missionLevelContext(exchange),
                 renderAncestorReferences(ThoughtStack.on(exchange).frames()),
@@ -308,7 +308,7 @@ final class PrimitivePrompts {
 
                 ### Routine context:
                 %s
-                [?] marks an unavailable reference. Verify it before use.""".formatted(
+                [[ref:?]] marks an unavailable reference. Verify it before use.""".formatted(
                 mission == null ? "(none)" : safeText(mission.id()),
                 mission == null ? "(none)" : safeText(mission.goal()),
                 renderAgentRunInput(currentRun(exchange)),

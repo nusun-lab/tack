@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string",
-      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose. Cite needed references by their displayed [number]. Do not copy their values or lists here.",
+      "description": "Complete replacement parent working memory. Preserve relevant parent knowledge and incorporate child evidence according to the parent's purpose. Cite needed references using the exact displayed marker, for example [[ref:3]]. Do not copy their values or lists here.",
       "minLength": 1
     },
     "invalidateParentIdentifiers": {
