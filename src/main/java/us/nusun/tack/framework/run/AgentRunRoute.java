@@ -72,10 +72,25 @@ public class AgentRunRoute extends RouteBuilder {
                 .routeId("publish-accepted-agent-runs")
                 .split(body())
                     .setBody(method(this, "scheduledEvent"))
-                    .setHeader(KafkaConstants.KEY, simple("${body.agentRunId}"))
-                    .marshal().json(JsonLibrary.Jackson, AgentRunScheduled.class)
-                    .to("kafka:{{agent-run.scheduled.topic:agent-runs.scheduled}}")
-                .end();
+                    .setProperty("scheduledRun", body())
+                    .to("direct:publish-scheduled-agent-run")
+                .end()
+                .setBody(method(this, "publicationResults"));
+
+        // Retry only this event with the original identity, never admission or the batch.
+        from("direct:publish-scheduled-agent-run")
+                .routeId("publish-scheduled-agent-run")
+                .errorHandler(defaultErrorHandler())
+                .onException(Exception.class)
+                    .maximumRedeliveries(1).redeliveryDelay(0)
+                    .handled(true)
+                    .process(this::publicationFailed)
+                    .log(LoggingLevel.WARN, "Schedule publish failed after retry for ${exchangeProperty.scheduledRun.agentRunId}, see run status")
+                .end()
+                .setHeader(KafkaConstants.KEY, simple("${body.agentRunId}"))
+                .marshal().json(JsonLibrary.Jackson, AgentRunScheduled.class)
+                .convertBodyTo(String.class)
+                .to("kafka:{{agent-run.scheduled.topic:agent-runs.scheduled}}");
 
         from("kafka:{{agent-run.scheduled.topic:agent-runs.scheduled}}"
                 + "?groupId={{agent-run.scheduled.consumer.group:agent-run-scheduler}}"
@@ -112,6 +127,25 @@ public class AgentRunRoute extends RouteBuilder {
                         if (timeline != null) timeline.finish(exchange.getProperty("agentRun", AgentRun.class));
                     })
                 .end();
+    }
+
+    private void publicationFailed(Exchange exchange) {
+        var scheduled = exchange.getProperty("scheduledRun", AgentRunScheduled.class);
+        AgentRun failed = agentRuns.failIfUnscheduled(scheduled);
+        if (failed != null) {
+            projections.recordSchedulingFailure(agentRuns.requireMission(failed.missionId()), failed);
+        }
+    }
+
+    public List<AgentRunHandle> publicationResults(@Body List<AgentRunHandle> handles) {
+        return handles.stream().map(handle -> {
+            AgentRun run = agentRuns.getRun(handle.agentRunId());
+            if (run != null && AgentRun.STATUS_FAILED.equals(run.status())) {
+                return new AgentRunHandle(run.id(), run.missionId(), run.parentAgentRunId(), run.personaId(),
+                        run.routineId(), run.subroutineId(), run.status());
+            }
+            return handle;
+        }).toList();
     }
 
     public AgentRunScheduled scheduledEvent(@Body AgentRunHandle handle) {

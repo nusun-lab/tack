@@ -99,6 +99,19 @@ public class AgentRunStore {
         }
     }
 
+    // A failed acknowledgement may arrive after delivery. Only the scheduler or this
+    // withdrawal can win, under the same lock used by startIfEligible.
+    AgentRun failIfUnscheduled(AgentRunScheduled scheduled) {
+        AgentRun run = requireRun(scheduled);
+        synchronized (run) {
+            if (!AgentRun.STATUS_ACCEPTED.equals(run.status())) {
+                return null;
+            }
+            run.status(AgentRun.STATUS_FAILED);
+            return run;
+        }
+    }
+
     public void clear() {
         missions.clear();
         runs.clear();

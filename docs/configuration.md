@@ -109,7 +109,7 @@ Mission reads `GET /workspace/view`. The entity pages also read `GET /workspace/
 
 ### A mission is accepted but never starts
 
-Check the scheduler consumer, Kafka connectivity, `agent-runs.scheduled`, and whether the run remains `accepted` in `/workspace/view`. Admission and publication are not yet transactional.
+Tack retries a failed schedule publication once with the original run ID. If neither attempt is acknowledged and execution has not started, the handle and projection report `failed` and the slot becomes available. A late event cannot start a withdrawn run. Check each handle independently. If a run remains `accepted` after a successful publish, check the scheduler consumer and `agent-runs.scheduled`. State remains process-local.
 
 ### An LLM request times out
 

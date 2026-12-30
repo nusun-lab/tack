@@ -76,6 +76,12 @@ public class AgentRunProjectionManager {
         store.update(run.id(), previous -> build(run, mission, null, null, null, null, previous, event, null));
     }
 
+    void recordSchedulingFailure(Mission mission, AgentRun run) {
+        var event = new ProjectionEvent("AGENT_RUN_FAILED", null, null, Map.of("phase", "scheduling"));
+        store.update(run.id(), previous -> build(run, mission, null, null, null,
+                "Could not publish the scheduled event", previous, event, null));
+    }
+
     public void recordLlmStarted(Exchange exchange) {
         var invocation = LlmExecutionContext.on(exchange);
         if (invocation == null || invocation.agentRunId() == null) {

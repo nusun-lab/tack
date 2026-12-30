@@ -33,6 +33,82 @@ import static us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport.wai
 
 class AgentRunIsolationRouteTest {
     @Test
+    void publicationRetriesSameIdAndWithdrawsOnlyTheFailedBatchMember() throws Exception {
+        var projections = FrameworkFixtures.projectionStore();
+        var manager = FrameworkFixtures.projectionManager(projections);
+        var runs = new AgentRunStore();
+        var attempts = new AtomicInteger();
+        var kafka = new StubKafkaComponent((topic, exchange) -> {
+            if (attempts.incrementAndGet() <= 3) throw new IllegalStateException("ack lost");
+        });
+        var routines = new RoutineCatalog(List.of(routine("test/child", "direct:test-child")));
+        FrameworkFixtures.set(manager, "routines", routines);
+        var mission = new Mission("test", "Build", List.of(), "active", Instant.now());
+        var first = new AgentRunRequest(FrameworkFixtures.PERSONA_A, "test/child", Map.of());
+        var second = new AgentRunRequest(FrameworkFixtures.PERSONA_B, "test/child", Map.of());
+        try (var context = context(manager, routines, runs, kafka, "scheduling")) {
+            context.start();
+            var producer = context.createProducerTemplate();
+            var results = requestStaff(context, producer, mission, List.of(first, second));
+            assertEquals(List.of("failed", "accepted"), results.stream().map(AgentRunHandle::status).toList());
+            assertEquals(4, attempts.get());
+            var failed = scheduledEvent(kafka, 0);
+            assertEquals(failed, scheduledEvent(kafka, 1));
+            assertEquals(scheduledEvent(kafka, 2), scheduledEvent(kafka, 3));
+            assertEquals(results.getLast().agentRunId(), scheduledEvent(kafka, 2).agentRunId());
+            assertFalse(runs.startIfEligible(failed), "late delivery after withdrawal");
+            assertEquals(1, runs.activeRunCount(mission.id()));
+            assertEquals("failed", projections.get(failed.agentRunId()).status());
+            assertEquals(List.of("AGENT_RUN_ACCEPTED", "AGENT_RUN_FAILED"), events(projections.get(failed.agentRunId())));
+            var replacement = producer.request("direct:start-agent-runs", e -> {
+                e.setProperty("mission", mission);
+                e.setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, 2);
+                e.setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, true);
+                e.getMessage().setBody(List.of(first, second));
+            });
+            assertNull(replacement.getException());
+            var handles = replacement.getMessage().getBody(List.class);
+            assertEquals(1, handles.size());
+            var newRun = (AgentRunHandle) handles.getFirst();
+            assertEquals(first.personaId(), newRun.personaId());
+            assertNotEquals(failed.agentRunId(), newRun.agentRunId());
+            assertEquals(2, runs.activeRunCount(mission.id()));
+        }
+    }
+
+    @Test
+    void ambiguousPublishAfterStartDoesNotFailOrRestartTheRun() throws Exception {
+        var projections = FrameworkFixtures.projectionStore();
+        var manager = FrameworkFixtures.projectionManager(projections);
+        var runs = new AgentRunStore();
+        var starts = new AtomicInteger();
+        var kafka = new StubKafkaComponent((topic, exchange) -> {
+            var event = exchange.getProperty("scheduledRun", AgentRunScheduled.class);
+            if (runs.startIfEligible(event)) {
+                starts.incrementAndGet();
+                exchange.setProperty("agentRun", runs.requireRun(event));
+                manager.record(exchange, "AGENT_RUN_STARTED");
+            }
+            throw new IllegalStateException("late ack failure");
+        });
+        var routines = new RoutineCatalog(List.of(routine("test/child", "direct:test-child")));
+        FrameworkFixtures.set(manager, "routines", routines);
+        var mission = new Mission("test", "Build", List.of(), "active", Instant.now());
+        var request = new AgentRunRequest(FrameworkFixtures.PERSONA_A, "test/child", Map.of());
+        try (var context = context(manager, routines, runs, kafka, "scheduling")) {
+            context.start();
+            var producer = context.createProducerTemplate();
+            var handle = requestStaff(context, producer, mission, List.of(request)).getFirst();
+            assertEquals(1, starts.get());
+            assertEquals(2, kafka.sentTopics().size());
+            assertEquals("running", runs.getRun(handle.agentRunId()).status());
+            assertEquals("running", projections.get(handle.agentRunId()).status());
+            assertFalse(runs.startIfEligible(scheduledEvent(kafka, 0)));
+            assertTrue(requestStaff(context, producer, mission, List.of(request)).isEmpty());
+        }
+    }
+
+    @Test
     void startAgentRunReturnsHandleImmediatelyAndChildCompletesLater() throws Exception {
         ProjectionStore store = FrameworkFixtures.projectionStore();
         AgentRunProjectionManager manager = FrameworkFixtures.projectionManager(store);
