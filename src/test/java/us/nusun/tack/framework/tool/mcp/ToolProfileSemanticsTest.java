@@ -23,6 +23,7 @@ import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +37,18 @@ class ToolProfileSemanticsTest {
 
     private static List<ToolSpecification> tools(ToolProvider policy) {
         return policy.provideTools(DISCOVERY).aiServiceTools().stream().map(tool -> tool.toolSpecification()).toList();
+    }
+
+    @Test
+    void legacyServerPolicyPreservesAccessWithoutArgumentGuards() {
+        var policy = new ToolProfile.ServerPolicy(null, Set.of("read"), Set.of("write"), false);
+        var profile = new ToolProfile("legacy", Map.of("server", policy), "");
+        assertTrue(profile.allowsTool("server", "read"));
+        assertFalse(profile.allowsTool("server", "write"));
+        assertNull(profile.argumentRejection("server", "read", "{}"));
+        var guarded = new ToolProfile.ServerPolicy(null, Set.of(), Set.of(), true, Map.of("read", args -> "denied"));
+        assertEquals("denied", new ToolProfile("guarded", Map.of("server", guarded), "")
+                .argumentRejection("server", "read", "{}"));
     }
 
     @Test
@@ -116,6 +129,24 @@ class ToolProfileSemanticsTest {
         assertNull(exposed.toolExecutorByName("delete_task"));
         assertThrows(IllegalArgumentException.class, () -> executor.execute(wrongTool, "memory"));
         assertNull(client.lastRequest);
+    }
+
+    @Test
+    void argumentGuardRejectsOutOfScopeCallsBeforeDispatch() {
+        var client = new FakeMcpClient(List.of(ToolSpecification.builder().name("lookup").build()));
+        var profile = ToolProfile.builder("restricted")
+                .allowTool("catalog", "lookup")
+                .rejectToolArguments("catalog", "lookup", arguments -> arguments.contains("elsewhere") ? "unavailable" : null)
+                .build();
+        var executor = policy(client, "catalog", profile).provideTools(DISCOVERY).toolExecutorByName("lookup");
+        var context = InvocationContext.builder().chatMemoryId("run-1").build();
+        var rejected = ToolExecutionRequest.builder().name("lookup").arguments("{\"name\":\"elsewhere\"}").build();
+        var allowed = rejected.toBuilder().arguments("{\"name\":\"allowed\"}").build();
+
+        assertTrue(executor.executeWithContext(rejected, context).isError());
+        assertNull(client.lastRequest);
+        assertEquals("ok", executor.executeWithContext(allowed, context).resultText());
+        assertEquals(allowed, client.lastRequest);
     }
 
     @Test

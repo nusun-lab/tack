@@ -69,7 +69,7 @@ class ProjectionSemanticsTest {
         }
 
         AgentRunProjection projection = store.get(run.id());
-        assertEquals(10, projection.timeline().size());
+        assertEquals(20, projection.timeline().size());
         assertEquals(events, projection.thoughtHistory().stream().map(event -> event.get("sequence")).distinct().count());
     }
 
@@ -299,21 +299,21 @@ class ProjectionSemanticsTest {
     }
 
     @Test
-    void projectionTimelineKeepsOnlyTheTenMostRecentEvents() {
+    void projectionTimelineKeepsOnlyTheTwentyMostRecentEvents() {
         ProjectionStore store = FrameworkFixtures.projectionStore();
         AgentRunProjectionManager manager = FrameworkFixtures.projectionManager(store);
         Exchange exchange = FrameworkFixtures.exchangeWithRun(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A);
         AgentRun run = exchange.getProperty("agentRun", AgentRun.class);
 
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 22; i++) {
             manager.record(exchange, "EVENT_" + i);
         }
 
         AgentRunProjection projection = store.get(run.id());
         assertNotNull(projection);
-        assertEquals(10, projection.timeline().size());
+        assertEquals(20, projection.timeline().size());
         assertEquals("EVENT_2", projection.timeline().getFirst().get("type"));
-        assertEquals("EVENT_11", projection.timeline().getLast().get("type"));
+        assertEquals("EVENT_21", projection.timeline().getLast().get("type"));
     }
 
     @Test

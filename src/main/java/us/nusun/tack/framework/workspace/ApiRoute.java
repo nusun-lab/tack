@@ -24,13 +24,24 @@ public class ApiRoute extends RouteBuilder {
                 .validate(simple("${body.agentRuns} != null && ${body.agentRuns.size} > 0"))
                 .to("direct:start-mission")
                 .removeHeaders("*")
-                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(202))
+                .choice()
+                    .when(simple("${body[status]} == 'failed'"))
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(503))
+                    .otherwise()
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(202))
+                .end()
                 .setHeader(Exchange.CONTENT_TYPE, constant("application/json"));
 
         from("direct:perform-llm-reset")
                 .routeId("perform-llm-reset")
                 .bean("resetService", "reset")
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                .setHeader(Exchange.CONTENT_TYPE, constant("application/json"));
+
+        from("direct:workspace-profile")
+                .routeId("workspace-profile")
+                .bean("profileView", "view")
+                .setHeader("Cache-Control", constant("no-store"))
                 .setHeader(Exchange.CONTENT_TYPE, constant("application/json"));
 
         from("direct:workspace-view")

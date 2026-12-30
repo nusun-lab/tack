@@ -5,7 +5,9 @@ import us.nusun.tack.framework.logging.LogTokens;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ResponseFormatType;
@@ -43,6 +45,27 @@ class ForcedToolChoiceTest {
               \"additionalProperties\": false
             }
             """;
+
+    @Test
+    void sendsTemplateExpressionsAsLiteralPromptValues() {
+        String prompt = "Summarize the interrupted action and this excerpt: ${{ parameters.componentName }}\n";
+        String instructions = "Preserve {{ quoted.values }} verbatim.";
+        for (LlmPassType pass : List.of(LlmPassType.SYNTHESIS, LlmPassType.ACTION)) {
+            boolean action = pass == LlmPassType.ACTION;
+            var model = new RecordingChatModel(action);
+            var agent = factory("low-pass", model).createAgent(exchange("low-pass", pass));
+
+            agent.chat(new AiAgentBody<>(prompt, instructions, "literal-prompt"), action ? probeToolProvider() : null);
+
+            assertEquals(action ? 2 : 1, model.requests.size());
+            for (ChatRequest request : model.requests) {
+                assertEquals(List.of(UserMessage.from(prompt)), request.messages().stream()
+                        .filter(UserMessage.class::isInstance).toList());
+                assertEquals(List.of(SystemMessage.from(instructions)), request.messages().stream()
+                        .filter(SystemMessage.class::isInstance).toList());
+            }
+        }
+    }
 
     @Test
     void toolEnabledAgentRequiresToolChoiceUntilFirstToolResultThenReturnsAuto() {

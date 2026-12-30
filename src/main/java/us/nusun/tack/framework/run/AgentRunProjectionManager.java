@@ -28,7 +28,7 @@ import java.util.Objects;
 
 @ApplicationScoped
 public class AgentRunProjectionManager {
-    private static final int MAX_TIMELINE_ENTRIES = 10;
+    private static final int MAX_TIMELINE_ENTRIES = 20;
 
     @Inject ProjectionStore store;
     @Inject PersonaCatalog personas;
@@ -74,6 +74,12 @@ public class AgentRunProjectionManager {
     public void recordAccepted(Mission mission, AgentRun run) {
         var event = new ProjectionEvent("AGENT_RUN_ACCEPTED", null, null, Map.of());
         store.update(run.id(), previous -> build(run, mission, null, null, null, null, previous, event, null));
+    }
+
+    void recordSchedulingFailure(Mission mission, AgentRun run) {
+        var event = new ProjectionEvent("AGENT_RUN_FAILED", null, null, Map.of("phase", "scheduling"));
+        store.update(run.id(), previous -> build(run, mission, null, null, null,
+                "Could not publish the scheduled event", previous, event, null));
     }
 
     public void recordLlmStarted(Exchange exchange) {
@@ -223,7 +229,7 @@ public class AgentRunProjectionManager {
     private static List<Map<String, Object>> timeline(AgentRunProjection previous, ProjectionEvent event) {
         List<Map<String, Object>> history = previous == null ? List.of() : previous.timeline();
         var entries = new ArrayList<>(history.subList(Math.max(0, history.size() - MAX_TIMELINE_ENTRIES + 1), history.size()));
-        entries.add(event.row("MEMORY_UPDATE_RETRY".equals(event.type())));
+        entries.add(event.row(event.type().startsWith("MEMORY_UPDATE_")));
         return List.copyOf(entries);
     }
 

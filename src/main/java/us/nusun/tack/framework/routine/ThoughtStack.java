@@ -2,16 +2,42 @@ package us.nusun.tack.framework.routine;
 
 import org.apache.camel.Exchange;
 import us.nusun.tack.framework.inference.ActionEvidence;
+import us.nusun.tack.framework.routine.ThoughtFrame.Receipt;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 public class ThoughtStack {
     public static final String PROPERTY = "thoughtStack";
     private final List<ThoughtFrame> frames = new ArrayList<>();
+    private final Map<String, List<DeferredObservation>> deferred = new HashMap<>();
     private int nextReference = 1;
+
+    private static final int MAX_DEFERRED_PER_FRAME = 4;
+    private static final int MAX_DEFERRED_CHARS = 4_096;
+    private static final int MAX_DEFERRED_RECEIPTS = 64;
+
+    private record DeferredObservation(String text, List<Receipt> receipts) {
+        DeferredObservation {
+            // Bound provenance independently of the rendered excerpt, newest first.
+            int remaining = MAX_DEFERRED_CHARS;
+            var kept = new ArrayList<Receipt>();
+            for (var receipt : receipts.reversed()) {
+                int cost = receipt.value().length() + (receipt.source() == null ? 0 : receipt.source().length());
+                if (cost <= remaining && safeValue(receipt.value())) {
+                    kept.add(receipt);
+                    remaining -= cost;
+                    if (kept.size() == MAX_DEFERRED_RECEIPTS) break;
+                }
+            }
+            receipts = List.copyOf(kept.reversed());
+        }
+    }
 
     private static final Pattern SECRET_LABEL = Pattern.compile(
             "(?i)token|secret|password|credential|cookie|bearer|api[ _-]?key|private[ _-]?key");
@@ -38,7 +64,9 @@ public class ThoughtStack {
         if (frames.isEmpty()) {
             throw new IllegalStateException("Cannot pop an empty ThoughtStack");
         }
-        return frames.remove(frames.size() - 1);
+        ThoughtFrame frame = frames.removeLast();
+        deferred.remove(frame.id());
+        return frame;
     }
 
     public List<ThoughtFrame> frames() {
@@ -67,7 +95,8 @@ public class ThoughtStack {
         for (int i = 0; i < frames.size(); i++) {
             ThoughtFrame frame = frames.get(i);
             if (frame.id().equals(id)) {
-                ThoughtFrame rewritten = updated(frame, content, frame.identifiers(), updatedAt);
+                ThoughtFrame rewritten = new ThoughtBudget(frame, frames.subList(0, i), null)
+                        .finish(content, updatedAt, 0);
                 frames.set(i, rewritten);
                 return rewritten;
             }
@@ -75,103 +104,119 @@ public class ThoughtStack {
         throw new IllegalArgumentException("Unknown ThoughtFrame id: " + id);
     }
 
+    void deferAct(ThoughtFrame frame, String actId, String observations, ActionEvidence evidence) {
+        String text = excerpt(frame, "Act " + actId + " already ran. Observations:\n", observations);
+        var receipts = new LinkedHashSet<Receipt>();
+        evidence.forEachLocatorSource(text, (value, source) -> {
+            if (safeValue(value)) {
+                receipts.addLast(new Receipt(value, source));
+                if (receipts.size() > MAX_DEFERRED_RECEIPTS) receipts.removeFirst();
+            }
+        });
+        defer(frame, new DeferredObservation(text, List.copyOf(receipts)));
+    }
+
+    void deferConsolidation(ThoughtFrame parent, ThoughtFrame child) {
+        for (var observation : deferred.getOrDefault(child.id(), List.of())) {
+            defer(parent, observation);
+        }
+        String references = String.join("\n", child.identifiers().stream().map(ThoughtFrame.Identifier::display).toList());
+        String text = excerpt(parent, "Exited thought " + child.name() + " (consolidation deferred):\n",
+                references + "\n" + child.content());
+        defer(parent, new DeferredObservation(text, child.identifiers().stream()
+                .map(ThoughtFrame.Identifier::receipt).toList()));
+        pop();
+    }
+
+    boolean hasDeferred(ThoughtFrame frame) {
+        return deferred.containsKey(frame.id());
+    }
+
+    String deferredContext() {
+        return String.join("\n\n", frames.stream().flatMap(frame -> deferred.getOrDefault(frame.id(), List.of()).stream())
+                .map(DeferredObservation::text).toList());
+    }
+
+    private void defer(ThoughtFrame frame, DeferredObservation observation) {
+        var observations = deferred.computeIfAbsent(frame.id(), ignored -> new ArrayList<>());
+        if (observations.size() == MAX_DEFERRED_PER_FRAME) {
+            observations.removeFirst();
+        }
+        observations.add(observation);
+    }
+
+    private List<Receipt> verified(ThoughtFrame leaf, ActionEvidence evidence, String value) {
+        var matches = new LinkedHashSet<Receipt>();
+        for (var observation : deferred.getOrDefault(leaf.id(), List.of())) {
+            for (var receipt : observation.receipts()) {
+                if (receipt.value().equals(value)) matches.addLast(receipt);
+            }
+        }
+        for (var source : evidence.sourcesForLocator(value)) matches.addLast(new Receipt(value, source));
+        for (var link : evidence.numberedLinks(value)) {
+            if (safeValue(link.value())) matches.addLast(new Receipt(link.value(), link.source()));
+        }
+        return List.copyOf(matches);
+    }
+
     ThoughtFrame synthesize(ThoughtFrame leaf, ActSynthesisResult result, ActionEvidence evidence, Instant updatedAt) {
-        var entries = surviving(leaf, result.invalidateIdentifiers());
-        int excluded = leaf.identifiers().size() - entries.size();
+        var budget = new ThoughtBudget(leaf, frames.subList(0, frames.size() - 1), result.invalidateIdentifiers());
         int rejected = 0;
-        for (var candidate : orEmpty(result.identifiers())) {
-            if (candidate == null || candidate.label() == null || candidate.value() == null
-                    || !candidate.label().matches("[^\\p{Cntrl}]{1,80}") || candidate.label().isBlank()
-                    || SECRET_LABEL.matcher(candidate.label()).find() || SECRET_VALUE.matcher(candidate.value()).find()
-                    || !evidence.containsLocator(candidate.value())) {
+        List<ActSynthesisResult.IdentifierCandidate> proposals = result.identifiers() == null
+                ? List.of() : result.identifiers();
+        for (var candidate : proposals) {
+            if (candidate == null || !safeIdentifier(candidate.label(), candidate.value())) {
                 rejected++;
                 continue;
             }
-            var entry = new ThoughtFrame.Identifier(nextReference, candidate.label().strip(), candidate.value());
-            if (!contains(entries, entry)) {
-                if (fitsIdentifiers(leaf, entries, entry)) {
-                    entries.add(entry);
-                    nextReference++;
-                } else {
-                    rejected++;
-                }
+            var receipts = verified(leaf, evidence, candidate.value());
+            if (receipts.isEmpty()) {
+                rejected++;
+                continue;
+            }
+            for (var receipt : receipts) {
+                if (budget.capture(nextReference, candidate.label().strip(), receipt)) nextReference++;
             }
         }
-        logIdentifiers(leaf, entries.size(), rejected, excluded);
-        ThoughtFrame updated = updated(leaf, result.content(), entries, updatedAt);
+        ThoughtFrame updated = budget.finish(result.content(), updatedAt, rejected);
         frames.set(frames.size() - 1, updated);
+        deferred.remove(leaf.id());
         return updated;
+    }
+
+    private static boolean safeIdentifier(String label, String value) {
+        return label != null && !label.isBlank()
+                && label.matches("[^\\p{Cntrl}]{1,80}") && !SECRET_LABEL.matcher(label).find()
+                && safeValue(value);
+    }
+
+    private static boolean safeValue(String value) {
+        return value != null && value.length() <= 256 && !SECRET_VALUE.matcher(value).find();
     }
 
     ThoughtFrame consolidate(ThoughtFrame parent, ThoughtFrame child, String content,
                              List<Integer> invalidateParent, List<Integer> excludeChild, Instant updatedAt) {
-        var entries = surviving(parent, invalidateParent);
-        var childEntries = surviving(child, excludeChild);
-        int excluded = parent.identifiers().size() - entries.size() + child.identifiers().size() - childEntries.size();
-        int rejected = 0;
-        for (var entry : childEntries) {
-            if (!contains(entries, entry)) {
-                if (fitsIdentifiers(parent, entries, entry)) {
-                    entries.add(entry);
-                } else {
-                    rejected++;
-                }
-            }
-        }
-        ThoughtFrame updated = updated(parent, content, entries, updatedAt);
+        var budget = new ThoughtBudget(parent, frames.subList(0, frames.size() - 2), invalidateParent);
+        budget.inherit(child, excludeChild);
+        ThoughtFrame updated = budget.finish(content, updatedAt, 0);
         frames.set(frames.size() - 2, updated);
-        frames.removeLast();
-        logIdentifiers(parent, entries.size(), rejected, excluded);
+        for (var observation : deferred.getOrDefault(child.id(), List.of())) {
+            defer(parent, observation);
+        }
+        pop();
         return updated;
     }
 
-    private static ArrayList<ThoughtFrame.Identifier> surviving(ThoughtFrame frame, List<Integer> excluded) {
-        return new ArrayList<>(frame.identifiers().stream()
-                .filter(entry -> !orEmpty(excluded).contains(entry.reference())).toList());
-    }
-
-    private static <T> List<T> orEmpty(List<T> entries) {
-        return entries == null ? List.of() : entries;
-    }
-
-    private static boolean contains(List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
-        return entries.stream().anyMatch(entry -> entry.label().equals(candidate.label())
-                && entry.value().equals(candidate.value()));
-    }
-
-    private static boolean fitsIdentifiers(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
-        // Reserve room for semantic working memory within the existing thought budget.
-        return entries.stream().mapToInt(entry -> entry.display().length() + 1).sum()
-                + candidate.display().length() + 1 <= (long) frame.maxTokens() * 2;
-    }
-
-    private static void logIdentifiers(ThoughtFrame frame, int retained, int rejected, int excluded) {
-        if (retained + rejected + excluded > 0) {
-            System.getLogger(ThoughtStack.class.getName()).log(System.Logger.Level.INFO,
-                    "Thought identifiers frame={0} retained={1} rejected={2} excluded={3}",
-                    frame.id(), retained, rejected, excluded);
+    private String excerpt(ThoughtFrame frame, String heading, String body) {
+        if (deferred.getOrDefault(frame.id(), List.of()).size() == MAX_DEFERRED_PER_FRAME) {
+            heading = "Older unsynthesized observations omitted. Recheck uncertain external state.\n" + heading;
         }
-    }
-
-    private static ThoughtFrame updated(ThoughtFrame frame, String content, List<ThoughtFrame.Identifier> entries, Instant updatedAt) {
-        ThoughtFrame withIdentifiers = new ThoughtFrame(frame.id(), frame.name(), frame.context(), frame.maxTokens(),
-                content, updatedAt, entries);
-        int available = (int) Math.max(1, Math.min(Integer.MAX_VALUE,
-                (long) frame.maxTokens() * 4 - withIdentifiers.identifierChars()));
-        return withIdentifiers.withContent(clamp(content, available), updatedAt);
-    }
-
-    private static String clamp(String value, int maxChars) {
-        if (value == null) {
-            return "";
-        }
-        if (value.length() <= maxChars) {
-            return value.strip();
-        }
-        String suffix = " [truncated]";
-        if (maxChars < suffix.length()) {
-            return value.substring(0, maxChars).strip();
-        }
-        return value.substring(0, maxChars - suffix.length()).strip() + suffix;
+        String prefix = heading.substring(0, Math.min(heading.length(), MAX_DEFERRED_CHARS / 4));
+        int space = MAX_DEFERRED_CHARS - prefix.length();
+        if (body.length() <= space) return prefix + body;
+        String marker = "[earlier observations omitted] ";
+        int start = body.length() - space + marker.length();
+        if (Character.isLowSurrogate(body.charAt(start))) start++;
+        return prefix + marker + body.substring(start);
     }
 }

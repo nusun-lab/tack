@@ -2,10 +2,14 @@ package us.nusun.tack.framework.tool.mcp;
 
 import static us.nusun.tack.framework.FrameworkText.isBlank;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
+import dev.langchain4j.mcp.client.McpClientListener;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.service.IllegalConfigurationException;
+import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import jakarta.annotation.PreDestroy;
@@ -14,6 +18,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import us.nusun.tack.framework.profiler.PassMetrics;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.ExternalIdentity;
 import us.nusun.tack.framework.tool.McpServerDefinition;
@@ -49,18 +54,34 @@ public class McpClientFactory {
     private boolean closed;
 
     public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile) {
+        return toolProvidersFor(persona, profile, null);
+    }
+
+    public List<ToolProvider> toolProvidersFor(Persona persona, ToolProfile profile, PassMetrics metrics) {
         if (profile == null || profile.none()) {
             return List.of();
         }
         return profile.policies().values().stream()
                 .map(ToolProfile.ServerPolicy::connection)
                 .filter(Objects::nonNull)
-                .map(server -> toolProvider(persona, profile, server))
+                .map(server -> toolProvider(persona, profile, server, metrics))
                 .flatMap(Stream::ofNullable)
                 .toList();
     }
 
-    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server) {
+    public ToolExecutionResult executeTool(Persona persona, ToolProfile profile, String serverId,
+                                           String invocationId, ToolExecutionRequest request) {
+        profile.checkExecution(serverId, request.name());
+        var server = profile.policies().get(serverId).connection();
+        var connection = server == null ? null : cachedConnection(persona, profile, server);
+        if (connection == null) {
+            return ToolExecutionResult.builder().isError(true).resultText("Configured MCP connection is unavailable.").build();
+        }
+        var context = InvocationContext.builder().chatMemoryId(invocationId).build();
+        return McpToolPolicy.invoke(connection.client(), serverId, profile, persona, logTokens, request, context);
+    }
+
+    private ToolProvider toolProvider(Persona persona, ToolProfile profile, McpServerDefinition server, PassMetrics metrics) {
         CachedMcpConnection connection = cachedConnection(persona, profile, server);
         if (connection == null) {
             return null;
@@ -76,7 +97,7 @@ public class McpClientFactory {
                         server.id(), persona.id(), profile.id(), rootMessage(unavailable));
                 return ToolProviderResult.builder().build();
             }
-            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens).provideTools(request);
+            return McpToolPolicy.provider(client, server.id(), profile, persona, logTokens, metrics).provideTools(request);
         };
     }
 
@@ -107,25 +128,29 @@ public class McpClientFactory {
         headers.put(server.authHeaderName(), server.authHeaderValueFormat().formatted(cacheKey.token()));
         headers.putAll(server.extraHeaders());
         String key = server.id() + ":" + cacheKey.personaId();
-        return new CachedMcpConnection(() -> connect(key, server.url(), server.transportType(), headers));
+        return new CachedMcpConnection(listener -> connect(key, server, headers, listener));
     }
 
-    McpClient connect(String key, String url, String transportType, Map<String, String> headers) {
-        warnIfUnsupportedTransport(transportType);
+    McpClient connect(String key, McpServerDefinition server, Map<String, String> headers, McpClientListener listener) {
+        warnIfUnsupportedTransport(server.transportType());
         var transport = StreamableHttpMcpTransport.builder()
-                .url(url)
+                .url(server.url())
                 .customHeaders(ignored -> headers)
                 .timeout(Duration.ofMillis(transportTimeoutMs))
                 .logRequests(logTransportRequests)
                 .logResponses(logTransportResponses)
                 .build();
-        return DefaultMcpClient.builder()
+        var builder = DefaultMcpClient.builder()
                 .key(key)
                 .clientName("tack")
                 .clientVersion("0.1.0-SNAPSHOT")
                 .transport(transport)
-                .initializationTimeout(Duration.ofMillis(initializationTimeoutMs))
-                .build();
+                .addListener(listener)
+                .initializationTimeout(Duration.ofMillis(initializationTimeoutMs));
+        if (!isBlank(server.protocolVersion())) {
+            builder.protocolVersion(server.protocolVersion());
+        }
+        return builder.build();
     }
 
     @PreDestroy

@@ -21,12 +21,23 @@ import us.nusun.tack.framework.tests.support.TestCamelContexts;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class ApiRouteTest {
+    @Test
+    void unsetOrBlankWorkspaceTokenKeepsAnonymousWritesAvailable() {
+        for (var token : List.of(Optional.<String>empty(), Optional.of(""), Optional.of("  "))) {
+            var authorization = new WorkspaceWriteAuthorization(token);
+            assertTrue(authorization.permits(null));
+            assertTrue(authorization.permits("Bearer unused"));
+        }
+    }
+
     @Test
     void restBindingConvertsMissionInputAndSerializesSuccessBodies() throws Exception {
         try (var context = TestCamelContexts.quiet()) {
@@ -40,7 +51,7 @@ class ApiRouteTest {
             });
             context.addComponent("platform-http", http);
             context.addRoutes(new ApiRoute());
-            context.addRoutes(new HttpApiRoute());
+            context.addRoutes(new HttpApiRoute(new WorkspaceWriteAuthorization("test-token")));
             context.addRoutes(new RouteBuilder() {
                 @Override
                 public void configure() {
@@ -49,22 +60,31 @@ class ApiRouteTest {
                         assertEquals("Build", request.goal());
                         var input = assertInstanceOf(Map.class, request.agentRuns().getFirst().input());
                         assertEquals(List.of(3, "note"), input.get("items"));
-                        exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", "accepted"));
+                        String status = "retry".equals(exchange.getMessage().getHeader("requestId")) ? "failed" : "accepted";
+                        exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", status));
                     });
                 }
             });
             context.start();
 
             var mapper = new ObjectMapper();
-            assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202, """
-                    {"goal":"Build","agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
-                    """, Map.of())).get("missionId").textValue());
+            var authorized = Map.<String, Object>of("Authorization", "Bearer test-token");
+            httpRequest(endpoints.get("/missions"), "POST", 401, "{}", Map.of());
+            httpRequest(endpoints.get("/workspace/reset"), "POST", 401, null,
+                    Map.of("Authorization", "Bearer incorrect"));
+            String submission = """
+                    {"goal":"Build","scope":{"target":"operator-approved"},"agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
+                    """;
+            assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202,
+                    submission, authorized)).get("missionId").textValue());
+            assertEquals("failed", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 503, submission,
+                    Map.of("Authorization", "Bearer test-token", "requestId", "retry"))).get("status").textValue());
             assertEquals("OK", mapper.readTree(httpRequest(endpoints.get("/workspace/view"), "GET", 200, null, Map.of()))
                     .get("status").textValue());
-            assertEquals("RESET", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null, Map.of()))
+            assertEquals("RESET", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null, authorized))
                     .get("status").textValue());
             assertEquals("request-1", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null,
-                    Map.of("requestId", "request-1"))).get("requestId").textValue());
+                    Map.of("requestId", "request-1", "Authorization", "Bearer test-token"))).get("requestId").textValue());
         }
     }
 
@@ -186,6 +206,7 @@ class ApiRouteTest {
     private static void bindApiDependencies(DefaultCamelContext context) {
         context.getRegistry().bind("resetService", new TestResetService());
         context.getRegistry().bind("workspaceViewService", new TestWorkspaceViewService());
+        context.getRegistry().bind("profileView", new TestWorkspaceViewService());
     }
 
     public static final class TestResetService {

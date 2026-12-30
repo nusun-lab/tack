@@ -1,6 +1,7 @@
 package us.nusun.tack.framework.inference;
 
 import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -9,6 +10,7 @@ import dev.langchain4j.model.TokenCountEstimator;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import us.nusun.tack.framework.inference.lane.ToolPassSettings;
 import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.ToolPassTerminatedException;
+import us.nusun.tack.framework.sandbox.SandboxExecTool;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,6 +18,8 @@ import java.util.List;
 
 /** Fits each outbound request without altering the memory that owns the execution history. */
 final class ToolTranscriptCompaction {
+    static final String CONTEXT_BUDGET_PREFIX = "TACK_RUNTIME_CONTEXT_BUDGET_EXHAUSTED: ";
+
     private ToolTranscriptCompaction() {
     }
 
@@ -40,13 +44,24 @@ final class ToolTranscriptCompaction {
         int projectedTokens = rawTokens;
         int omitted = 0;
         int target = (int) (budget * 9L / 10);
+        // Long tool loops can exceed the budget even without any result payloads. Drop old
+        // reasoning first, keeping the actual tool requests, IDs, arguments and observations.
+        for (int i = 0; i < raw.size() && projectedTokens > target; i++) {
+            if (raw.get(i) instanceof AiMessage ai && ai.hasToolExecutionRequests() && ai.thinking() != null) {
+                var withoutThinking = ai.toBuilder().thinking(null).build();
+                projected.set(i, withoutThinking);
+                projectedTokens -= estimator.estimateTokenCountInMessage(ai)
+                        - estimator.estimateTokenCountInMessage(withoutThinking);
+            }
+        }
+        projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
         for (Candidate candidate : candidates(raw, estimator)) {
-            projected.set(candidate.index(), candidate.notice());
-            omitted++;
-            projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
             if (projectedTokens <= target) {
                 break;
             }
+            projected.set(candidate.index(), candidate.notice());
+            omitted++;
+            projectedTokens = estimator.estimateTokenCountInMessages(projected) - promptTokens;
         }
         if (projectedTokens > budget) {
             throw new ContextBudgetExceededException(budget, projectedTokens);
@@ -79,7 +94,9 @@ final class ToolTranscriptCompaction {
     }
 
     private static ToolExecutionResultMessage omittedResult(ToolExecutionResultMessage result) {
-        String outcome = result.isError() == null ? "Tool completed. Outcome unknown."
+        Integer exit = SandboxExecTool.exitCode(result);
+        String outcome = exit != null ? "Sandbox command exitCode=" + exit + "."
+                : result.isError() == null ? "Tool completed. Outcome unknown."
                 : result.isError() ? "Tool returned an error." : "Tool completed without a reported error.";
         return ToolExecutionResultMessage.builder()
                 .id(result.id()).toolName(result.toolName()).isError(result.isError()).attributes(result.attributes())
@@ -94,7 +111,7 @@ final class ToolTranscriptCompaction {
 
     private static final class ContextBudgetExceededException extends ToolPassTerminatedException {
         private ContextBudgetExceededException(int budget, int required) {
-            super("TACK_RUNTIME_CONTEXT_BUDGET_EXHAUSTED: The tool pass stopped because the context has room for "
+            super(CONTEXT_BUDGET_PREFIX + "The tool pass stopped because the context has room for "
                     + Math.max(0, budget) + " transcript tokens, and " + required
                     + " remain after omitting tool payloads. Verify external state before retrying any completed operation.");
         }

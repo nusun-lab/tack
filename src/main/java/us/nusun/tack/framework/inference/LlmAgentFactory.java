@@ -3,6 +3,8 @@ package us.nusun.tack.framework.inference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.http.client.jdk.JdkHttpClient;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
+import dev.langchain4j.service.tool.AiServiceTool;
+import dev.langchain4j.service.tool.ToolService;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.model.TokenCountEstimator;
 import dev.langchain4j.model.chat.ChatModel;
@@ -17,12 +19,11 @@ import org.apache.camel.Exchange;
 import org.apache.camel.component.langchain4j.agent.api.Agent;
 import org.apache.camel.component.langchain4j.agent.api.AgentConfiguration;
 import org.apache.camel.component.langchain4j.agent.api.AgentFactory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithMemory;
-import org.apache.camel.component.langchain4j.agent.api.AgentWithoutMemory;
 import org.apache.camel.component.langchain4j.agent.api.CompositeToolProvider;
 import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import us.nusun.tack.framework.profiler.PassMetrics;
 import us.nusun.tack.framework.inference.lane.EffectiveLaneSettings;
 import us.nusun.tack.framework.inference.lane.LaneConfiguration;
 import us.nusun.tack.framework.inference.lane.ModelConfiguration;
@@ -143,7 +144,8 @@ public class LlmAgentFactory {
         public DynamicAgentFactory(Map<String, LaneRuntime> lanes,
                                    McpClientFactory mcpClientFactory, ToolProfileRegistry toolProfiles, PersonaCatalog personas,
                                    TokenCountEstimator tokenCountEstimator, PersonaSandboxManager sandboxes,
-                                   MissionRosterService missionRoster, LlmRouteSupport routeSupport, ObjectMapper objectMapper) {
+                                   MissionRosterService missionRoster,
+                                   LlmRouteSupport routeSupport, ObjectMapper objectMapper) {
             this.lanes = Map.copyOf(lanes);
             this.mcpClientFactory = mcpClientFactory;
             this.toolProfiles = toolProfiles;
@@ -172,18 +174,33 @@ public class LlmAgentFactory {
                     : null;
             LlmJobEnvelope job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
             ResponseFormat responseFormat = providerFormat(exchange, invocation, job);
+            PassMetrics metrics = PassMetrics.on(exchange);
+            List<AiServiceTool> customTools = new ArrayList<>();
             AgentConfiguration configuration = new AgentConfiguration().withChatModel(lane.model())
                     .withAiServicesCustomizer(builder -> {
+                        if (metrics != null) metrics.listen(builder);
+                        if (!customTools.isEmpty()) {
+                            builder.tools(metrics == null ? customTools : customTools.stream()
+                                    .map(tool -> metrics.instrument(SANDBOX_EXEC_TOOL.equals(tool.name())
+                                            ? SANDBOX_TOOL_SERVER : "framework", tool)).toList());
+                        }
                         AtomicBoolean firstRequest = new AtomicBoolean(true);
                         builder.chatRequestTransformer(request -> {
                             boolean initial = firstRequest.getAndSet(false);
                             if (initial) {
                                 routeSupport.logPrompt(job, exchange);
                             }
-                            if (responseFormat == null && diagnostics == null) {
+                            boolean memoryUpdate = passType == LlmPassType.SYNTHESIS
+                                    || passType == LlmPassType.CONSOLIDATION;
+                            if (responseFormat == null && diagnostics == null && !memoryUpdate) {
                                 return request;
                             }
                             var effectiveRequest = request.toBuilder();
+                            if (memoryUpdate) {
+                                int configured = request.maxOutputTokens() == null
+                                        ? settings.maxOutputTokens() : request.maxOutputTokens();
+                                effectiveRequest.maxOutputTokens(Math.min(configured, 3_072));
+                            }
                             if (responseFormat != null) {
                                 effectiveRequest.responseFormat(responseFormat);
                             }
@@ -196,29 +213,33 @@ public class LlmAgentFactory {
                     });
             List<ToolProvider> mcpTools = List.of();
             if (passType == LlmPassType.ACTION) {
-                configuration.withHallucinatedToolNameStrategy(ToolErrorFeedback::unavailableTool)
+                configuration.withHallucinatedToolNameStrategy(request -> {
+                            if (metrics != null) metrics.rejected("unknown");
+                            return ToolErrorFeedback.unavailableTool(request);
+                        })
                         .withToolArgumentsErrorHandler(ToolErrorFeedback::arguments)
                         .withToolExecutionErrorHandler(ToolErrorFeedback::execution);
-                if (settings.maxToolCalls() > 0) {
-                    configuration.withMaxToolCallingRoundTrips(settings.maxToolCalls() + 1);
+                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
+                int toolCallLimit = settings.maxToolCalls();
+                if (toolCallLimit > 0) {
+                    configuration.withMaxToolCallingRoundTrips(toolCallLimit + 1);
                 }
                 configuration.withChatMemoryProvider(id -> {
-                    var memory = ToolLoopGuardChatMemory.forPass(id, settings.maxToolCalls());
+                    var memory = ToolLoopGuardChatMemory.forPass(id, toolCallLimit);
                     exchange.setProperty(ActionEvidence.RAW_MEMORY_PROPERTY, memory);
                     return memory;
                 });
-                ToolProfile profile = toolProfiles.getRequired(invocation.toolProfile());
                 String personaId = invocation.personaId();
                 if (blank(personaId)) {
                     throw new IllegalStateException("No personaId on exchange for tool-capable LLM pass");
                 }
                 var persona = personas.getRequired(personaId);
-                mcpTools = mcpClientFactory.toolProvidersFor(persona, profile);
-                List<Object> customTools = new ArrayList<>();
+                mcpTools = metrics == null ? mcpClientFactory.toolProvidersFor(persona, profile)
+                        : mcpClientFactory.toolProvidersFor(persona, profile, metrics);
                 String missionId = invocation.missionId();
                 if (!blank(missionId)) {
                     Integer capacityMaximum = invocation.capacityMaximum();
-                    customTools.add(new MissionRosterTool(missionRoster, missionId, capacityMaximum));
+                    customTools.addAll(ToolService.findTools(new MissionRosterTool(missionRoster, missionId, capacityMaximum)));
                 }
                 if (profile.allowsTool(SANDBOX_TOOL_SERVER, SANDBOX_EXEC_TOOL)) {
                     String sandboxName = invocation.sandboxName();
@@ -227,24 +248,19 @@ public class LlmAgentFactory {
                     }
                     var sandboxTool = sandboxes.tool(sandboxName, persona);
                     if (sandboxTool != null) {
-                        customTools.add(sandboxTool);
+                        customTools.add(sandboxTool.asTool());
                         LOG.info("Registered sandbox_exec for profile={} sandbox={} persona={} mission={}", profile.id(), sandboxName,
                                 personaId, missionId);
                     }
                 }
-                if (!customTools.isEmpty()) {
-                    configuration.withCustomTools(customTools);
-                }
             }
-            Agent agent = diagnostics == null
-                    ? new AgentWithoutMemory(configuration)
-                    : new AgentWithMemory(configuration);
+            Agent agent = BoundPromptAgent.create(configuration);
             if (diagnostics == null) {
                 return agent;
             }
             List<ToolProvider> invocationTools = mcpTools;
             return (body, tools) -> {
-                var result = agent.chat(body, combineTools(tools, invocationTools));
+                var result = agent.chat(body, combineTools(metrics == null ? tools : metrics.routeTools(tools), invocationTools));
                 diagnostics.capture(result);
                 return result;
             };

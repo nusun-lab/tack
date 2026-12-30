@@ -3,7 +3,7 @@
   "properties": {
     "content": {
       "type": "string", "minLength": 1,
-      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Refer to structured references by label only. Do not copy their values or lists here."
+      "description": "Complete replacement semantic working memory governed by the thought purpose. Preserve relevant facts, resource associations and unresolved conditions. Cite needed references using the exact displayed marker, for example [[ref:3]]. Use labels for new evidence. Do not copy their values or lists here."
     },
     "summary": {
       "type": "string", "minLength": 1,
@@ -36,7 +36,7 @@
     },
     "invalidateIdentifiers": {
       "type": "array",
-      "description": "Existing reference numbers to remove only when invalidated by evidence. Omission keeps existing entries.",
+      "description": "Existing reference numbers to remove only when invalidated by evidence. Other entries remain eligible within the reference allowance.",
       "items": {"type": "integer", "minimum": 1}
     }
   },

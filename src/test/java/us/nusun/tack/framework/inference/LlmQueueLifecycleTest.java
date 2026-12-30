@@ -2,7 +2,10 @@ package us.nusun.tack.framework.inference;
 
 import org.apache.camel.CamelExecutionException;
 import org.apache.camel.Exchange;
+import org.apache.camel.builder.AdviceWith;
 import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,6 +94,115 @@ class LlmQueueLifecycleTest {
         assertTrue(workerUri.contains("maxPollRecords=1"));
         assertTrue(workerUri.contains("autoCommitEnable=false"));
         assertTrue(workerUri.contains("allowManualCommit=true"));
+    }
+
+    @Test
+    void jobKeyedLaneStartsTwoRequestsFromOnePartitionBeforeEitherFinishes() throws Exception {
+        var registry = new InferenceLaneRegistry(List.of(InferenceLaneDefinition.builder("high-pass")
+                .requestTopic("test.llm.requests.high").responseTopic("test.llm.replies.high")
+                .parallelism(2).partitionKeyStrategy(PartitionKeyStrategy.JOB).build()));
+        var replies = new InFlightReplyManager();
+        var commits = new AtomicInteger();
+        var started = new CountDownLatch(2);
+        var release = new CountDownLatch(1);
+
+        try (var context = TestCamelContexts.quiet()) {
+            context.addRoutes(route(context, replies, registry));
+            var testedRoutes = List.of("llm-worker-high-pass", "llm-lane-pool-high-pass");
+            context.removeRouteDefinitions(context.getRouteDefinitions().stream()
+                    .filter(definition -> !testedRoutes.contains(definition.getRouteId())).toList());
+            AdviceWith.adviceWith(context, "llm-worker-high-pass", advice -> advice.replaceFromWith("direct:test-ingress"));
+            AdviceWith.adviceWith(context, "llm-lane-pool-high-pass", advice -> {
+                advice.weaveByToUri("direct:execute-claimed-llm-job").replace().process(exchange -> {
+                    assertEquals(0, exchange.getMessage().getHeader(KafkaConstants.PARTITION));
+                    started.countDown();
+                    assertTrue(release.await(5, TimeUnit.SECONDS));
+                });
+                advice.weaveByToUri("direct:publish-llm-result-high-pass").remove();
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                KafkaManualCommit commit = commits::incrementAndGet;
+                var headers = Map.<String, Object>of(KafkaConstants.MANUAL_COMMIT, commit, KafkaConstants.PARTITION, 0);
+                for (int i = 0; i < 2; i++) {
+                    var job = queuedJob(UUID.randomUUID(), "high-pass", LlmPassType.ACTION, Map.of());
+                    replies.register(job.jobId());
+                    producer.sendBodyAndHeaders("direct:test-ingress", TestJson.write(job), headers);
+                }
+                assertTrue(started.await(3, TimeUnit.SECONDS), "both jobs should start despite sharing a partition");
+                assertEquals(2, commits.get());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test
+    void failedPoolHandoffAfterCommitSettlesOnlyUnclaimedRequests() throws Exception {
+        var registry = new InferenceLaneRegistry(List.of(InferenceLaneDefinition.builder("high-pass")
+                .requestTopic("test.llm.requests.high").responseTopic("test.llm.replies.high")
+                .parallelism(2).partitionKeyStrategy(PartitionKeyStrategy.JOB).build()));
+        var replies = new InFlightReplyManager();
+        var commits = new AtomicInteger();
+        try (var context = TestCamelContexts.quiet()) {
+            context.addRoutes(route(context, replies, registry));
+            context.removeRouteDefinitions(context.getRouteDefinitions().stream()
+                    .filter(definition -> !"llm-worker-high-pass".equals(definition.getRouteId())).toList());
+            AdviceWith.adviceWith(context, "llm-worker-high-pass", advice ->
+                    advice.replaceFromWith("direct:handoff"));
+            // Leave the real SEDA queue without consumers.
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                for (boolean claimed : List.of(false, true)) {
+                    var job = queuedJob(UUID.randomUUID(), "high-pass", LlmPassType.ACTION, Map.of());
+                    replies.register(job.jobId(), "owner");
+                    if (claimed) assertTrue(replies.claim(job.jobId()));
+                    var result = producer.request("direct:handoff", e -> {
+                        e.getMessage().setBody(TestJson.write(job));
+                        e.getMessage().setHeader(KafkaConstants.MANUAL_COMMIT, (KafkaManualCommit) commits::incrementAndGet);
+                    });
+                    assertTrue(result.isFailed());
+                    assertFalse(replies.claim(job.jobId()));
+                    if (claimed) {
+                        assertTrue(replies.outstanding().getFirst().claimed());
+                        replies.complete(LlmJobResult.succeeded(job, "model", "done", "done", Instant.now()));
+                        assertEquals("done", replies.await(job.jobId(), 100).content());
+                    } else {
+                        assertTrue(replies.outstanding().isEmpty());
+                        assertEquals(LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM,
+                                replies.await(job.jobId(), 100).failureKind());
+                    }
+                }
+                assertEquals(2, commits.get());
+                assertEquals(0, replies.inFlightCount());
+            }
+        }
+    }
+
+    @Test
+    void invalidClaimTimeoutNeverRegistersAndAFixedConfigurationCanReuseTheJob() throws Exception {
+        try (var context = TestCamelContexts.quiet()) {
+            Properties config = new Properties();
+            config.setProperty("llm.claim-timeout-ms", "invalid");
+            context.getPropertiesComponent().setOverrideProperties(config);
+            var manager = new InFlightReplyManager();
+            var support = routeSupport(manager);
+            var exchange = new DefaultExchange(context);
+            var job = queuedJob(UUID.randomUUID());
+            FrameworkFixtures.restoreJob(exchange, job);
+            assertThrows(IllegalArgumentException.class, () -> support.registerReply(exchange));
+            assertEquals(0, manager.inFlightCount());
+            assertFalse(manager.claim(job.jobId()));
+            config.setProperty("llm.claim-timeout-ms", "100");
+            context.getPropertiesComponent().setOverrideProperties(config);
+            support.registerReply(exchange);
+            config.setProperty("llm.reply-timeout-ms", "invalid");
+            context.getPropertiesComponent().setOverrideProperties(config);
+            var result = LlmJobResult.succeeded(job, "model", "done", "done", Instant.now());
+            manager.complete(result);
+            assertEquals(result, support.awaitReply(exchange));
+            assertEquals(0, manager.inFlightCount());
+        }
     }
 
     @Test
@@ -285,9 +400,9 @@ class LlmQueueLifecycleTest {
         LlmRouteSupport support = routeSupport(manager);
         UUID jobId = UUID.randomUUID();
         LlmJobEnvelope job = queuedJob(jobId);
-        manager.register(job.jobId());
         Exchange exchange = new DefaultExchange(context);
         FrameworkFixtures.restoreJob(exchange, job);
+        support.registerReply(exchange);
 
         LlmRouteSupport.LlmAvailabilityException failure = assertThrows(
                 LlmRouteSupport.LlmAvailabilityException.class,

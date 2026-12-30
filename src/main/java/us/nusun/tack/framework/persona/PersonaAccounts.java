@@ -23,5 +23,6 @@ public interface PersonaAccounts {
 
     interface Identity {
         Optional<String> token();
+        Optional<String> handle();
     }
 }

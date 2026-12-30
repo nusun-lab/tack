@@ -99,6 +99,31 @@ public class AgentRunStore {
         }
     }
 
+    // A failed acknowledgement may arrive after delivery. Only the scheduler or this
+    // withdrawal can win, under the same lock used by startIfEligible.
+    AgentRun failIfUnscheduled(AgentRunScheduled scheduled) {
+        AgentRun run = requireRun(scheduled);
+        synchronized (run) {
+            if (!AgentRun.STATUS_ACCEPTED.equals(run.status())) {
+                return null;
+            }
+            run.failScheduling();
+            return run;
+        }
+    }
+
+    // An execution can fail before the producer receives its acknowledgement. Only a
+    // withdrawal that won the start lock proves that a fresh submission is safe.
+    synchronized boolean releaseIfUnscheduled(Mission mission, List<AgentRunHandle> handles) {
+        if (missions.get(mission.id()) != mission) return false;
+        for (var handle : handles) {
+            var run = getRun(handle.agentRunId());
+            if (run == null || !run.schedulingFailed()) return false;
+        }
+        handles.forEach(handle -> runs.remove(handle.agentRunId()));
+        return missions.remove(mission.id(), mission);
+    }
+
     public void clear() {
         missions.clear();
         runs.clear();
