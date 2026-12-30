@@ -42,8 +42,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .subroutine("documentation", "Maintain the System user guide.", "direct:po-documentation-entry")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
-                .subroutine("defect-triage", "Validate QA defects and decide product priority.",
-                        "direct:po-defect-triage")
+                .subroutine("defect-triage", "Validate a filed QA Defect and decide product priority.",
+                        "direct:po-focus-triage-ticket")
                 .defaultLane("high-pass")
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
@@ -69,27 +69,29 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                     .setHeader(TackHeaders.PROMPT, constant("""
                             You accept Epics only. If a client change has merged since your last
                             walkthrough, choose experience even while its Story is in-review.
-                            Resolve concrete product blockers first.
+                            An unfiled failure goes to coordination unless QA reproduction was already requested.
+                            If requested, choose experience, documentation or secondary.
                             - project-setup: the mission project was just confirmed absent.
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
-                            - defect-triage: decide an untriaged QA ticket or restore an overturned disposition,
-                              including an invalid defect back in the active queue. You own that correction.
+                            - triage-ticket: assign priority or resolve a dispute on a specific Defect
+                              already filed in Kaneo. Identify that Defect by ticket in your reason.
+                            - coordination: for a problem without a repair ticket ask QA once to verify
+                              and file it. Also share a new product decision with its affected owner.
                             - experience: try a new slice directly. You can discover its URL here.
                             - documentation: a verified user action or recovery path lacks a current System guide.
                             - acceptance: a passing Final verification, all required children done
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
-                            - coordination: share an established decision once with its affected owner.
                             - viability: a mission boundary needs Director judgment.
                             - refresh: one changed fact could unlock one of these actions.
                             - secondary: current delivery needs an external change. Consider independent product work next.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
-                    .to("tack:decide?id=po-focus&lane=low-pass&choices=defect-triage,acceptance,refine-epic,create-epic,"
+                    .to("tack:decide?id=po-focus&lane=low-pass&choices=triage-ticket,acceptance,refine-epic,create-epic,"
                             + "project-setup,qa-feedback,viability,coordination,experience,documentation,refresh,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
-                            "refine-epic", "create-epic", "qa-feedback", "coordination"))
+                            "refine-epic", "create-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -152,7 +154,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Promote the single current, product-ready Epic to to-do. Activate it when its
                         first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
                         outlook while required delivery remains open. Resolve a reopened gap first.
-                        Leave Defect edits to defect-triage. A confirmed blocker still planned needs
+                        Leave Defect edits to triage-ticket. A confirmed blocker still planned needs
                         that handoff even if the Epic already documents it. PM owns Story decomposition.
                         """))
                 .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
@@ -186,12 +188,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
-        from("direct:po-focus-defect-triage")
-                .routeId("po-focus-defect-triage")
-                .to("direct:po-defect-triage");
-
-        from("direct:po-defect-triage")
-                .routeId("po-defect-triage")
+        from("direct:po-focus-triage-ticket")
+                .routeId("po-focus-triage-ticket")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
