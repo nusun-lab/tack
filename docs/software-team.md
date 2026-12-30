@@ -47,8 +47,6 @@ For a bounded assignment or when further work needs new evidence, the PO records
 
 ## Using delivery waits
 
-The Product Owner and QA use the low-pass lane to refresh task and review facts with read-only planning tools. Product walkthroughs, release checks and behavioral testing use their usual high-pass activities.
-
 For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
 
 Choose `secondary` to look for work independent of a blocked assignment. The team uses `wait` only to enter a Camel delay. The Director can wait directly after checking staffing, milestones and organizational blockers. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.

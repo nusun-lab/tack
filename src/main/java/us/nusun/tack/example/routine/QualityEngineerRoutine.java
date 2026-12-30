@@ -127,7 +127,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
-                .to("tack:act?id=qa-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")

@@ -120,7 +120,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
                         the pending dependency and stop.
                         """))
-                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
