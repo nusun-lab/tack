@@ -38,9 +38,7 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
                         Explain how to find the running revision. Pod names, build receipts, test reports
                         and acceptance next steps expire quickly and belong in Kaneo. Keep coordination
                         in Mattermost. Link to the records instead of copying them into the handbook.
-                        Contribute via a branch on your existing fork, creating a fork only if required.
-                        Use <login>:<branch> as head on the upstream PR. For direct contributors a topic
-                        branch upstream is fine. Inspect the diff and links. Reuse your open docs PR, avoid
+                        Inspect the diff and links. Reuse your open docs PR, avoid
                         empty commits and return its exact upstream locator for Architect integration.
                         """)
                 .build());

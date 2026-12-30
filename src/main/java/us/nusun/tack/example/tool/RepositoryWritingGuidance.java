@@ -50,6 +50,9 @@ public final class RepositoryWritingGuidance {
 
     static final String REPOSITORY_GUIDANCE = CHECKOUT + """
             Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs.
+            Check git remote first. Reuse your verified personal fork and open the upstream PR
+            with head <login>:<branch>. A direct contributor can use an upstream topic branch.
+            After a denied push, find your fork before creating one. Push the same validated commit.
             As author, create or update the PR, verify its head and stop. Leave PR merging to review.
             The Architect reviews and merges in the integration activity.
             """;

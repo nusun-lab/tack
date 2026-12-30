@@ -77,11 +77,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.contributionTools())
-                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE + """
-                                Check git remote -v first. If a verified personal fork remote exists,
-                                push the branch there directly. After a denial reuse or create that fork.
-                                Push there and submit to upstream with head <login>:<branch>.
-                                """)),
+                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE)),
                 testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())

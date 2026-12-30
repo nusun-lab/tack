@@ -596,9 +596,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         repeating the build. Return a changed checkout to validation.
                         If a correction is required return it for repair and validation before submission.
                         Never edit source or publish a different commit during packaging.
-                        Push the validated feature branch and open or update one upstream PR. For contributor
-                        restrictions use the native fork tool and verified fork upstream. Push the same commit
-                        to the fork, then open upstream with head <login>:<branch>. Do not repeat a denied push.
+                        Push the validated feature branch and open or update one upstream PR.
                         Include the task, covered criteria, remaining gaps, test command and counts in the PR.
                         Verify the actual PR head and base. Return exact repository, PR, head and test evidence
                         for the next Kaneo activity. A source failure requires the actual rejected operation.
