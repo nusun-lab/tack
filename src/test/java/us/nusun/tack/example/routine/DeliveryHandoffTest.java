@@ -1035,27 +1035,38 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true,guide", "PARTIAL,true,share", "BLOCKED,true,share",
-            "PARTIAL,false,stop", "BLOCKED,false,stop", "NOOP,false,stop"})
+    @CsvSource({"SUCCEEDED,true,guide,guide", "SUCCEEDED,false,ticket,triage", "SUCCEEDED,true,report,share",
+            "PARTIAL,true,report,share", "BLOCKED,true,ticket,triage", "SUCCEEDED,true,none,stop",
+            "PARTIAL,false,skip,stop", "BLOCKED,false,skip,stop", "NOOP,false,skip,stop"})
     void walkthroughHandoffsFollowTheRecordedOutcome(
-            String outcome, boolean progress, String followup) throws Exception {
+            String outcome, boolean progress, String choice, String followup) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ProductOwnerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !"po-use-product".equals(r.getId())).toList());
+                    .filter(r -> !List.of("po-use-product", "po-after-walkthrough").contains(r.getId())).toList());
             replaceStep(model, "po-use-product", "direct:use");
+            replaceStep(model, "po-after-walkthrough", "direct:choose");
+            var decision = new DecisionResult("po-visit-next", choice, 0.8, "Current walkthrough result");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:use").setProperty("act.po-experience.outcome", constant(outcome))
                             .setProperty("act.po-experience.durableProgress", constant(progress));
-                    from("direct:po-documentation-entry").setBody(constant("guide"));
-                    from("direct:po-product-awareness").setBody(constant("share"));
+                    from("direct:choose").setProperty("decision.po-visit-next.result", constant(choice))
+                            .setBody(constant(decision));
+                    from("direct:po-focus-triage-ticket").setProperty("handoff", header(TackHeaders.DECISION))
+                            .setProperty("followup", constant("triage"));
+                    from("direct:po-documentation-entry").setProperty("followup", constant("guide"));
+                    from("direct:po-product-awareness").setProperty("followup", constant("share"));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals(followup, producer.requestBody("direct:po-use-product", "stop"));
+                var result = producer.request("direct:po-use-product", e -> e.getMessage().setBody("stop"));
+                assertFalse(result.isFailed());
+                assertEquals(!choice.equals("skip"), result.getProperty("decision.po-visit-next.result") != null);
+                assertEquals(choice.equals("ticket"), decision.equals(result.getProperty("handoff")));
+                assertEquals(followup, result.getProperty("followup", "stop", String.class));
             }
         }
     }

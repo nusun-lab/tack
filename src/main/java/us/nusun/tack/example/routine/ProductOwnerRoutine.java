@@ -15,6 +15,7 @@ import us.nusun.tack.framework.run.AgentRunStore;
 import java.util.List;
 
 import static org.apache.camel.builder.PredicateBuilder.and;
+import static org.apache.camel.builder.PredicateBuilder.or;
 
 @ApplicationScoped
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
@@ -111,7 +112,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
                         Once active, use the known project, Epic and channel IDs directly. Check one
-                        changed dependency or recent question. If a specific PR is blocking your walkthrough,
+                        changed dependency or recent question. For a reported Defect, check its
+                        priority, status and Epic parent in Kaneo. An acceptance blocker still
+                        planned or missing its parent needs triage, even after a priority comment.
+                        If a specific PR is blocking your walkthrough,
                         read its current state in the base repository. An in-review Story can already be
                         merged. On merge choose experience to check the Route yourself. Leave code review
                         and integration to the engineers. Never repeat discovery while these identifiers work.
@@ -197,6 +201,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Triage one new or disputed QA Defect, even if already assigned. A reported symptom
                         without a Defect needs QA reproduction and filing. Request it once and stop.
                         Check the latest disposition, related Test, reproduction and Epic.
+                        Complete any missing ticket changes even when a prior comment records the decision.
                         For an API claim read the response and error
                         definitions at the exact contract pin. A source prediction needs a behavioral check.
                         Compare the build under test with the first build implementing that
@@ -269,6 +274,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         ready Pod if needed. Use the user-facing Component for a browser journey.
                         Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough
                         unless an unanswered product question calls for a different interaction.
+                        Return NOOP when triage is the next action. Name the Defect.
                         Return SUCCEEDED only with Epic, relevant Story, address, current release
                         evidence and one interaction to try. Leave build audits to engineering.
                         """))
@@ -293,14 +299,36 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         If successful, try a return visit or recovery from a mistake. Record evidence
                         and the strongest improvement on the Epic. Separate acceptance gaps from
                         future opportunities. Reuse unchanged evidence without duplicating comments.
+                        Report any affected Defect by ticket. This visit can record observations
+                        only. Leave priority, status and routing explicitly pending for triage.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
+                .filter(or(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"),
+                        and(exchangeProperty("act.po-experience.outcome").in("BLOCKED", "PARTIAL"),
+                            exchangeProperty("act.po-experience.durableProgress").isEqualTo(true))))
+                    .to("direct:po-after-walkthrough")
+                .end();
+
+        from("direct:po-after-walkthrough")
+                .routeId("po-after-walkthrough")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Classify the finding on this visit, regardless of actions already taken.
+                        - ticket: product issue with an identified Defect number or ID. Include that ticket
+                          even when already described as triaged, prioritized, routed or addressed.
+                        - report: product issue without a specific Defect. A Test, Story, Epic or promise to
+                          file one is still a report.
+                        - guide: usable behavior to document, no product issue.
+                        - none: no observation.
+                        """))
+                .to("tack:decide?id=po-visit-next&lane=low-pass&choices=ticket,report,guide,none")
                 .choice()
-                    .when(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))
-                        .to("direct:po-documentation-entry")
-                    .when(and(exchangeProperty("act.po-experience.outcome").in("BLOCKED", "PARTIAL"),
-                            exchangeProperty("act.po-experience.durableProgress").isEqualTo(true)))
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("ticket"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:po-focus-triage-ticket")
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("report"))
                         .to("direct:po-product-awareness")
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("guide"))
+                        .to("direct:po-documentation-entry")
                 .end();
 
         from("direct:po-focus-acceptance")
