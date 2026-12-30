@@ -3,19 +3,29 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.ProductOwnershipToolProfile;
+import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
+import static org.apache.camel.builder.PredicateBuilder.and;
+import static org.apache.camel.builder.PredicateBuilder.or;
 
 @ApplicationScoped
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/product-owner";
+
+    static boolean activeForMission(AgentRunStore runs, String missionId) {
+        return runs.runsByMission(missionId).stream().anyMatch(run ->
+                ID.equals(run.routineId()) && run.subroutineId() == null
+                        && AgentRunStore.isActiveStatus(run.status()));
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -25,13 +35,16 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Product Owner")
-                .main("Own epic product outcomes from definition through evidence-based acceptance.",
+                .main("Own the product vision, deliver the first useful experience and decide each subsequent investment.",
                         "direct:example-software-team-product-owner")
-                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-epic-work")
+                .subroutine("epic-definition", "Define and prioritize product Epics.", "direct:po-focus-refine-epic")
+                .subroutine("discovery", "Develop and rank the next user outcome in Kaneo.", "direct:po-focus-discovery")
+                .subroutine("experience", "Use the deployed product and assess a user journey.", "direct:po-focus-experience")
+                .subroutine("documentation", "Maintain the System user guide.", "direct:po-documentation-entry")
                 .subroutine("epic-acceptance", "Accept an Epic using current completion evidence.",
                         "direct:po-focus-acceptance")
-                .subroutine("defect-triage", "Validate QA defects and decide product priority.",
-                        "direct:po-defect-triage")
+                .subroutine("defect-triage", "Validate a filed QA Defect and decide product priority.",
+                        "direct:po-focus-triage-ticket")
                 .defaultLane("high-pass")
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
@@ -45,109 +58,278 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Mission value, exact Kaneo workspace/project IDs and slug, authenticated PO ID, prioritized Epic
                         locators, acceptance intent, QA evidence, open Defects, and viability findings. Keep unanswered
-                        product questions with their source, affected Epic and conflicting requirements until decided there.
+                        product questions with their source and affected Epic until decided. Track the current milestone,
+                        the strongest observed opportunity, the next user outcome and the evidence for investing or resting.
+                        Keep the System repository, guide PR, last user journey tried and next unanswered question.
+                        Retain a short accepted history by ticket. Keep the current Epic distinct from past increments.
                         """))
-                .to("tack:thought-enter?name=po-root&maxTokens=450")
-                .setProperty("decision.product-owner-mission-complete.result", constant("no"))
-                .loopDoWhile(exchangeProperty("decision.product-owner-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:po-orientation")
+                .to("tack:thought-enter?name=po-root&maxTokens=950")
+                .to("direct:po-focus-refresh")
+                .setProperty("productReviewComplete", constant("no"))
+                .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value Product Owner focus.
-                            - defect-triage: a QA-created planned defect needs product validation, Epic association,
-                              priority, or rejection with clarified test intent.
-                            - acceptance: one in-progress Epic has implementation and QA evidence sufficient for a product
-                              acceptance decision.
-                            - epic-work: a specific existing Epic needs ownership, clarified Gherkin, priority or activation.
-                            - scope-gap: a named outcome required by the mission is demonstrably uncovered by existing Epics.
-                            - qa-feedback: QA, DEV or ARCH raised an unresolved product question, or accepted scope,
-                              shipped behavior and test intent disagree. A chat answer alone does not settle a product conflict.
-                            - viability: evidence suggests product scope/value or mission interpretation needs Director input.
-                            - coordination: another fresh product question needs a concise response.
-                            - complete: all required mission outcomes are represented by epic tasks, every
-                              required Epic is accepted and done, and no unresolved product judgment, acceptance-blocking
-                              defect, or viability question remains.
-                            - wait: the mission is not complete and none of the other focuses is useful now.
-                            Resolve a concrete product conflict before accepting the affected Epic, creating scope or waiting.
-                            Normally keep 2–3 Epics active. Wait when coverage is adequate and the only gaps are delivery or QA evidence.
+                            You accept Epics only. If a client change has merged since your last
+                            walkthrough, choose experience even while its Story is in-review.
+                            An unfiled failure goes to coordination unless QA reproduction was already requested.
+                            If requested, choose experience, documentation or secondary.
+                            - project-setup: the mission project was just confirmed absent.
+                            - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
+                            - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
+                            - qa-feedback: settle a new product question or disagreement in Kaneo.
+                            - triage-ticket: assign priority or resolve a dispute on a specific Defect
+                              already filed in Kaneo. Identify that Defect by ticket in your reason.
+                            - coordination: for a problem without a repair ticket ask QA once to verify
+                              and file it. Also share a new product decision with its affected owner.
+                            - experience: try a new slice directly. You can discover its URL here.
+                            - documentation: a verified user action or recovery path lacks a current System guide.
+                            - acceptance: a passing Final verification, all required children done
+                              and your own successful walkthrough, or confirmation of prior PO acceptance.
+                            - viability: a mission boundary needs Director judgment.
+                            - secondary: independent product work while delivery needs an external change.
+                              Check the dependency after waiting. Each focused activity can verify its own evidence.
+                            Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
-                    .to("tack:decide?id=po-focus&choices=defect-triage,acceptance,epic-work,scope-gap,qa-feedback,viability,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "epic-work", "scope-gap", "qa-feedback", "coordination"))
+                    .to("tack:decide?id=po-focus&lane=low-pass&choices=triage-ticket,acceptance,refine-epic,create-epic,"
+                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,secondary")
+                    .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
+                            "refine-epic", "create-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
+                    .filter(exchangeProperty("decision.po-milestone-ready.result").isEqualTo("yes"))
+                        .removeProperty("decision.po-milestone-ready.result")
+                        .to("direct:po-product-review")
+                    .end()
                 .end()
                 .end()
                 .to("tack:thought-exit?name=po-root");
 
-        from("direct:po-orientation")
+        from("direct:po-focus-refresh")
                 .routeId("po-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check a small page of recent mission-channel messages for questions about intended behavior or
-                        conflicting acceptance, implementation or tests. Revisit unresolved threads in thought. Read the
-                        relevant replies and affected Epic. When a linked PR is offered as a resolution, check what it
-                        actually changed.
-                        Report unanswered decisions with their source and conflicting requirements, even when delivery is blocked.
-                        Use known Epic locators, small PO queue pages or one planned Defect to check other product work.
-                        Compare the mission's required outcomes with known Epic coverage. For a suspected gap, check likely
-                        existing matches. Incomplete inventory leaves coverage unknown. Report optional ideas separately.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, search once for
+                        the current Mission ID. When no project matches, work out acceptance criteria from the mission
+                        and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
+                        scoped query. An empty project is actionable, even while the collaboration channel is pending.
+                        Once active, use the known project, Epic and channel IDs directly. Check one
+                        changed dependency or recent question. For a reported Defect, check its
+                        priority, status and Epic parent in Kaneo. An acceptance blocker still
+                        planned or missing its parent needs triage, even after a priority comment.
+                        If a specific PR is blocking your walkthrough,
+                        read its current state in the base repository. An in-review Story can already be
+                        merged. On merge choose experience to check the Route yourself. Leave code review
+                        and integration to the engineers. Never repeat discovery while these identifiers work.
+                        On later visits prioritize usable slices, decisions and missed guide work. Do not
+                        list every PR, channel and task. Refresh just the named dependency, then return.
+                        A deployed slice, in-review UI Story or QA browser finding is a reason to try the
+                        product now. Identify the journey and choose experience even with an open Defect.
+                        Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
+                        the pending dependency and stop.
                         """))
-                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
-        from("direct:po-focus-epic-work")
-                .routeId("po-focus-epic-work")
+        from("direct:po-focus-refine-epic")
+                .routeId("po-focus-refine-epic")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Selected Epic, exact locator, Gherkin acceptance, priority, readiness and next product decision.
                         """))
                 .to("tack:thought-enter?name=po-epic-work-focus&maxTokens=500")
                 .to("direct:po-epic-definition")
-                .to("direct:po-product-awareness")
                 .to("tack:thought-exit?name=po-epic-work-focus");
 
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. Promote product-ready
-                        planned Epics to to-do independently of delivery preparation. Activate within the shallow active
-                        set when an assigned, executable first Story is to-do, in-progress, in-review, or done and
-                        downstream capacity supports delivery.
-                        Refine to-do Epics while the active set is full. A defect-driven reopen can exceed the active target.
-                        If the selected Epic needs no action, report the evidence and yield. PM owns Story decomposition.
+                        Read the same Epic and its discussion. Revisit the initial product assumptions against the
+                        latest contract review, prototype, builder questions and test findings. Put material
+                        decisions from chat into Kaneo so they survive the conversation. Recheck what a user
+                        can do when something goes wrong. Do not invent progress or repeat earlier comments.
+                        Preserve the ranked outlook and every required user outcome. Resolve one ambiguity
+                        or usability gap with examples. Update the same Epic and describe any impact on
+                        Stories and Tests. Use discovery to develop a distinct future outcome.
+                        If evidence supports the existing decision leave it alone. Clarify
+                        and reprioritize Epics. Combine duplicates, split separate outcomes or retire
+                        superseded scope with rationale, links and a PM handoff. Never drop required work.
+                        Refine the selected Epic's ownership, priority or Given/When/Then acceptance. If a partially
+                        filed Epic matches the mission and has no epic label, attach it with create_label (epic, #7c3aed)
+                        on the existing task, verify the label, and retain its ticket. For a label lookup that reports
+                        Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
+                        Check the known ticket or title even when an epic-filtered query is empty.
+                        Promote the single current, product-ready Epic to to-do. Activate it when its
+                        first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
+                        outlook while required delivery remains open. Resolve a reopened gap first.
+                        Leave Defect edits to triage-ticket. A confirmed blocker still planned needs
+                        that handoff even if the Epic already documents it. PM owns Story decomposition.
                         """))
-                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.ID);
+                .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
-        from("direct:po-focus-scope-gap")
-                .routeId("po-focus-scope-gap")
+        from("direct:po-focus-create-epic")
+                .routeId("po-focus-create-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify that the selected required mission outcome lacks coverage. Search likely existing Epic titles
-                        and verify their Gherkin. Reuse overlapping and partially created work. If coverage remains unknown, record
-                        what needs checking. Create one Epic only for a verified gap in required behavior. Define observable
-                        Given/When/Then acceptance, create it planned, label it epic, and assign yourself before promoting
-                        product-ready work to to-do independently of delivery preparation. Leave optional enhancements out.
+                        Reuse the verified Kaneo project or make one scoped project search using the current Mission ID.
+                        If the project is absent, outline the most valuable acceptance criteria and return setup pending.
+                        Check the project for an existing Epic, including partially filed work. If found, return
+                        its exact locator and current decision for refinement or acceptance. Keep prospective
+                        outcomes in its outlook. Otherwise create the first Epic for the core journey. Define observable
+                        Given/When/Then acceptance and assign yourself. If product-ready, create it in to-do and attach the
+                        epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
+                        the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
+                        while repository provisioning, channel access and delivery staffing are pending.
+                        Record the product vision in Kaneo. Name the intended users and the long-term
+                        value. Distinguish this working milestone from market readiness. Keep future
+                        possibilities separate from required delivery. Keep a single coherent outcome together in one Epic, including its
+                        failure paths, UI and supporting services. Split only independently valuable outcomes.
+                        Keep handbook and test evidence as acceptance responsibilities on this Epic. Name
+                        the owners explicitly. PO writes the user guide, ARCH the maintainer guide, PM the
+                        System index and QA the System tests. Leave these out of Component decomposition.
+                        Record initial product assumptions that need validation with a user. Decide all authority
+                        and identity rules now before moving to to-do. Walk each actor through the first use,
+                        a mistake, recovery and return. Decide what each can observe and change at each step.
+                        For each privileged action give an ordinary participant everything shared for entry.
+                        Why must their attempt still fail? Resolve any contradiction before publishing.
+                        State explicit Given/When/Then examples. Do not defer these decisions to implementation.
+                        Leave optional enhancements out.
                         """))
-                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
-        from("direct:po-focus-defect-triage")
-                .routeId("po-focus-defect-triage")
-                .to("direct:po-defect-triage");
-
-        from("direct:po-defect-triage")
-                .routeId("po-defect-triage")
+        from("direct:po-focus-triage-ticket")
+                .routeId("po-focus-triage-ticket")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Triage one planned QA Defect using the originating Test via its related relation, reproduction evidence,
-                        and candidate Epic acceptance. If validated, add a subtask relation from the Epic to the Defect, set
+                        Triage one new or disputed QA Defect, even if already assigned. A reported symptom
+                        without a Defect needs QA reproduction and filing. Request it once and stop.
+                        Check the latest disposition, related Test, reproduction and Epic.
+                        Complete any missing ticket changes even when a prior comment records the decision.
+                        For an API claim read the response and error
+                        definitions at the exact contract pin. A source prediction needs a behavioral check.
+                        Compare the build under test with the first build implementing that
+                        operation. An older mock result needs a retest, not a new repair. If already addressed,
+                        request QA verification on the actual release. QA alone closes verified Defects. If validated, add a subtask relation from the Epic to the Defect, set
                         product priority, and comment whether it blocks acceptance and why. An acceptance-blocking Defect goes
-                        to-do for PM routing. Reopen an affected done Epic first. Defer other validated Defects as planned
+                        to-do for PM routing. Verify the Defect status and Epic subtask relation before
+                        handing off. Priority or a blocks relation alone leaves the repair unassigned.
+                        Reopen an affected done Epic first. Defer other validated Defects as planned
                         when appropriate. Leave repair assignment to PM.
-                        If the claim is invalid or duplicate, comment with the disposition and archive it. Clarify Epic
+                        If part is valid, correct the title and description to match the remaining issue.
+                        For an invalid or duplicate claim comment why and set status archived. Read it back.
+                        If it was reactivated without new evidence, restore the disposition without duplicating the comment. Clarify Epic
                         acceptance when needed and request retest on the originating Test. QA owns Test lifecycle.
                         """))
-                .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness")
+                .to("tack:act?id=po-defect-triage&toolProfile=" + ProductOwnershipToolProfile.TRIAGE_ID)
                 .to("tack:thought-exit?name=po-defect-triage-focus");
+
+        from("direct:po-focus-discovery")
+                .routeId("po-focus-discovery")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Develop the product beyond the first successful transaction. Read the current Epic
+                        and relevant feedback. Pick an underserved user and walk through a realistic day:
+                        returning, collaborating, making a mistake or recovering from an interruption.
+                        Challenge the leading proposal against another way to improve that journey.
+                        Which change would make people choose this product again? Separate evidence from
+                        assumptions. For the best candidate define the current workaround, intended behavior,
+                        happy and failure examples, tradeoff and the cheapest way to disprove its value.
+                        Resolve decisions you can make now. Identify the specific question only users can answer.
+                        In Kaneo refine the existing Epic's ranked outlook. Preserve current scope and history.
+                        Keep a well-developed next outcome and short, distinct alternatives. Replace weak ideas.
+                        If a gap violates the current promise, flag it for refinement now. Do not activate
+                        future work, invent feedback or repeat an unchanged proposal. Retain the next check.
+                        Leave Route and browser checks to experience. Discovery cannot decide those tools are missing.
+                        """))
+                .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID);
+
+        from("direct:po-documentation-entry")
+                .routeId("po-documentation-entry")
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
+                        "Retain the System repository, verified behavior, guide corrections and submitted PR."))
+                .to("tack:thought-enter?name=po-guide&maxTokens=600")
+                .to("direct:po-focus-documentation")
+                .to("tack:thought-exit?name=po-guide");
+
+        from("direct:po-focus-documentation")
+                .routeId("po-focus-documentation")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Own docs/product.md in the System. Start with the first verified usable slice.
+                        A read-only task can be useful before the next screen works. Use the last
+                        walkthrough and the Epic record. With no verified action, return NOOP.
+                        Check main and any open guide PR. Walk a newcomer through a real task with a
+                        fictional example, the exact choice to select, its confirmation, a likely mistake
+                        and how to recover. Verify each claim against what you tried, including which
+                        controls were disabled and which identity you used. Never promise an untried
+                        alternate path. Explain how to return and what the product remembers.
+                        Use the verified entry point and name current limitations. With only a starter or an
+                        untried journey, report the needed walkthrough and leave future intent in Kaneo.
+                        Never claim a screen from a contract. Omit PR numbers, release history and test counts.
+                        If the guide already explains the current experience and limitations, stop without edits.
+                        PM owns navigation. Report the docs PR and any newly discovered product questions.
+                        """))
+                .to("tack:act?id=po-documentation&toolProfile=" + ProjectDocumentationToolProfile.ID);
+
+        from("direct:po-focus-experience")
+                .routeId("po-focus-experience")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Locate one usable increment. Check the owning Story and release handoff.
+                        Confirm the HTTPS entry point and served revision with the named Route and
+                        ready Pod if needed. Use the user-facing Component for a browser journey.
+                        Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough
+                        unless an unanswered product question calls for a different interaction.
+                        Return NOOP when triage is the next action. Name the Defect.
+                        Return SUCCEEDED only with Epic, relevant Story, address, current release
+                        evidence and one interaction to try. Leave build audits to engineering.
+                        """))
+                .to("tack:act?id=po-walkthrough-target&toolProfile=" + ProductOwnershipToolProfile.ENTRY_ID)
+                .filter(and(exchangeProperty("act.po-walkthrough-target.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.po-walkthrough-target.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:po-use-product")
+                .end();
+
+        from("direct:po-use-product")
+                .routeId("po-use-product")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Visit: ${exchangeProperty.act.po-walkthrough-target.summary}
+                        Begin with the product itself. For a UI open the page on a phone viewport,
+                        use the actual controls and inspect the result. Reuse your browser setup
+                        and unique fictional inputs. Stay outside repository checkouts. No source
+                        inspection or diagnosis. For an API product use its documented public calls.
+                        At the first blocking screen, even on HTTP 200, record the exact interaction,
+                        expected behavior, URL, release and observed result on the Epic. If this
+                        contradicts an open Story, give its assigned engineer the reproduction on
+                        that Story now. Ask QA for independent confirmation. Stop there.
+                        If successful, try a return visit or recovery from a mistake. Record evidence
+                        and the strongest improvement on the Epic. Separate acceptance gaps from
+                        future opportunities. Reuse unchanged evidence without duplicating comments.
+                        Report any affected Defect by ticket. This visit can record observations
+                        only. Leave priority, status and routing explicitly pending for triage.
+                        """))
+                .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
+                .filter(or(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"),
+                        and(exchangeProperty("act.po-experience.outcome").in("BLOCKED", "PARTIAL"),
+                            exchangeProperty("act.po-experience.durableProgress").isEqualTo(true))))
+                    .to("direct:po-after-walkthrough")
+                .end();
+
+        from("direct:po-after-walkthrough")
+                .routeId("po-after-walkthrough")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Classify the finding on this visit, regardless of actions already taken.
+                        - ticket: product issue with an identified Defect number or ID. Include that ticket
+                          even when already described as triaged, prioritized, routed or addressed.
+                        - report: product issue without a specific Defect. A Test, Story, Epic or promise to
+                          file one is still a report.
+                        - guide: usable behavior to document, no product issue.
+                        - none: no observation.
+                        """))
+                .to("tack:decide?id=po-visit-next&lane=low-pass&choices=ticket,report,guide,none")
+                .choice()
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("ticket"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:po-focus-triage-ticket")
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("report"))
+                        .to("direct:po-product-awareness")
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("guide"))
+                        .to("direct:po-documentation-entry")
+                .end();
 
         from("direct:po-focus-acceptance")
                 .routeId("po-focus-acceptance")
@@ -158,18 +340,45 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-acceptance-focus&maxTokens=500")
                 .to("direct:po-epic-acceptance")
-                .to("direct:po-product-awareness")
+                .to("direct:po-check-closure")
                 .to("tack:thought-exit?name=po-acceptance-focus");
 
         from("direct:po-epic-acceptance")
                 .routeId("po-epic-acceptance")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Accept the selected in-progress Epic only when current QA evidence demonstrates its Gherkin, required Story
-                        and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
-                        Read subtask relations and the recorded product disposition. Deferred nonblocking Defects may remain
-                        planned. Merge evidence, unrelated passes, and failed or blocked retests leave behavior unproven.
-                        If evidence is insufficient, leave the Epic
-                        in-progress and record the exact gap. Otherwise record acceptance evidence and move it to done.
+                        Read the selected Epic and get_task_relations first. If any required Story or
+                        Test is still open, stop before reviewing files. Return the ticket and owner,
+                        and identify a live slice to try if available. Accept only when current QA
+                        evidence demonstrates the Gherkin and all blocking Defects have passing evidence.
+                        Identify the exact Final verification Test for this Epic. If missing, request it
+                        from QA and stop. An early assessment or your own browser check cannot replace it.
+                        For a disputed integration check the linked PR with pull_request_read (method get)
+                        and verify the relevant file on main. Reuse your own observations on the same
+                        deployed revision. Require both a passing Final and your own use, with fresh evidence
+                        for failed cases and the full journey after repair. If your own evaluation is
+                        missing, return to experience with the live Route before deciding.
+                        Before accepting, read back every previously
+                        open required child by ID with get_task. A merge receipt cannot establish Done.
+                        If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
+                        in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
+                        yourself or record acceptance yet. Only deferred nonblocking Defects may remain planned.
+                        Check every required user journey against actual child coverage, including the UI and
+                        cross-service interactions. For a browser require QA's real clicks, observed UI changes and
+                        network results. Ask what counterexample would still pass. Inspect the relevant integrated
+                        assertion for the riskiest claim. Check the actual audience, inputs and payloads it covers.
+                        A test name, aggregate count or backend-only check cannot establish a browser guarantee.
+                        Distinguish a deliberately deferred usability issue from a violated requirement. Keep
+                        deferred friction in the opportunity ranking. Require deployed evidence per build.
+                        A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
+                        Verify required product guidance on System main against what you tried.
+                        A missing or outdated user guide is your work. Correct it before acceptance.
+                        Match the QA result to the published API version, deployed source and image digest. For a
+                        reviewed contract verify the independent Epic review and merge order. If evidence is missing,
+                        keep the Epic in-progress and name the gap and owner. Otherwise explicitly record acceptance
+                        with the tested revision and result on the Epic, then move it to done. Reuse an existing
+                        matching acceptance comment. Read back the Epic with get_task. Report the observed status,
+                        PO acceptance comment and any other required Epics or product decisions still open.
+                        Accept only this milestone. Name limits to further adoption explicitly.
                         """))
                 .to("tack:act?id=po-epic-acceptance&toolProfile=" + ProductOwnershipToolProfile.ID);
 
@@ -182,10 +391,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         establish what shipped. Keep unverified behavior open.
                         Record intended behavior and rationale on the Epic. Revise conflicting acceptance criteria and
                         name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
-                        Leave Story, test and interface changes to their owners. Escalate only unresolved mission-level intent.
+                        Before changing a rule, replay the original example with two independent users.
+                        Check who gains or loses control. Preserving the user outcome comes before avoiding
+                        a contract revision. Leave Story, test and interface changes to their owners.
                         """))
-                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID)
-                .to("direct:po-product-awareness");
+                .to("tack:act?id=po-qa-feedback&toolProfile=" + ProductOwnershipToolProfile.ID);
 
         from("direct:po-focus-viability")
                 .routeId("po-focus-viability")
@@ -204,7 +414,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-product-awareness")
                 .routeId("po-product-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the current-mission shared channel. Send/reply once only when an Epic lifecycle change,
+                        Use the current-mission shared channel. At an investment decision tell Director and PM why to proceed or rest.
+                        For a newly recorded walkthrough failure, point QA to the Epic and ask for
+                        early reproduction. Skip unchanged findings or a rollout still in progress.
+                        Relay product decisions only from the Epic. If a new question changes behavior,
+                        bring it back to qa-feedback before answering. For a verified new Epic give the
+                        ticket, outcome and first question for PM, QA and ARCH.
+                        For rest state the reason and evidence needed to resume. Otherwise send once when an Epic lifecycle change,
                         defect triage, acceptance decision, product clarification, or viability question will help PM, QA,
                         Architect, Developer, or Director act sooner. For a product clarification, link the Epic decision
                         and name the Stories for PM, Tests for QA, and interface contracts for Architect to reconcile.
@@ -212,12 +428,123 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-product-awareness&toolProfile=" + TeamChatToolProfile.ID);
 
-        from("direct:po-focus-complete")
-                .routeId("po-focus-complete")
-                .setProperty("decision.product-owner-mission-complete.result", constant("yes"));
+        from("direct:po-check-closure")
+                .routeId("po-check-closure")
+                .filter(exchangeProperty("act.po-epic-acceptance.outcome").in("SUCCEEDED", "NOOP"))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Did this review verify that every required Epic is already done in Kaneo with an
+                            explicit PO acceptance comment, verified child states, required documentation
+                            and no open product decision or blocking work?
+                            Answer no for merely ready children, a plan to accept, or missing read-back evidence.
+                            """))
+                    .to("tack:decide?id=po-milestone-ready&lane=low-pass")
+                .end();
+
+        from("direct:po-focus-project-setup")
+                .routeId("po-focus-project-setup")
+                .delay(60000)
+                .to("direct:po-focus-refresh");
+
+        from("direct:po-focus-secondary")
+                .routeId("po-focus-secondary")
+                .choice()
+                    .when(exchangeProperty("act.po-discovery.outcome").isNull())
+                        .to("direct:po-focus-discovery")
+                    .when(exchangeProperty("act.po-walkthrough-target.outcome").isNull())
+                        .to("direct:po-focus-experience")
+                    .when(exchangeProperty("act.po-documentation.outcome").isNull())
+                        .to("direct:po-documentation-entry")
+                    .otherwise()
+                        .to("direct:po-consider-work")
+                .end();
+
+        from("direct:po-consider-work")
+                .routeId("po-consider-work")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Your proposed independent work: ${body.reason}
+                        If it is still useful, select its activity. A delivery blocker alone does not prevent product work.
+                        Which independent contribution can you finish while delivery proceeds?
+                        - experience: only this activity can check OpenShift for a pending rollout.
+                          If a merged change awaits an image, verify it yourself. Look up the ready
+                          image and Route, then try the new slice without waiting for a handoff.
+                        - documentation: your guide is missing, stale or has feedback and you have observed behavior.
+                        - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
+                        - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
+                          authority tradeoff, or design a test of the strongest assumption. This needs no deployment.
+                        - wait: only an external change remains after your own checks. Name it.
+                        A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
+                        """))
+                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,refine-epic,discovery,wait")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:po-focus-${exchangeProperty.decision.po-capacity.result}");
 
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .to("direct:po-focus-refresh");
+
+        // Only the main delivery loop expands scope. An explicit acceptance subroutine stays bounded.
+        from("direct:po-product-review")
+                .routeId("po-product-review")
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        Accepted outcome and observed limits, current vision, strongest next user outcome
+                        and tradeoff, decision, next Epic and handoff if created. Preserve the project ID.
+                        """))
+                .to("tack:thought-enter?name=po-product-review&maxTokens=500")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Review the accepted product, not the completed checklist. Read the latest Epic and
+                        your actual use, QA findings and Director feedback. Verify that no newer Epic is active.
+                        Imagine the next regular user. Why would they return, struggle, abandon it or prefer
+                        an alternative? Contrast two plausible improvements, including removing a limitation.
+                        Weigh observed pain, breadth, value, cost and risk. Favor a substantial, testable
+                        improvement over polish for its own sake. Preserve the mission's audience and constraints.
+                        In Kaneo update the latest Epic's product outlook once. Preserve its acceptance history.
+                        Choose the strongest next outcome, its evidence and a measurable before/after journey.
+                        Keep a small ranked set of alternatives. Retire weak or overlapping ideas.
+                        A violated requirement is a gap to address on its owning Epic. A bounded commission ends
+                        at its requested deliverable. For ongoing development invest while real user value remains.
+                        When returns diminish, say what evidence would justify resuming. Report your recommendation.
+                        """))
+                .to("tack:act?id=po-product-review&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Choose invest for a worthwhile, distinct user outcome within scope backed by experience
+                        or a clear testable hypothesis. A functional MVP alone is no reason to stop an ongoing
+                        product. Choose resume for existing active work, unresolved acceptance or an incomplete
+                        review. Choose rest for an explicitly bounded delivery or when remaining ideas lack
+                        sufficient value. Never invest just to fill a queue or rest to dodge an open requirement.
+                        """))
+                .to("tack:decide?id=po-investment&choices=invest,resume,rest")
+                .to("direct:po-after-review")
+                .to("tack:thought-exit?name=po-product-review");
+
+        from("direct:po-after-review")
+                .routeId("po-after-review")
+                .choice()
+                    .when(exchangeProperty("decision.po-investment.result").isEqualTo("invest"))
+                        .to("direct:po-next-increment")
+                    .when(exchangeProperty("decision.po-investment.result").isEqualTo("rest"))
+                        .to("direct:po-product-awareness")
+                        .setProperty("productReviewComplete", constant("yes"))
+                .end();
+
+        from("direct:po-next-increment")
+                .routeId("po-next-increment")
+                .removeProperty("act.po-discovery.outcome")
+                .removeProperty("act.po-walkthrough-target.outcome")
+                .removeProperty("act.po-experience.outcome")
+                .removeProperty("act.po-documentation.outcome")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        In the SAME verified project, check for active or partially filed Epics first.
+                        Reuse a matching one. Never start a second active increment. Otherwise create ONE
+                        PO-owned Epic for the chosen improvement, epic label, to-do. Keep the existing System,
+                        services and contracts as the baseline. State what users can do today, why improving
+                        it matters, and observable Given/When/Then examples for the new journey, failure or
+                        recovery, and regression protection. Decide product ambiguities. Carry forward the
+                        vision and a short ranked outlook. Leave accepted work closed and Story planning to PM.
+                        Read back the new ticket, assignee, label and status. Give the exact ID and user outcome
+                        for the team. If creation was ambiguous, recover by reading the project before retrying.
+                        """))
+                .to("tack:act?id=po-next-increment&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID)
+                .to("direct:po-product-awareness");
     }
 }

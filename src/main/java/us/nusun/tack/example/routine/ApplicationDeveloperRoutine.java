@@ -3,7 +3,6 @@ package us.nusun.tack.example.routine;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
-import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.SourceControlWriteToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
@@ -11,6 +10,8 @@ import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
@@ -21,13 +22,20 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ApplicationDeveloperRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/application-developer";
 
+    private final AgentRunStore runs;
+
+    public ApplicationDeveloperRoutine(AgentRunStore runs) {
+        this.runs = runs;
+    }
+
     @Override
     public List<RoutineDefinition> routines() { return List.of(routine()); }
 
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Application Developer")
-                .main("Deliver assigned implementation work through completion.", "direct:example-software-team-application-developer")
+                .main("Implement and validate assigned behavior in an existing Component repository.",
+                        "direct:example-software-team-application-developer")
                 .subroutine("work-selection", "Select the next assigned implementation task.", "direct:example-software-team-application-developer-work-selection")
                 .subroutine("implementation", "Implement and validate one assigned task.", "direct:example-software-team-application-developer-implementation")
                 .defaultLane("high-pass")
@@ -41,50 +49,49 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:example-software-team-application-developer")
                 .routeId("example-software-team-application-developer")
                 .to("direct:dev-application-developer-root-enter")
+                .to("direct:dev-orientation")
                 .setProperty("decision.application-developer-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:dev-orientation")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose the highest-priority actionable focus.
-                            - missing-basics: the verified mission project, authenticated Kaneo user, or required repository baseline is unavailable.
-                            - reconcile: your task has a verified merge, its PR needs source changes, or new evidence shows
-                              a completed Story still lacks required behavior.
-                            - implementation: advance actionable assigned work, prioritizing validated Defect repair over Stories.
-                              To-do plus assignment is the handoff. In-review work leaves room for independent coding.
-                            - integration: help on a safe PR after Architect hands it off or is unavailable, when no implementation is actionable.
-                            - coordination: a fresh inbound question needs your judgment.
+                            Choose the highest-priority actionable focus from current evidence.
+                            - review: an open API specification PR needs your independent verdict on its current
+                              head. Give the Epic ID and PR coordinates. Review before starting new source work.
+                            - reconcile: your own in-review Story or Defect merged, has review feedback, or
+                              a Done Story you own failed. Others check their own releases.
+                              This activity verifies builds, Routes and images and can update status. A pending build from a
+                              previous turn needs a fresh check here, even without a new message. Only a build just
+                              observed running in this turn warrants another ready task or secondary work.
+                            - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
+                              For a behavior change, choose this when the owning Component and its repository are verified.
+                              An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
+                              Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
+                              You own the Component's runtime settings. If your client targets the wrong address
+                              and the provider Service is known, choose implementation and fix your client now.
+                              This focus selects work and then supplies OpenShell and native source-write tools.
+                            - investigate: a failure on a delivered Component needs a technical diagnosis.
+                              You can reproduce it once with an empty assignment queue. Skip cases already
+                              investigated or under repair. Leave code changes for assigned work.
+                            - refresh: a specific assignment, repository or handoff needs discovery.
+                            - coordination: a fresh inbound question needs your judgment, or a currently verified failure
+                              on assigned work needs a handoff to its owner.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
-                            - wait: nothing else is actionable. Prefer fresh evidence over earlier wait conclusions.
+                            - secondary: look for work independent of the current blocker. A reported problem only blocks work when the next
+                              required change is outside your ownership.
+                            Verify source access during implementation when a task is ready.
                             """))
-                    .to("tack:decide?id=dev-focus&choices=missing-basics,reconcile,integration,implementation,coordination,complete,wait")
+                    .to("tack:decide?id=dev-focus&lane=low-pass&choices="
+                            + "review,reconcile,implementation,investigate,coordination,refresh,complete,secondary")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
                 .to("direct:dev-application-developer-root-exit");
 
-        from("direct:dev-focus-missing-basics")
-                .routeId("dev-focus-missing-basics")
-                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Focused missing-foundation response: communicate only when a concrete access/basic or Architect-
-                        established repository baseline is actually unavailable.
-                        """))
-                .to("tack:thought-enter?name=dev-missing-basics-focus&maxTokens=250")
-                .to("direct:dev-missing-basics-closeout")
-                .to("tack:thought-exit?name=dev-missing-basics-focus");
-
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned Story or Defect using its exact linked Gitea PR and fresh evidence.
-                        If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
-                        unmerged closure returns it to in-progress for repair on the existing branch where possible.
-                        Before closing a Story, read its current acceptance criteria and match each to evidence from the
-                        integrated change and checks. If any criterion is missing or unproven, keep or return it to
-                        in-progress and record the gap. Move a merged Defect back to in-progress for QA retest and
-                        record the fix locator. QA alone closes Defects.
-                        """))
-                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
-                .to("direct:dev-work-closeout-no-source");
+                .to("direct:engineering-reconcile-assignment")
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isNotEqualTo("NOOP"))
+                    .to("direct:dev-work-closeout-no-source")
+                .end();
 
         from("direct:dev-focus-implementation")
                 .routeId("dev-focus-implementation")
@@ -92,23 +99,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         One assigned Story or Defect. Keep its exact ticket and title paired with the parent outcome,
                         the concrete acceptance criteria, and which are proven or still open. Preserve branch, PR and blockers.
                         """))
-                .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=450")
+                .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
-                .to("tack:thought-exit?name=dev-implementation-focus");
-
-        from("direct:dev-focus-integration")
-                .routeId("dev-focus-integration")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Integrate one safe current-mission PR only after a fresh explicit Architect handoff or when
-                        Architect is unavailable. Fresh Gitea evidence must show it is open, targets the intended base,
-                        is mergeable/non-conflicted, sufficiently validated, and has no unresolved product/QA concern.
-                        Architect remains the primary integration owner; this is fallback help, not a reciprocal gate.
-                        Never require Director approval, QA "green",
-                        or another chat phrase. If evidence is unsafe or ambiguous, do not merge and report the concrete
-                        blocker to Architect.
-                        """))
-                .to("tack:act?id=dev-architect-pr-integration&toolProfile=" + IntegrationToolProfile.ID)
-                .to("direct:dev-work-closeout-no-source");
+                .to("tack:thought-exit?name=dev-implementation-focus")
+                .to("direct:dev-check-handoffs");
 
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
@@ -122,34 +116,111 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-complete")
                 .routeId("dev-focus-complete")
-                .setProperty("decision.application-developer-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:dev-focus-secondary")
+                    .otherwise()
+                        .setProperty("decision.application-developer-mission-complete.result", constant("yes"))
+                .end();
+
+        from("direct:dev-focus-secondary")
+                .routeId("dev-focus-secondary")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Before yielding, consider work independent of the blocker.
+                        - review: an open authored API head still needs your independent review.
+                        - refresh: a specific assignment or PR may have changed.
+                        - reconcile: merged work or changed review feedback needs verification.
+                        - implementation: a different ready assignment or an unfinished local test or
+                          refactoring on an active ticket can advance without the pending dependency.
+                        - investigate: a concrete engineering question would unblock design or a test.
+                        - wait: no productive work. Name the external change needed. Do not repeat a check.
+                        """))
+                .to("tack:decide?id=dev-capacity&lane=low-pass&choices=review,refresh,reconcile,implementation,investigate,wait")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:dev-focus-${exchangeProperty.decision.dev-capacity.result}");
+
+        from("direct:dev-focus-investigate")
+                .routeId("dev-focus-investigate")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check one unresolved technical question on the affected Component or contract.
+                        Use the reported revision. Reproduce with an isolated check and inspect the
+                        relevant code. Return the exact cause if established, evidence and affected
+                        decision. Leave existing work intact. No edits, commits or new PR here.
+                        """))
+                .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID)
+                .filter(exchangeProperty("act.dev-investigation.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:dev-work-closeout-no-source")
+                .end();
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check your assigned queue by project and assigneeId, including in-review.
+                        Check for open specification PRs in known API repos. Return the first
+                        assignment or review with its exact locator. If neither, check the latest
+                        team questions for an unexplained user failure. Give the interaction,
+                        actual result, affected Component and any verified diagnosis. Leave priority,
+                        ownership and investigation to the next activity. Skip ticket speculation,
+                        merged history and deployment forecasts. Name any missing project or repo.
+                        """))
+                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+
+        // Reconcile a fresh package once. Subsequent checks depend on observable assignment state.
+        from("direct:dev-check-handoffs")
+                .routeId("dev-check-handoffs")
+                .filter(exchangeProperty("act.dev-package.outcome").isNotNull())
+                    .removeProperty("act.dev-package.outcome")
+                    .to("direct:engineering-reconcile-assignment")
+                .end();
+
+        from("direct:dev-focus-refresh")
+                .routeId("dev-focus-refresh")
+                .to("direct:dev-orientation");
 
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reuse or verify the mission project and your Kaneo user via whoami. Filter by your ID in to-do,
-                        in-progress and in-review. Verify attached story/defect labels. Check exact linked PRs when needed
-                        to distinguish reconciliation, new review feedback, and active coding. A merged Defect awaiting QA
-                        is a handoff until concrete retest evidence requires more repair. Check recent targeted chat for
-                        actionable technical questions or feedback, including specific Done Stories whose closure is disputed.
-                        Preserve exact task and repository locators.
+                        Reuse the mission project and your Kaneo ID. If missing, resolve them with search
+                        and whoami. Check your assigned tasks, including in-review Stories and Defects.
+                        A merged PR or concrete feedback goes to reconciliation for verification and status.
+                        Leave all release checks there. Preserve the exact ticket and PR together.
+                        For a pending independent review, look for an OPEN specification PR in the API
+                        repository, even without an assigned Story. Record its owner, repo, number, head
+                        and parent Epic ID. Leave diff and verdict to review. Skip merged API history.
+                        A Component provides or consumes an API. Its annotated repository owns source.
+                        If the queue is empty, report any unexplained failure on a delivered Component
+                        with the user action and observed result. Leave diagnosis to investigation.
+                        A reported problem on the current build does not imply a pending rollout.
                         """))
-                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
+
+        from("direct:dev-focus-review")
+                .routeId("dev-focus-review")
+                .setHeader(TackHeaders.DECISION, body())
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Independently review one open API specification PR. First read the PR in its base
+                        repository. If closed or merged, stop without posting. System wiring is separate.
+                        Read the parent Epic and list_task_comments on the Epic itself. An existing verdict
+                        for this head stands. Do not renew it after a restart. A new head needs fresh review.
+                        Read the diff, specification.yaml at head and Spectral receipt. Verify the validated
+                        SHA and warning count. Warnings alone do not block. Reject webhook URLs in servers.
+                        An API can omit servers until deployment. Compare operations, schemas, examples,
+                        statuses and media types with the Epic. Check dependent operation IDs, every
+                        actor's journey and refresh, private data boundaries and stale-operation hazards.
+                        Recheck that the PR is open at the same head before commenting. On the verified Epic
+                        record owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES once.
+                        Confirm the comment. The Architect owns integration. Preserve native host requirements.
+                        """))
+                .to("tack:act?id=dev-contract-review&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID);
 
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
-                .setProperty("decision.developer-has-work.result", constant("no"))
                 .to("direct:dev-work-selection")
-                .choice()
-                    .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
-                        .to("direct:dev-implementation-loop")
-                        .to("direct:dev-work-closeout-no-source")
-                    .otherwise()
-                        .to("direct:dev-no-work-closeout")
+                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                    .to("direct:dev-implementation-loop")
+                    .to("direct:dev-work-closeout-no-source")
                 .end();
 
         from("direct:example-software-team-application-developer-work-selection")
@@ -158,10 +229,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("direct:dev-project-basics-check")
                 .choice()
                     .when(exchangeProperty("decision.developer-has-project-basics.result").isEqualTo("yes"))
-                        .setProperty("decision.developer-has-work.result", constant("no"))
                         .to("direct:dev-work-selection")
                         .choice()
-                            .when(exchangeProperty("decision.developer-has-work.result").isNotEqualTo("yes"))
+                            .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("none"))
                                 .to("direct:dev-no-work-closeout")
                         .end()
                     .endChoice()
@@ -186,10 +256,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        and Gitea owner/repo pairs. Keep the selected ticket and title paired with parent outcome and
-                        concrete criteria, plus technical question, branch/head/PR, validation, blockers and feedback.
+                        API PR and independent review with the exact reviewed head, and Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
+                        and title paired with the parent outcome and concrete criteria. Keep the technical question,
+                        branch/head/PR, validation, blockers and feedback.
                         """))
-                .to("tack:thought-enter?name=application-developer-routine&maxTokens=500");
+                .to("tack:thought-enter?name=application-developer-routine&maxTokens=900");
 
         from("direct:dev-application-developer-root-exit")
                 .routeId("dev-application-developer-root-exit")
@@ -233,10 +304,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             for each. Keep branch/PR, Kaneo state, technical question, feedback and blockers as relevant.
                             """))
                     .to("tack:thought-enter?name=dev-cycle&maxTokens=300")
-                    .setProperty("decision.developer-has-work.result", constant("no"))
                     .to("direct:dev-work-selection")
                     .choice()
-                        .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
+                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                             .to("direct:dev-implementation-loop")
                             .to("direct:dev-work-closeout-no-source")
                         .otherwise()
@@ -248,43 +318,65 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-team-chat-sync")
                 .routeId("dev-team-chat-sync")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        When asked to review an API, retain the repository and PR for refresh. An acknowledgement
+                        leaves that review outstanding until you record the verdict on the Epic.
                         Read only recent project chat needed for one useful technical exchange. Do not require an
                         existing conversation before posting. Initiate one concise message when a new/updated PR, an
                         ACTUAL implementation/access failure, technical finding, validation limitation, or named
                         question would help PM/PO/ARCH/QA/Director act sooner; otherwise answer one fresh technical question. Do
                         not ask PM to re-announce an assignment already represented by Kaneo to-do + assignee. Link
-                        authoritative Kaneo/Gitea evidence when useful. Do not volunteer
+                        authoritative Kaneo/SCM evidence when useful. Do not volunteer
                         for unassigned work or repeat generic status.
                         """))
                 .to("tack:act?id=dev-team-chat-sync&toolProfile=" + TeamChatToolProfile.ID);
 
         from("direct:dev-work-selection")
                 .routeId("dev-work-selection")
+                .setProperty("decision.developer-work-kind.result", constant("none"))
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Selected ticket and exact title, parent Epic outcome, concrete acceptance criteria, and verified
                         task, Epic, assignee and repository locators. Keep the criteria paired with this ticket at graduation.
                         """))
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the verified mission project and your whoami user ID. List assigned in-progress and to-do tasks.
-                        Select an actionable verified Defect before a Story. Prefer in-progress over to-do within each kind.
-                        Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
-                        Keep roughly 2–3 independent active coding units where available.
+                        Select and claim only. The next activity has sandbox and source writes. Leave Git
+                        operations and access checks there. Use the verified mission project and whoami ID.
+                        Start with a known repair. If you reproduced a failure on your own merged
+                        Story, verify that ticket, its assignment and merged PR. If still in-review
+                        with no open repair PR, return it to in-progress and select it for repair.
+                        Otherwise list assigned in-progress and to-do tasks.
+                        Prioritize a verified Defect. Read the latest PO disposition first, including
+                        on resumed work. Assignment alone is not validation. If untriaged or contradicted
+                        by the pinned contract, request a PO decision once and select other work.
+                        Prefer in-progress over to-do within each kind.
+                        Skip pending builds, open PRs awaiting review, and Defects awaiting QA.
+                        Prioritize the first working end-to-end journey. Complete the selected slice before
+                        expanding scope. Product guides and architecture pages belong to PO and ARCH in System.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
-                        concrete task acceptance criteria, repository and validation target. Verify incoming prerequisites
+                        concrete task acceptance criteria, the owning Component and its repository, and validation
+                        target. If the Component for behavior work is unverified, return to orientation before claiming it.
+                        Verify incoming prerequisites
                         are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
                         For a topology investigation require an explicit technical question and affected items.
-                        To-do plus assignment is the complete PM handoff. Claim the selected to-do task using update_task_status.
-                        If PR evidence for an in-progress candidate is unknown, leave it unresolved and consider eligible to-do work.
+                        Before claiming source work read catalog-info.yaml on main using get_file_contents.
+                        Compare spec.system against this mission's System independently of the Story text.
+                        Require kind: Component providing the API for a server or consuming it for a client.
+                        If absent, kind: API, wrong System or
+                        unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
+                        Otherwise claim the assigned to-do task using update_task_status with in-progress.
+                        Check the owning repository for an in-progress task's PR. No PR is normal while coding.
+                        Resume that checkout unless blocked. A PR awaiting someone else's action frees you for other work.
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one assigned actionable defect or story now selected in-progress? Answer yes for
-                        active normal implementation/recovery or explicit topology investigation. An open PR waiting only
-                        on integration is not actionable implementation, but it does not make another assigned to-do
-                        ineligible. Answer no only when no actionable in-progress or eligible assigned to-do source unit exists.
+                        Classify the selected in-progress assignment, regardless of the tools used to select it.
+                        - source: an assigned Story or validated Defect has criteria and a verified owning Component.
+                          Include tests, refactoring and repairs. The next activity supplies checkout and source writes.
+                        - investigation: the assignment specifically asks for a technical finding without code changes.
+                        - none: no actionable assignment, unresolved ownership, or a PR waiting only for integration.
+                        A selection tool cannot establish checkout access. Leave that check to source.
                         """))
-                .to("tack:decide?id=developer-has-work")
+                .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,none")
                 .to("tack:thought-exit?name=dev-selection");
 
         from("direct:dev-implementation-loop")
@@ -297,122 +389,177 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("developerImplementationCycle",
                             simple("${exchangeProperty.developerImplementationCycle}++", Integer.class))
                     .setProperty("devImplementationStepProgress", constant(false))
-                    .setProperty("decision.developer-has-valid-task-context.result", constant("no"))
-                    .setProperty("decision.developer-is-topology-investigation.result", constant("no"))
+                    .setProperty("act.dev-delivery-step.interrupted", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
-                            classification, branch/PR, source findings or topology result, feedback and blockers.
+                            classification, repository, checkout path, branch/HEAD, edits and git status, last command
+                            and outcome, unresolved failure and exact next step. Retain completed mutation receipts.
+                            A later successful build supersedes earlier retrieval or wrapper errors.
                             """))
-                    .to("tack:thought-enter?name=dev-implementation&maxTokens=250")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Is selected source-work context valid enough to perform assigned work? Normal delivery requires
-                            assignment, exact defect/story classification, parent outcome, concrete task criteria, repository,
-                            dependency state, expected validation evidence, and the Architect-established main baseline.
-                            A missing feature branch, PM chat confirmation, or speculative push permission is not a blocker.
-                            Topology investigation requires
-                            assignment, repository, dependency-free state, affected work ids, acceptance refs, exact
-                            technical question. Answer no on genuinely missing/contradictory required context.
-                            """))
-                    .to("tack:decide?id=developer-has-valid-task-context")
+                    .to("tack:thought-enter?name=dev-implementation&maxTokens=950")
                     .choice()
-                        .when(exchangeProperty("decision.developer-has-valid-task-context.result").isEqualTo("yes"))
+                        .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("investigation"))
                             .setHeader(TackHeaders.PROMPT, constant("""
-                                    Is this selected implementation child explicitly a topology investigation rather than normal
-                                    source delivery? Answer yes only when current task description clearly asks for evidence
-                                    gathering and an exact technical sequencing/integration question.
+                                    Investigate only source/docs/affected Kaneo work needed to answer the exact topology question.
+                                    Trace referenced dependencies and source boundaries. Do not change source merely to create
+                                    progress. Stop when requested facts are established or
+                                    remaining uncertainty is clearly product-owned.
                                     """))
-                            .to("tack:decide?id=developer-is-topology-investigation")
+                            .to("tack:act?id=dev-topology-investigation&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                            .setHeader(TackHeaders.PROMPT, constant("""
+                                    Update only the selected topology investigation. Add one concise evidence comment containing
+                                    affected work IDs, observed source/contract facts,
+                                    evidence-backed dependency/sequencing recommendation, and residual product question if any.
+                                    Keep unresolved investigation work in-progress. A Story whose sole evidence objective is
+                                    fulfilled can be done without a PR. PM owns changes to downstream dependencies.
+                                    """))
+                            .to("tack:act?id=dev-topology-finding-update&toolProfile=" + EngineeringWorkToolProfile.ID)
                             .choice()
-                                .when(exchangeProperty("decision.developer-is-topology-investigation.result").isEqualTo("yes"))
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                            Investigate only source/docs/affected Kaneo work needed to answer the exact topology question.
-                                            Trace referenced dependencies and source boundaries. Do not change source merely to create
-                                            progress. Stop when requested facts are established or
-                                            remaining uncertainty is clearly product-owned.
-                                            """))
-                                    .to("tack:act?id=dev-topology-investigation&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                            Update only the selected topology investigation. Add one concise evidence comment containing
-                                            affected work IDs, observed source/contract facts,
-                                            evidence-backed dependency/sequencing recommendation, and residual product question if any.
-                                            Keep unresolved investigation work in-progress. A Story whose sole evidence objective is
-                                            fulfilled can be done without a PR. PM owns changes to downstream dependencies.
-                                            """))
-                                    .to("tack:act?id=dev-topology-finding-update&toolProfile=" + EngineeringWorkToolProfile.ID)
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-topology-finding-update.durableProgress").isEqualTo(true))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                    .end().endChoice()
-                                .otherwise()
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                        Before editing, use get_task on the selected task ID to verify its ticket, title and concrete acceptance
-                                        criteria against the parent outcome in thought. If scope is missing or conflicting, report it for PM/PO.
-                                        Implement one coherent slice of those criteria in the established repository. Use/create the task branch,
-                                        validate changed behavior locally when practical, commit, push, and create/update one PR;
-                                        avoid duplicate PRs. Do not initialize or provision repository architecture. Do not
-                                        preflight hypothetical collaborator
-                                        permission. Attempt the ordinary push/PR workflow; only a real auth/authorization rejection is a
-                                        blocker. For evidence-backed source-refresh feedback, recover the same task branch against
-                                        current origin/main when present, rerun relevant validation, and reuse the same open PR when
-                                        possible. If resolution requires incompatible product behavior, do not guess; leave concise
-                                        blocker evidence for Product Owner/PM. Do not create replacement
-                                        tasks or branches merely to advance workflow. If the complete slice already exists on
-                                        the integrated base, verify the exact commit and run required checks instead of creating an empty PR.
-                                        Before pushing or updating a PR, compare the actual diff and behavioral checks to those criteria.
-                                        Include lasting documentation where needed. In the PR, name which criteria the current head
-                                        demonstrates and which remain open.
-                                        Correct or accurately re-scope a mismatched existing PR; otherwise hold it and record the mismatch.
-                                        """))
-                                    .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID)
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                    .end()
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                        Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
-                                        Move it to in-review when the open PR matches its stated task scope and has relevant validation.
-                                        Record a mismatch with the PR, required behavior and actual diff; keep the Story in-progress
-                                        and surface it to Architect and PM. After integration, close a Story only with evidence for every
-                                        acceptance criterion. QA owns Defect retest and closure.
-                                        """))
-                                    .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                    .end()
+                                .when(exchangeProperty("act.dev-topology-finding-update.durableProgress").isEqualTo(true))
+                                    .setProperty("devImplementationMadeProgress", constant(true))
+                                    .setProperty("devImplementationStepProgress", constant(true))
                             .end().endChoice()
-                        .otherwise()
+                        .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("source"))
                             .setHeader(TackHeaders.PROMPT, constant("""
-                                    Do not touch source. Keep selected child in-progress and add one concise evidence
-                                    comment naming the observed gap and its owner. Architect owns any missing or incorrect main
-                                    baseline. PM owns missing or malformed delivery context. Untested source permission and missing
-                                    Mattermost confirmation are not blockers. Do not encode a named BLOCKED workflow state.
-                                    """))
-                            .to("tack:act?id=dev-invalid-context-blocked&toolProfile=" + EngineeringWorkToolProfile.ID)
+                                Advance only the selected ticket. Verify its criteria with get_task,
+                                the checkout origin and kind: Component on main. Confirm the System
+                                and API relationships. On mismatch return the gap to PM without writes.
+                                Continue unfinished edits. Start a follow-up to a merged PR from current main.
+                                On a live failure with passing tests, reproduce the difference in
+                                the fixture first. Compare the actual HTTP request and response
+                                headers, body and status before investigating dependencies.
+                                Otherwise start with one failing behavior test or the smallest handler.
+                                Write it before further exploration. Use the generated README and pinned
+                                contract for the affected operations. Diagnose the first real test
+                                failure from its report, correct it and rerun in this checkout.
+                                Stop after the focused edit and test cycle. Report checkout, branch,
+                                HEAD, status, changed behavior, check, gaps and precise next action.
+                                Leave full verification, commit and packaging for the next activities.
+                                """))
+                            .to("direct:dev-code")
+                            .to("direct:dev-after-edit")
                             .choice()
-                                .when(exchangeProperty("act.dev-invalid-context-blocked.durableProgress").isEqualTo(true))
+                                .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
+                                    .setProperty("devImplementationStepProgress", constant(false))
+                                .when(or(exchangeProperty("act.dev-validation-step.durableProgress").isEqualTo(true),
+                                        exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
+                                        exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
                                     .setProperty("devImplementationMadeProgress", constant(true))
                                     .setProperty("devImplementationStepProgress", constant(true))
                             .end()
+                            .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                                    exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true),
+                                    exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
+                                .setHeader(TackHeaders.PROMPT, constant("""
+                                        Leave closed, archived or reassigned tasks unchanged. For current work
+                                        record exact owner/repo/PR, head, criteria demonstrated and gaps.
+                                        A matching validated PR goes to in-review, even when already merged.
+                                        Leave it there for the next release check. Only live reconciliation can
+                                        close a delivery Story. QA owns Defect closure. Record a mismatch with
+                                        the PR, required behavior and actual diff. Keep such work in-progress
+                                        and surface it to Architect and PM. Cite only observed access failures.
+                                        """))
+                                .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
+                                .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
+                                    .setProperty("devImplementationMadeProgress", constant(true))
+                                    .setProperty("devImplementationStepProgress", constant(true))
+                                .end()
+                            .end()
                     .end()
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Is this implementation step complete for now because normal source delivery has an open
-                            reviewable PR with current validation and an in-review handoff, verified integrated source already
-                            meets the Story with required validation, topology investigation has recorded the
-                            requested evidence, or a concrete observed blocker has been durably recorded? Answer no only
-                            when an obvious next production-code/test/recovery/investigation step
-                            is still required before that natural stop.
-                            """))
-                    .to("tack:decide?id=developer-implementation-complete")
-                    .choice()
-                        .when(exchangeProperty("decision.developer-implementation-complete.result").isEqualTo("yes"))
+                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
+                        .setHeader(TackHeaders.PROMPT, constant("""
+                                Is this implementation step complete for now because a validated open or merged
+                                PR has an in-review handoff, a topology investigation has recorded the
+                                requested evidence, or a concrete observed blocker has been durably recorded? Answer no only
+                                when an obvious next production-code/test/recovery/investigation step
+                                is still required before that natural stop.
+                                """))
+                        .to("tack:decide?id=developer-implementation-complete")
+                        .filter(exchangeProperty("decision.developer-implementation-complete.result").isEqualTo("yes"))
                             .setProperty("devImplementationStepProgress", constant(false))
+                        .end()
                     .end()
                     .to("tack:thought-exit?name=dev-implementation")
                 .end();
+
+        // Stay in the selected task's thought until a normal report or a bounded return to selection.
+        from("direct:dev-code")
+                .routeId("dev-code")
+                .to("direct:dev-code-pass")
+                .setProperty("devContinuations", constant(0))
+                .loopDoWhile(and(or(exchangeProperty("act.dev-delivery-step.budgetExhausted").isEqualTo(true),
+                                exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true)),
+                        exchangeProperty("devContinuations").isLessThan(2)))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Resume this interrupted task in place. Check the task is still yours
+                            and confirm the recorded checkout, branch, HEAD and git status/diff. Use the last
+                            command result and completed edits. If a test failed, inspect that failure
+                            and change one thing before rerunning it. If no implementation edit occurred, change tactics:
+                            write the smallest handler or regression test now. Resume the edit or focused test
+                            directly. Do not spend this pass researching libraries or re-reading whole files.
+                            Resolve uncertain writes by inspecting their effects. Never repeat a confirmed write.
+                            If ownership or prerequisites changed, or a failure persists without a new approach,
+                            stop with the precise blocker. Otherwise finish the focused check and report
+                            task, path, branch, HEAD, status, changes, test results and remaining work.
+                            """))
+                    .to("direct:dev-code-pass")
+                    .setProperty("devContinuations", simple("${exchangeProperty.devContinuations}++", Integer.class))
+                .end();
+
+        from("direct:dev-code-pass")
+                .routeId("dev-code-pass")
+                .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID);
+
+        from("direct:dev-after-edit")
+                .routeId("dev-after-edit")
+                .removeProperty("act.dev-validation-step.interrupted")
+                .removeProperty("act.dev-validation-step.durableProgress")
+                .removeProperty("act.dev-package.outcome")
+                .removeProperty("act.dev-package.interrupted")
+                .removeProperty("act.dev-package.durableProgress")
+                .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.dev-delivery-step.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:dev-verify")
+                    .filter(and(exchangeProperty("act.dev-validation-step.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true)))
+                        .to("direct:dev-package")
+                    .end()
+                .end();
+
+        from("direct:dev-verify")
+                .routeId("dev-verify")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Recheck the live assignment first. Validate only current work in the same
+                        checkout. Include the latest upstream base before testing. Compare the diff to the task's acceptance
+                        examples. Resolve the first failing test, rerun it and close missing coverage. Use
+                        HTTP status, media type and state assertions for API changes. Include malformed
+                        inputs, isolation and concurrency as applicable. For UI work exercise rendered
+                        controls and proxy calls. Keep build tests isolated from live services. Check the
+                        runtime target against the actual provider Service and port before verification.
+                        For a Maven service run clean verify. Commit validated changes locally. Report success only
+                        for a verified commit with exact HEAD, test command, counts and remaining limitations.
+                        If still failing, preserve the edits and name the next concrete fix. Leave push to packaging.
+                        """))
+                .to("tack:act?id=dev-validation-step&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID);
+
+        from("direct:dev-package")
+                .routeId("dev-package")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Recheck the live assignment before packaging. Read git status, HEAD, origin and
+                        diff against current main. Match validation and actual files to the task. If no validated
+                        change exists, return the specific next coding or test step without pushing.
+                        Reuse an open PR. If this exact fix already merged, return its merge SHA.
+                        Reuse the verified clean build and test counts for this exact HEAD. Inspect
+                        localhost fixtures and client targets against the verified Service without
+                        repeating the build. Return a changed checkout to validation.
+                        If a correction is required return it for repair and validation before submission.
+                        Never edit source or publish a different commit during packaging.
+                        Push the validated feature branch and open or update one upstream PR.
+                        Include the task, covered criteria, remaining gaps, test command and counts in the PR.
+                        Verify the actual PR head and base. Return exact repository, PR, head and test evidence
+                        for the next Kaneo activity. A source failure requires the actual rejected operation.
+                        """))
+                .to("tack:act?id=dev-package&toolProfile=" + SourceControlWriteToolProfile.ID);
 
         from("direct:dev-work-closeout-no-source")
                 .routeId("dev-work-closeout-no-source")

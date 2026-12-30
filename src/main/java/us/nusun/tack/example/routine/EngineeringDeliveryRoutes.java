@@ -1,0 +1,84 @@
+package us.nusun.tack.example.routine;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import org.apache.camel.builder.RouteBuilder;
+import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
+import us.nusun.tack.framework.routine.TackHeaders;
+
+import static org.apache.camel.builder.PredicateBuilder.and;
+
+/** Shared by the Developer and Architect for changes assigned to their own account. */
+@ApplicationScoped
+public class EngineeringDeliveryRoutes extends RouteBuilder {
+    @Override
+    public void configure() {
+        from("direct:engineering-reconcile-assignment")
+                .routeId("engineering-reconcile-assignment")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use whoami and list_tasks with this projectId, your assigneeId and in-review.
+                        Pick one assignment. Include a Done Story only for new failure evidence.
+                        Confirm get_task matches your account and project. No match means NOOP now,
+                        before any comment, PR or deployment lookup. Merging a teammate's PR never
+                        transfers their assignment. For your ticket, verify the exact PR.
+                        No assignment, unmerged PR awaiting review or unchanged external hold: NOOP.
+                        For requested changes or an unmerged closure, record the feedback, return
+                        the ticket to in-progress and report BLOCKED for repair.
+                        For a merge, check the matching Component PipelineRun once. If absent,
+                        running or rolling out, leave in-review and return NOOP with the pending
+                        prerequisite. Never poll. A failed build needs a single comment naming run,
+                        revision and failed step. Move the ticket to in-progress, verify it and
+                        report BLOCKED for repair.
+                        Match clone COMMIT to the merge or a later main containing it. Verify
+                        IMAGE_DIGEST against a current ready Pod. Take the HTTPS Route from the
+                        cluster. Restrict file reads to a missing contract pin or entry point.
+                        Only return SUCCEEDED with ticket, criteria, PR, merge, build, commit,
+                        namespace, ready Pod, digest, URL and exact interaction to try. For a
+                        non-service change identify the integrated evidence instead. Missing proof
+                        is BLOCKED. Leave behavior, diagnosis and closure to the next activities.
+                        """))
+                .to("tack:act?id=engineering-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE)
+                .filter(and(exchangeProperty("act.engineering-story-reconcile.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:engineering-live-check")
+                .end();
+
+        from("direct:engineering-live-check")
+                .routeId("engineering-live-check")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Release handoff: ${exchangeProperty.act.engineering-story-reconcile.summary}
+                        Check only this change. Use get_task to read the assigned criterion from
+                        the verified ticket. Confirm the same Pod and digest with pods_get.
+                        A changed release or missing prerequisite is BLOCKED. For a non-service
+                        change report the integrated evidence instead.
+                        Run your own check before QA retest. Use the sandbox and unique inputs.
+                        For UI use a phone browser. Follow the real control, check what the form
+                        will submit and verify the visible result. HTTP alone cannot prove a UI fix.
+                        Test a provider independently of downstream UI. Stop on the first mismatch.
+                        Report ticket, revision, URL, action, expectation, observation and untested
+                        criteria. Reproducing a failure completes the check. Leave diagnosis to repair.
+                        """))
+                .to("tack:act?id=engineering-live-check&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.LIVE)
+                .filter(and(exchangeProperty("act.engineering-live-check.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.engineering-live-check.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:engineering-live-result")
+                .end();
+
+        from("direct:engineering-live-result")
+                .routeId("engineering-live-result")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Release handoff: ${exchangeProperty.act.engineering-story-reconcile.summary}
+                        Live observation: ${exchangeProperty.act.engineering-live-check.summary}
+                        Use these reports to focus on one assignment. Verify get_task, owner,
+                        project, status and criteria. Stop on mismatched tickets or stale evidence.
+                        Record the PR, merge, build, ready image and observed behavior once.
+                        For a reproduced mismatch include the URL, action, expected and actual result
+                        and return the ticket to in-progress for repair. A failed probe alone or
+                        missing evidence leaves the assignment open. Name what still needs checking.
+                        Match every criterion to actual evidence before closing a Story. HTTP tests
+                        with a simulated service cannot establish a browser journey. For a verified
+                        merged Defect return it to in-progress for QA retest. QA owns Defect closure.
+                        Read back any change. Leave coding and further investigation to implementation.
+                        """))
+                .to("tack:act?id=engineering-live-result&toolProfile=" + EngineeringWorkToolProfile.ID);
+    }
+}
