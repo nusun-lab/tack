@@ -22,7 +22,10 @@ public final class SandboxExecTool {
         this.logTokens = logTokens;
     }
 
-    @Tool("Execute a shell command in this persona's persistent OpenShell sandbox. Git authentication and commit identity are already configured for this persona. Use ordinary Git commands and preserve that identity. If it fails, inspect the configuration and report the discrepancy. Use it for git operations, repository inspection and edits, builds, tests, and other development work. The sandbox persists across AgentRuns for this persona within the mission.")
+    @Tool("Execute a shell command in this persona's persistent OpenShell sandbox for repository inspection, edits, builds and tests. "
+            + "Git authentication and commit identity may be preconfigured. Use ordinary Git commands and preserve any configured identity. "
+            + "If access or identity is missing, inspect the configuration without exposing credentials and report the issue. "
+            + "The sandbox persists across AgentRuns for this persona within the mission.")
     public OpenShellGrpcClient.SandboxExecResult sandbox_exec(
             @P("Command for /bin/sh -lc with pipefail where supported. For build or test evidence preserve the command's exit status, including when filtering output.") String command,
             @P("Working directory inside the sandbox. Use /sandbox until a repository has been cloned, then use the repository directory.") String workdir) {
