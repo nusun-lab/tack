@@ -93,46 +93,53 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-reconcile-assignment")
                 .routeId("dev-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work only in the verified mission project. Use projectId + assigneeId + in-review
-                        with list_tasks. An empty queue ends this act unless a specific current-project
-                        ticket has new failure evidence. No general search for work. Verify get_task.projectId
-                        and assignee before any comment, status change or repository investigation.
-                        Reconcile one assigned Story or Defect using its exact linked SCM PR and fresh evidence.
-                        Prefer the oldest merged work with an unresolved criterion or missing status transition.
-                        Skip open PRs in favor of merged ones. With no in-review work or new failure stop
-                        immediately, without writing. Suppress repeated handoffs. For a ready change publish
-                        the exact HTTPS Route, tested operation, commit, build and digest in the Story
-                        comment now so QA and PO can run independently. Test the owning slice against its
-                        own criteria. Downstream UI and Final verification do not gate a provider Story.
-                        If open and awaiting merge, leave it in-review. Concrete feedback requiring implementation or an
-                        unmerged closure returns it to in-progress for repair on the existing branch where possible.
-                        For a merged CF-IDP service follow the per-Component release guidance.
-                        Read its PipelineRun once.
-                        Missing or running build: leave in-review and END this activity immediately with
-                        its name, status and next check. No polling Pods or TaskRuns to wait for a build.
-                        On completion match the clone TaskRun COMMIT to the merge, or to a later main
-                        containing the change. If rollout is pending report it once and yield.
-                        Failed package: record PipelineRun, revision and failed step once, return your Story to
-                        in-progress now. Next implementation activity reproduces with mvn -B clean verify
-                        without other services running.
-                        A failed live interaction on your deployed Story is actionable now. Record
-                        the Route, image, expected and actual result. Use update_task_status to return
-                        your Story to in-progress and read it back before handing off. Repair from
-                        current main with a new PR. A client target or rendering error belongs to
-                        the existing client Story. No separate Defect or Architect decision is needed.
-                        Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
-                        Exercise your deployed slice directly with unique inputs. For rendered UI
-                        use the browser recipe in tool guidance. Confirm a real interaction and service response
-                        on the current image. If a dependency is still a starter, exercise available
-                        behavior, identify what remains unproven and revisit once deployed.
-                        For a merged Story, match each criterion to the integrated change and checks. When verified,
-                        record the merge SHA and validation on your Story, use update_task_status to move it to done
-                        and read it back. PO waits for this before acceptance. If a criterion is missing, return it to
-                        in-progress and record the gap. Move a merged Defect back to in-progress for QA retest and
-                        record the fix locator. QA alone closes Defects. This pass changes work records. Leave code changes
-                        to implementation on the next cycle. A missing write tool here is not a SCM denial.
+                        Establish whether ONE assigned change is ready for a live check. Use the
+                        verified projectId, assigneeId and in-review with list_tasks. Include a Done
+                        Story only for new failure evidence. Read get_task and verify project and
+                        owner before any comment or status change. Prefer the oldest merged ticket
+                        with an open criterion. Verify its exact PR. No general work search.
+                        No assignment, unmerged PR awaiting review or unchanged external hold: NOOP.
+                        For requested changes or an unmerged closure, record the feedback, return
+                        the ticket to in-progress and report BLOCKED for repair.
+                        For a merge, check the matching Component PipelineRun once. If absent,
+                        running or rolling out, leave in-review and return NOOP with the pending
+                        prerequisite. Never poll. A failed build needs a single comment naming run,
+                        revision and failed step. Move the ticket to in-progress, verify it and
+                        report BLOCKED for repair.
+                        Match clone COMMIT to the merge or a later main containing it. Verify
+                        IMAGE_DIGEST against a current ready Pod. Take the HTTPS Route from the
+                        cluster. Restrict file reads to a missing contract pin or entry point.
+                        Only return SUCCEEDED with ticket, criteria, PR, merge, build, commit,
+                        namespace, ready Pod, digest, URL and exact interaction to try. For a
+                        non-service change identify the integrated evidence instead. Missing proof
+                        is BLOCKED. Leave behavior, diagnosis and closure to the next activities.
                         """))
-                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE);
+                .to("tack:act?id=dev-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE)
+                .filter(exchangeProperty("act.dev-story-reconcile.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:dev-live-check")
+                .end();
+
+        from("direct:dev-live-check")
+                .routeId("dev-live-check")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Exercise the identified change and settle this ticket. Confirm get_task
+                        matches your assignment, project, status and criteria. For a service require
+                        the verified merge, build and URL. Check pods_get for the same ready Pod
+                        and digest. If evidence changed or a dependency is still a starter, return
+                        BLOCKED with the missing proof. Leave pending work in-review.
+                        Use unique inputs at the deployed Route. For UI use the phone browser,
+                        follow a real control and verify the visible result. Test a provider against
+                        its own criteria independently of downstream UI and Final verification.
+                        On the first confirmed failure, comment with revision, URL, action, expected
+                        and actual behavior. Return your ticket to in-progress with update_task_status,
+                        read it back and stop. Diagnosis, code inspection and repair belong to
+                        implementation. Use the sandbox only for the live check, never to clone or edit.
+                        On success match each criterion to its evidence, including any non-service
+                        change. Record the PR, merge, verification and release on the assignment once.
+                        Move a verified Story to done. Return a merged Defect to in-progress for
+                        QA retest. QA owns Defect closure. Read back the resulting state.
+                        """))
+                .to("tack:act?id=dev-live-check&toolProfile=" + EngineeringWorkToolProfile.LIVE);
 
         from("direct:dev-focus-implementation")
                 .routeId("dev-focus-implementation")

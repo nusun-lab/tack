@@ -710,6 +710,28 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"SUCCEEDED,true", "PARTIAL,false", "NOOP,false", "BLOCKED,false"})
+    void liveCheckRequiresCompletedReleaseEvidence(String outcome, boolean expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("dev-reconcile-assignment")).toList());
+            replaceStep(model, "dev-reconcile-assignment", "direct:release");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:release").setProperty("act.dev-story-reconcile.outcome", constant(outcome));
+                    from("direct:dev-live-check").setBody(constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals(expected, producer.requestBody("direct:dev-reconcile-assignment", false));
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"NOOP,false", "SUCCEEDED,true", "BLOCKED,true"})
     void developerSkipsOnlyUnchangedReconciliationChat(String outcome, boolean handoff) throws Exception {
         try (var context = new DefaultCamelContext()) {

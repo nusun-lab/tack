@@ -48,6 +48,10 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
         return addResourceReads(profile).allowTools(SERVER, "pods_get", "pods_list_in_namespace");
     }
 
+    ToolProfile.Builder addPodRead(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTool(SERVER, "pods_get");
+    }
+
     ToolProfile.Builder addResourceReads(ToolProfile.Builder profile) {
         return profile.mcpServer(server).allowTools(SERVER, "resources_get", "resources_list");
     }

@@ -267,12 +267,21 @@ class DeliveryToolProfileTest {
                 .findFirst().orElseThrow();
         assertFalse(claim.allowsTool("openshift", "resources_get"));
         assertTrue(reconcile.allowsTool("openshift", "resources_get"));
-        assertTrue(reconcile.allowsTool("sandbox", "sandbox_exec"));
+        assertFalse(reconcile.allowsTool("sandbox", "sandbox_exec"));
         assertTrue(reconcile.allowsTool("openshift", "pods_get"));
         assertTrue(reconcile.allowsTool("kaneo", "update_task_status"));
         assertTrue(reconcile.allowsTool("kaneo", "list_tasks"));
         assertFalse(reconcile.allowsTool("kaneo", "search"));
         assertFalse(reconcile.allowsTool("gitea", "pull_request_write"));
+        var live = work.stream().filter(p -> EngineeringWorkToolProfile.LIVE.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(live.allowsTool("sandbox", "sandbox_exec"));
+        assertTrue(live.allowsTool("kaneo", "get_task"));
+        assertTrue(live.allowsTool("kaneo", "update_task_status"));
+        assertTrue(live.allowsTool("openshift", "pods_get"));
+        assertFalse(live.allowsTool("openshift", "resources_list"));
+        assertFalse(live.allowsTool("gitea", "get_file_contents"));
+        assertFalse(live.allowsTool("kaneo", "list_tasks"));
         assertTrue(claim.allowsTool("gitea", "get_file_contents"));
         assertTrue(assign.allowsTool("gitea", "get_file_contents"));
         assertFalse(claim.allowsTool("gitea", "pull_request_write"));

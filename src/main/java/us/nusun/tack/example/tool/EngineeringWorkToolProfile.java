@@ -12,6 +12,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public static final String ID = "engineering-work";
 
     public static final String RECONCILE = "engineering-reconcile";
+    public static final String LIVE = "engineering-live-check";
 
     private final OpenShiftObservationToolProfile observer;
     private final KaneoMcpServer kaneo;
@@ -27,9 +28,15 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(work(ID).build(), observer.addTo(work(RECONCILE))
-                .denyTool(KaneoMcpServer.ID, "search")
-                .allowTool("sandbox", "sandbox_exec").build());
+        return List.of(work(ID).build(),
+                observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search").build(),
+                observer.addPodRead(ToolProfile.builder(LIVE))
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "list_task_comments",
+                                "create_task_comment", "update_task_status")
+                        .allowTool("sandbox", "sandbox_exec")
+                        .promptGuidance(KaneoWorkGuidance.LIFECYCLE + BrowserGuidance.JOURNEY)
+                        .build());
     }
 
     private ToolProfile.Builder work(String id) {
@@ -52,6 +59,6 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                 .allowTool(scm.id(), "get_file_contents")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
                         + RepositoryWritingGuidance.DISCOVERY
-                        + (RECONCILE.equals(id) ? OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY : ""));
+                        + (RECONCILE.equals(id) ? OpenShiftObservationToolProfile.RELEASE : ""));
     }
 }
