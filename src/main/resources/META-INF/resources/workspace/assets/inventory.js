@@ -20,13 +20,8 @@ export function pageInventory(page, view, params) {
       return inventoryGroup('routines', arr(view.routines), routineInfo, params.get('routine'));
     case 'inference-lanes':
       return inventoryGroup('inference lanes', arr(view.inferenceLanes), laneInfo);
-    case 'tools': {
-      const profiles = arr(view.toolProfiles);
-      const servers = [...mcpServers(profiles)].map(([id, connection]) => ({id, connection}));
-      const selected = ['profiles', 'servers'].includes(params.get('show')) ? null : params.get('profile');
-      return inventoryGroup('MCP servers', servers, serverInfo) +
-        inventoryGroup('tool profiles', profiles, profileInfo, selected);
-    }
+    case 'tools':
+      return toolInventory(arr(view.toolProfiles), params);
   }
 }
 
@@ -70,49 +65,76 @@ function laneInfo(l) {
   </article>`;
 }
 
-function mcpServers(profiles) {
+function toolInventory(profiles, params) {
+  // Include the selected profile in the reverse links even when its details are above the tables.
   const servers = new Map();
   for (const profile of profiles) {
     for (const [id, policy] of Object.entries(obj(profile.servers))) {
-      if (policy.connection) servers.set(id, policy.connection);
+      if (!policy.connection) continue;
+      if (!servers.has(id)) servers.set(id, {id, connection:policy.connection, profiles:[]});
+      servers.get(id).profiles.push(profile.id);
     }
   }
-  return servers;
+  const others = profiles.filter(p => p.id !== params.get('profile'));
+  const scope = {persona:params.get('persona'), routine:params.get('routine')};
+  return `<section class="tool-inventory">
+    <div class="pf-head"><h2>Inventory</h2></div>
+    <div class="inventory-columns">
+      <div>
+        <div class="pf-head"><h3>MCP servers (${servers.size})</h3></div>
+        <div class="stack">${[...servers.values()].map(s => serverInfo(s, scope)).join('') ||
+          '<div class="empty">No MCP servers configured.</div>'}</div>
+      </div>
+      <div>
+        <div class="pf-head"><h3>${others.length < profiles.length ? 'Other tool profiles' : 'Tool profiles'} (${others.length})</h3></div>
+        ${others.map(profileInfo).join('') || `<div class="empty">${profiles.length ? 'Selected profile shown above.' : 'No tool profiles configured.'}</div>`}
+      </div>
+    </div>
+  </section>`;
 }
 
-function serverInfo({id, connection: server}) {
+function serverInfo({id, connection: server, profiles}, scope) {
+  // Display the endpoint without URL credentials, query parameters or fragments.
+  const url = URL.canParse(server.url) ? new URL(server.url) : null;
   return `<article class="card">
     <div class="inventory-title"><h3>${esc(id)}</h3><span class="label mono">${esc(server.transportType || '')}</span></div>
-    <dl class="kv"><dt>URL</dt><dd>${esc(server.url || '(not configured)')}</dd><dt>Auth header</dt><dd class="mono">${esc(server.authHeaderName || '')}</dd><dt>Extra headers</dt><dd>${arr(server.extraHeaderNames).map(key => `<span class="label mono">${esc(key)}</span>`).join(' ') || '<span class="muted">none</span>'}</dd></dl>
+    <div class="mono">${url?.host ? esc(url.origin + url.pathname) : '(not configured)'}</div>
+    <dl class="kv">
+      <dt>Auth header</dt><dd class="mono">${esc(server.authHeaderName || 'none')}</dd>
+      <dt>Extra headers</dt><dd>${arr(server.extraHeaderNames).map(key => `<span class="label mono">${esc(key)}</span>`).join(' ') || 'none'}</dd>
+    </dl>
+    <h4>Tool profiles</h4>
+    <div class="row">${profiles.map(profile => entityLink('tools',{...scope,profile},profile)).join('')}</div>
   </article>`;
 }
 
 export function profileInfo(p) {
   const servers = Object.entries(obj(p.servers));
   const mcpServerIds = servers.filter(([, policy]) => policy.connection).map(([id]) => id);
-  return `<article class="card">
-    <div class="inventory-title"><h3>${esc(p.id)}</h3></div>
-    <dl class="kv">
-      <dt>MCP servers</dt><dd>${mcpServerIds.map(s => `<span class="label mono">${esc(s)}</span>`).join(' ') || '<span class="muted">none</span>'}</dd>
-    </dl>
-    <details data-global-detail ${detailAttrs(`tool-profile:${p.id}:guidance`)}><summary>Prompt guidance</summary><pre>${esc(p.promptGuidance || '')}</pre></details>
-    <h4>Policy</h4>
-    <div class="policy-list">${servers.map(([id, policy]) => renderToolPolicy(p.id, id, policy)).join('') || '<div class="empty">No servers declared.</div>'}</div>
-  </article>`;
+  return `<details class="tool-profile" ${detailAttrs(`tool-profile:${p.id}`)}>
+    <summary><span class="profile-heading">${esc(p.id)}
+      <span class="row">${mcpServerIds.map(s => `<span class="label mono">${esc(s)}</span>`).join('') ||
+        '<span class="muted">No MCP servers</span>'}</span>
+    </span></summary>
+    <h4>Prompt guidance</h4>
+    ${p.promptGuidance ? `<pre>${esc(p.promptGuidance)}</pre>` : '<p class="muted">None.</p>'}
+    <div class="policy-list">${servers.map(([id, policy]) => renderToolPolicy(id, policy)).join('') ||
+      '<div class="empty">No policies declared.</div>'}</div>
+  </details>`;
 }
 
-function renderToolPolicy(profileId, server, policy) {
+function renderToolPolicy(server, policy) {
   const allowed = arr(policy.allowedTools);
   const denied = arr(policy.deniedTools);
   const explicit = !policy.allowAll && allowed.length > 0;
   const mode = explicit ? `explicit allow list (${allowed.length})` : `broad access (${denied.length} denied)`;
-  return `<details class="policy-server" data-global-detail ${detailAttrs(`tool-profile:${profileId}:policy:${server}`)}>
-    <summary><span class="policy-summary"><span class="policy-summary-name"><strong class="mono">${esc(server)}</strong></span><span class="policy-mode ${explicit ? 'allow' : 'deny'}">${esc(mode)}</span></span></summary>
+  return `<div class="step-panel">
+    <div class="row"><strong class="mono">${esc(server)}</strong><span class="policy-mode ${explicit ? 'allow' : 'deny'}">${esc(mode)}</span></div>
     <h4>Allowed tools</h4>
     ${explicit ? renderToolChips(allowed) : '<p class="muted">All discovered tools except denied tools.</p>'}
     <h4>Denied tools (${denied.length})</h4>
     ${renderToolChips(denied) || '<p class="muted">None.</p>'}
-  </details>`;
+  </div>`;
 }
 
 function renderToolChips(tools) {

@@ -1,4 +1,4 @@
-import {arr, esc, ansiToCss, navigation, entityLink, pageUrl, readWorkspace, detailAttrs} from './workspace.js';
+import {arr, esc, ansiToCss, navigation, entityLink, pageUrl, readWorkspace} from './workspace.js';
 import {personaInfo, routineInfo, profileInfo, pageInventory} from './inventory.js';
 import {ratio, key, snapshot, aggregate, quantile} from './profile-data.js';
 
@@ -213,17 +213,12 @@ function toolsPage() {
   const list=rows.profiles, count=sum(list,'count'), failures=sum(list,'errors');
   const totals = list.length ? cards([['Executions',num(count)],['Failed',num(failures)],['Success',pct(ratio(count-failures,count))],
     ['Executor time',time(sum(list,'seconds'))],['Proposed',num(sum(list,'proposals'))],['Rejected',num(sum(list,'rejected'))]]) : none;
-  const group=params.get('show') || 'tools';
-  const links=[['tools','Tools'],['profiles','Tool profiles'],['servers','MCP servers']].map(([id,name])=>
-    `<a ${group===id?'aria-current="page"':''} href="${esc(pageUrl('tools',{...scope(),show:id}))}">${name}</a>`).join('');
-  const tabs=`<div class="pf-tabs">${links}</div>`;
-  if (group==='servers') return totals+tabs;
-  if (group==='profiles') return totals+tabs+section('Tool profiles',table('profiles',configured('toolProfiles',list),'Profile','seconds'));
-  const profileDetail = config ? `<details ${detailAttrs('profile:'+profile)}><summary>Profile configuration · ${esc(profile)}</summary>${profileInfo(config)}</details>` : '';
+  const profiles=configured('toolProfiles',list).filter(p=>!profile || p.id===profile);
   const breakdown = params.has('tool') ? (selected ? detail('tools',selected) : none) :
-    profile && list.length ? detail('profiles',list[0]) : '';
-  return (profile ? '' : totals) + tabs + profileDetail + breakdown +
+    profile && list.length ? detail('profiles',list[0]) : totals;
+  return breakdown + (config ? profileInfo(config) : '') +
     section('Tools',table('tools',rows.tools,'Tool','seconds'))+
+    section('Tool profiles',table('profiles',profiles,'Profile','seconds'))+
     '<div class="muted">Executions count admitted attempts. Proposals and rejections are measured separately per profile. Select a tool for its calling steps.</div>';
 }
 
@@ -239,7 +234,7 @@ function filters() {
   const choices=(id,title,group) => picker(id,title,[...arr(inventory[group]).map(r=>r.id),...current.ids[id]],group);
   return choices('persona','All personas','personas') + choices('routine','All routines','routines') +
     (page==='inference-lanes' ? choices('lane','All lanes','inferenceLanes') : '') +
-    (page==='tools' && !['profiles','servers'].includes(params.get('show')) ? choices('profile','All profiles','toolProfiles') : '');
+    (page==='tools' ? choices('profile','All profiles','toolProfiles') : '');
 }
 
 const pages = {personas:personasPage, routines:routinesPage, 'inference-lanes':lanesPage, tools:toolsPage};

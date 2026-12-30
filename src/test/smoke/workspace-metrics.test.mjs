@@ -53,7 +53,12 @@ test('executor timers, profile rejections and nested step time stay separate',()
   assert.deepEqual(profiles.map(p=>p.count),[4,2]);
   assert.equal(profiles[0].failure,0.25);
   assert.equal(profiles[0].rejected,4);
-  assert.equal(aggregate(current,{profile:'b'}).tools.length,1);
+  const selected=aggregate(current,{profile:'b'});
+  assert.deepEqual(selected.profiles.map(p=>[p.id,p.count,p.rejected]),[['b',2,0]]);
+  assert.deepEqual(selected.tools.map(t=>[t.title,t.count]),[['lookup',2]]);
+  const unmeasured=aggregate(current,{profile:'unused'});
+  assert.deepEqual(unmeasured.profiles,[]);
+  assert.deepEqual(unmeasured.tools,[]);
 });
 
 test('lane metrics retain model and pass boundaries, including open steps',()=>{

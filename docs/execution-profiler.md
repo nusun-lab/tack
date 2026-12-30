@@ -4,13 +4,15 @@ Open [Mission](http://localhost:8080/workspace.html) to see live agent runs. Eac
 
 | Page | What to inspect |
 | --- | --- |
-| [Mission](http://localhost:8080/workspace.html) | Current run counts, open requests, step, response, thoughts and event timeline. Follow the step ID or an entity link to inspect aggregate measurements. |
+| [Mission](http://localhost:8080/workspace.html) | Select a run from the sidebar or the stacked cards on a phone. Expand a ThoughtFrame to read its full available content and copy retained references. Follow the step ID or an entity link to inspect aggregate measurements. |
 | [Personas](http://localhost:8080/workspace/personas.html) | Execution, sleep, model calls, tokens and tool use across routines. Select a persona for its traits, identities, time by routine and activity timeline. |
 | [Routines](http://localhost:8080/workspace/routines.html) | Step time, usage, failures and budget interruptions. Select a routine for routes, subroutines, lane bindings and the step ranking. |
 | [Inference Lanes](http://localhost:8080/workspace/inference-lanes.html) | Configured parallelism, model calls and replies, tokens, finish reasons and queue time by model and pass. Parallelism is a setting. Queue time measures request to worker claim and excludes model-server scheduling. |
-| [Tools](http://localhost:8080/workspace/tools.html) | Tools, tool profiles and MCP servers. Select a profile for configuration, guidance, policy, latency, rejections and a breakdown by tool. |
+| [Tools](http://localhost:8080/workspace/tools.html) | Sort the tool and profile tables independently. Both use the same filters and observation window. Select a profile to narrow both tables or a tool to see its calling steps. |
 
-Below the measurements, **Inventory** lists configured entries even if they have no activity in the selected window. Tools lists each MCP server once and shows guidance and access policies for each profile. When you select a persona, routine or profile, its configuration moves alongside its metrics and the remaining entries stay below.
+Below the measurements, **Inventory** lists configured entries even if they have no activity in the selected window. When you select a persona, routine or profile, its configuration moves alongside its metrics and the remaining entries stay below.
+
+On Tools, each MCP server links to every profile that uses it, including the selected profile. Expand a profile to inspect prompt guidance and allowed or denied tools, including policies for native tools without an MCP connection. Server cards show the endpoint and header names. They omit URL credentials, query strings, fragments and header values.
 
 A dash means no measurement is available. Entity filters and detail selections are linkable. Following one of these links from Mission selects the relevant identity across runs. Metrics have no mission or run ID.
 
