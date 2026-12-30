@@ -7,9 +7,9 @@ import us.nusun.tack.framework.routine.ThoughtFrame.Receipt;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 public class ThoughtStack {
@@ -35,7 +35,7 @@ public class ThoughtStack {
                     if (kept.size() == MAX_DEFERRED_RECEIPTS) break;
                 }
             }
-            receipts = List.copyOf(kept);
+            receipts = List.copyOf(kept.reversed());
         }
     }
 
@@ -106,9 +106,14 @@ public class ThoughtStack {
 
     void deferAct(ThoughtFrame frame, String actId, String observations, ActionEvidence evidence) {
         String text = excerpt(frame, "Act " + actId + " already ran. Observations:\n", observations);
-        var receipts = evidence.locatorSources(text).entrySet().stream()
-                .map(entry -> new Receipt(entry.getKey(), entry.getValue())).toList();
-        defer(frame, new DeferredObservation(text, receipts));
+        var receipts = new LinkedHashSet<Receipt>();
+        evidence.forEachLocatorSource(text, (value, source) -> {
+            if (safeValue(value)) {
+                receipts.add(new Receipt(value, source));
+                if (receipts.size() > MAX_DEFERRED_RECEIPTS) receipts.removeFirst();
+            }
+        });
+        defer(frame, new DeferredObservation(text, List.copyOf(receipts)));
     }
 
     void deferConsolidation(ThoughtFrame parent, ThoughtFrame child) {
@@ -140,8 +145,18 @@ public class ThoughtStack {
         observations.add(observation);
     }
 
-    private static Optional<Receipt> verified(ActionEvidence evidence, String value) {
-        return evidence.locatorSource(value).map(source -> new Receipt(value, source));
+    private List<Receipt> verified(ThoughtFrame leaf, ActionEvidence evidence, String value) {
+        var matches = new LinkedHashSet<Receipt>();
+        for (var observation : deferred.getOrDefault(leaf.id(), List.of())) {
+            for (var receipt : observation.receipts()) {
+                if (receipt.value().equals(value)) matches.add(receipt);
+            }
+        }
+        for (var source : evidence.sourcesForLocator(value)) matches.add(new Receipt(value, source));
+        for (var link : evidence.numberedLinks(value)) {
+            if (safeValue(link.value())) matches.add(new Receipt(link.value(), link.source()));
+        }
+        return List.copyOf(matches);
     }
 
     ThoughtFrame synthesize(ThoughtFrame leaf, ActSynthesisResult result, ActionEvidence evidence, Instant updatedAt) {
@@ -154,19 +169,13 @@ public class ThoughtStack {
                 rejected++;
                 continue;
             }
-            String value = candidate.value();
-            var receipt = evidence.numberedLink(value)
-                    .map(link -> new Receipt(link.value(), link.source()))
-                    .or(() -> verified(evidence, value))
-                    .or(() -> deferred.getOrDefault(leaf.id(), List.of()).reversed().stream()
-                            .flatMap(observation -> observation.receipts().stream())
-                            .filter(entry -> entry.value().equals(value)).findFirst());
-            if (receipt.isEmpty() || !safeIdentifier(candidate.label(), receipt.get().value())) {
+            var receipts = verified(leaf, evidence, candidate.value());
+            if (receipts.isEmpty()) {
                 rejected++;
                 continue;
             }
-            if (budget.capture(nextReference, candidate.label().strip(), receipt.get())) {
-                nextReference++;
+            for (var receipt : receipts) {
+                if (budget.capture(nextReference, candidate.label().strip(), receipt)) nextReference++;
             }
         }
         ThoughtFrame updated = budget.finish(result.content(), updatedAt, rejected);

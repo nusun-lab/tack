@@ -2,6 +2,8 @@ package us.nusun.tack.framework.routine;
 
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import us.nusun.tack.framework.inference.ActionEvidence;
 
 import java.time.Instant;
@@ -13,6 +15,55 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThoughtStackSemanticsTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void oneActRetainsDistinctSourcesForAnExactLocatorAcrossRecovery(boolean deferred) {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 300));
+        var evidence = new ActionEvidence(List.of(
+                observation("list", "item-7 item-7"),
+                observation("list", "item-7"),
+                observation("partial", "item-70"),
+                observation("inspect", "verified item-7")));
+        if (deferred) stack.deferAct(stack.leaf(), "lookup", "Found item-7", evidence);
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "item-7"))),
+                deferred ? ActionEvidence.EMPTY : evidence, Instant.now());
+        assertEquals(List.of(new ThoughtFrame.Identifier(1, "item", "item-7", "list"),
+                new ThoughtFrame.Identifier(2, "item", "item-7", "inspect")), result.identifiers());
+        assertEquals("[[ref:1]] [[ref:2]]", stack.rewrite("root", "[[ref:1]] [[ref:2]]").content());
+        assertEquals(evidence.locatorSource("item-7").orElseThrow(), evidence.locatorSources("Found item-7").get("item-7"));
+    }
+
+    @Test
+    void repeatedSourcesShareTheExistingDeferredReceiptLimit() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 3000));
+        var evidence = new ActionEvidence(IntStream.range(0, 100)
+                .mapToObj(i -> observation("lookup-" + i, "item-7")).toList());
+        stack.deferAct(stack.leaf(), "lookup", "item-7", evidence);
+        var recovered = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "item-7"))),
+                ActionEvidence.EMPTY, Instant.now());
+        assertEquals(64, recovered.identifiers().size());
+        assertEquals("lookup-36", recovered.identifiers().getFirst().source());
+        assertEquals("lookup-99", recovered.identifiers().getLast().source());
+    }
+
+    @Test
+    void numberedLinkRequiresStructuredEvidenceFromEachSource() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 250));
+        String url = "https://example.org/changes/5";
+        String resource = "{\"number\":5,\"url\":\"" + url + "\"}";
+        var evidence = new ActionEvidence(List.of(observation("list", resource),
+                observation("mention", url), observation("read", resource)));
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "#5"))), evidence, Instant.now());
+        assertEquals(List.of("list", "read"), result.identifiers().stream().map(ThoughtFrame.Identifier::source).toList());
+    }
+
+    private static ToolExecutionResultMessage observation(String tool, String text) {
+        return ToolExecutionResultMessage.builder().id(tool).toolName(tool).isError(false).text(text).build();
+    }
+
     @Test
     void technicalBracketsStayLiteralInMemoryAndSummaries() {
         var stack = new ThoughtStack();

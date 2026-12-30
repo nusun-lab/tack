@@ -12,10 +12,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
 /** Completed tool invocations, including diagnostic command exits, kept only for the requesting Act. */
@@ -59,29 +61,40 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     }
 
     public Optional<String> locatorSource(String value) {
+        return sourcesForLocator(value).stream().findFirst();
+    }
+
+    public List<String> sourcesForLocator(String value) {
         if (value == null || NUMBERED_REFERENCE.matcher(value).matches()
                 || !value.matches("[" + LOCATOR_CHARS + "]{1,256}")) {
-            return Optional.empty();
+            return List.of();
         }
         Pattern exact = Pattern.compile("(?<![" + LOCATOR_CHARS + "])" + Pattern.quote(value)
                 + "(?![" + LOCATOR_CHARS + "])");
         return results.stream().filter(ActionEvidence::successful).filter(result -> result.contents().stream()
                 .anyMatch(content -> content instanceof TextContent text && exact.matcher(text.text()).find()))
-                .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).findFirst();
+                .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).distinct().toList();
     }
 
-    /** Detach exact locators visible in a bounded recovery excerpt. Never retain the tool messages. */
+    /** Single-source callers get the same first match as locatorSource. */
     public Map<String, String> locatorSources(String excerpt) {
         var sources = new LinkedHashMap<String, String>();
+        forEachLocatorSource(excerpt, sources::putIfAbsent);
+        return sources;
+    }
+
+    /** Visit whole locators from the excerpt without retaining tool messages or the visitor. */
+    public void forEachLocatorSource(String excerpt, BiConsumer<String, String> visitor) {
+        var values = new HashSet<String>();
         var candidates = LOCATOR.matcher(excerpt);
         while (candidates.find()) {
             String value = candidates.group();
             if (value.length() <= 256 && !NUMBERED_REFERENCE.matcher(value).matches()) {
-                sources.putLast(value, null);
+                values.add(value);
             }
         }
         // Check original token boundaries, even where the excerpt cuts through a locator.
-        for (var result : results.reversed()) {
+        for (var result : results) {
             if (result.toolName() == null || !successful(result)) continue;
             for (var content : result.contents()) {
                 if (!(content instanceof TextContent text)) continue;
@@ -89,13 +102,11 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
                 while (matches.find()) {
                     if (matches.end() - matches.start() <= 256) {
                         String value = matches.group();
-                        if (sources.containsKey(value)) sources.putIfAbsent(value, result.toolName());
+                        if (values.contains(value)) visitor.accept(value, result.toolName());
                     }
                 }
             }
         }
-        sources.values().removeIf(Objects::isNull);
-        return sources;
     }
 
     public record NumberedLink(String value, String source) {}
@@ -105,10 +116,14 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
      * An ambiguous number, or one that appears only in prose, stays unverified.
      */
     public Optional<NumberedLink> numberedLink(String selection) {
+        return numberedLinks(selection).stream().findFirst();
+    }
+
+    public List<NumberedLink> numberedLinks(String selection) {
         if (selection == null || !NUMBERED_REFERENCE.matcher(selection).matches()) {
-            return Optional.empty();
+            return List.of();
         }
-        var matches = new LinkedHashMap<String, String>();
+        var matches = new LinkedHashMap<String, LinkedHashSet<String>>();
         for (var result : results) {
             if (result.toolName() == null || !successful(result)) {
                 continue;
@@ -117,13 +132,14 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
                 if (content instanceof TextContent text) {
                     collectNumberedLinks(structuredBody(text.text()), selection.substring(1), result.toolName(), matches);
                     if (matches.size() > 1) {
-                        return Optional.empty();
+                        return List.of();
                     }
                 }
             }
         }
-        return matches.entrySet().stream().findFirst()
-                .map(entry -> new NumberedLink(entry.getKey(), entry.getValue()));
+        if (matches.isEmpty()) return List.of();
+        var match = matches.firstEntry();
+        return match.getValue().stream().map(source -> new NumberedLink(match.getKey(), source)).toList();
     }
 
     private static JsonNode structuredBody(String response) {
@@ -141,14 +157,15 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         }
     }
 
-    private static void collectNumberedLinks(JsonNode node, String number, String source, Map<String, String> matches) {
+    private static void collectNumberedLinks(JsonNode node, String number, String source,
+                                             Map<String, LinkedHashSet<String>> matches) {
         if (node == null || !node.isContainerNode() || matches.size() > 1) {
             return;
         }
         if (node.isObject() && node.path("number").isIntegralNumber() && node.path("number").asText().equals(number)) {
             String value = node.path("html_url").asText(node.path("url").asText());
             if (value.length() <= 256 && HTTP_REFERENCE.matcher(value).matches()) {
-                matches.putIfAbsent(value, source);
+                matches.computeIfAbsent(value, ignored -> new LinkedHashSet<>()).add(source);
             }
         }
         for (JsonNode child : node) {
