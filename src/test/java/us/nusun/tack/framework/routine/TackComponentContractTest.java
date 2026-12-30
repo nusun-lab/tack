@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import us.nusun.tack.framework.run.AgentRunProjection;
 import us.nusun.tack.framework.inference.LlmJobEnvelope;
 import us.nusun.tack.framework.inference.LlmJobResult;
+import us.nusun.tack.framework.inference.LlmJobStatus;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.inference.ActionEvidence;
 import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.ToolCallBudgetExceededException;
@@ -645,6 +646,55 @@ class TackComponentContractTest {
     }
 
 
+    @ParameterizedTest
+    @CsvSource({"create,0,1,2,true", "create,0,2,2,false", "create,1,2,2,false",
+            "decide,0,1,2,true", "act,0,1,1,false"})
+    void emptyReplyCanOnlyRepeatTheToolFreeRequest(String primitive, int rejected, int failed, int calls, boolean recovered)
+            throws Exception {
+        var store = FrameworkFixtures.projectionStore();
+        var effects = new AtomicInteger();
+        var llm = new ScriptedLlm(job -> switch (job.passType()) {
+            case CREATION -> "{\"value\":\"created\"}";
+            case DECISION -> "{\"result\":\"yes\",\"confidence\":0.9,\"reason\":\"ready\"}";
+            default -> throw new AssertionError("Unexpected pass " + job.passType());
+        });
+        llm.rejectFirst = rejected;
+        llm.emptyThrough = failed;
+        try (var context = context(store, llm)) {
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    String endpoint = switch (primitive) {
+                        case "create" -> "tack:create?id=plan&schema={\"type\":\"object\",\"required\":[\"value\"]}";
+                        case "decide" -> "tack:decide?id=ready";
+                        default -> "tack:act?id=publish&toolProfile=" + FrameworkFixtures.PROFILE_GAMMA;
+                    };
+                    from("direct:empty")
+                            .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Plan"))
+                            .to("tack:thought-enter?name=root&maxTokens=100")
+                            .setHeader(TackHeaders.PROMPT, constant("Next step"))
+                            .to(endpoint)
+                            .process(exchange -> effects.incrementAndGet());
+                }
+            });
+            context.start();
+            Exchange result = send(context, "direct:empty");
+            assertEquals(recovered, !result.isFailed());
+            assertEquals(recovered ? 1 : 0, effects.get());
+            assertEquals(calls, llm.requests.size());
+            assertEquals(calls, llm.requests.stream().map(LlmJobEnvelope::jobId).distinct().count());
+            var events = types(store.get("run-1").timeline());
+            assertEquals(rejected, events.stream().filter("LLM_SUBMISSION_RETRY"::equals).count());
+            assertEquals(calls - 1 - rejected, events.stream().filter("LLM_EMPTY_RESPONSE_RETRY"::equals).count());
+            if (calls == 2) {
+                assertEquals(llm.requests.getFirst().responseSchema(), llm.requests.getLast().responseSchema());
+                assertFalse(llm.requests.getLast().metadata().containsKey("toolProfile"));
+            }
+            if (recovered && primitive.equals("create")) {
+                assertEquals("{\"value\":\"created\"}", result.getMessage().getBody(String.class));
+            }
+        }
+    }
+
     @Test
     void onlyUnclaimedRejectionResubmitsOnceWithFreshJobIdentity() throws Exception {
         for (int failures : List.of(1, 2)) {
@@ -713,6 +763,15 @@ class TackComponentContractTest {
                         return;
                     }
                     projections.recordLlmStarted(exchange);
+                    if (llm.requests.size() <= llm.emptyThrough) {
+                        var now = Instant.now();
+                        exchange.getMessage().setBody(new LlmJobResult(job.jobId(), LlmJobStatus.FAILED,
+                                job.laneId(), job.passType(), job.requester(), job.role(), "test-model", null, null,
+                                job.requestedAt(), now, now, 1, "no final content",
+                                new LlmJobResult.ProviderDiagnostics("STOP", 4917, 486, 5403, null),
+                                LlmJobResult.FailureKind.EMPTY_RESPONSE));
+                        return;
+                    }
                     if (llm.failConsolidation && "thought-exit".equals(job.metadata().get("primitive"))) {
                         exchange.getMessage().setBody(LlmJobResult.failed(job, "test-model", "consolidation unavailable", "", Instant.now()));
                         return;
@@ -739,6 +798,7 @@ class TackComponentContractTest {
         private final Function<LlmJobEnvelope, String> response;
         private Function<LlmJobEnvelope, LlmJobResult.ProviderDiagnostics> provider = job -> null;
         private int rejectFirst;
+        private int emptyThrough;
         private boolean failConsolidation;
         private boolean interruptedAction;
         private ActionEvidence evidence;

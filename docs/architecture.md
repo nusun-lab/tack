@@ -81,6 +81,8 @@ Tack verifies proposed locators against successful tool results and can expand a
 
 Memory passes receive the destination's limits and compress completed history in the existing response. When prose still overflows, Tack keeps both ends around `…`. This fallback can omit information in the middle. For reference rows, Tack gives priority to entries cited in retained prose, newest first, then fills remaining space with other recent evidence. Ancestor references remain visible while their scopes are active. Only previously displayed numbers can be cited. Unknown, invalidated, excluded or displaced citations become `[?]`, which signals the need to verify the reference again.
 
+When the worker reports an empty final answer for Create or Decide, Tack records `LLM_EMPTY_RESPONSE_RETRY` and retries that tool-free request with a fresh job ID. This shares a single retry allowance with rejection before claim. The next route step runs only after a valid result. A second failure ends the primitive.
+
 Synthesis and consolidation cap output at 3,072 tokens or the selected lane’s lower output limit. These passes get one tool-free retry for malformed output and eligible transient failures. If recovery still fails, Tack keeps the previous validated thought and carries bounded observations forward, including into the parent when exiting a child. This recovery leaves executed tool calls in place. Monitor `MEMORY_UPDATE_RETRY`, `MEMORY_UPDATE_DEFERRED`, and the Act's reported outcome in the workspace.
 
 ## Inference Lane Parallelism

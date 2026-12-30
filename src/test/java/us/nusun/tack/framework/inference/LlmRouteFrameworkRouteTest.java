@@ -356,7 +356,9 @@ class LlmRouteFrameworkRouteTest {
             emitWorkerRequest(kafka, TestJson.write(queued), () -> {});
 
             await(() -> kafka.sentTopics().contains("test.llm.replies.low") && kafka.sentTopics().contains("llm.dead-letter"));
-            assertEquals(LlmJobStatus.FAILED, replies.await(queued.jobId(), 100).status());
+            var failure = replies.await(queued.jobId(), 100);
+            assertEquals(LlmJobStatus.FAILED, failure.status());
+            assertEquals(LlmJobResult.FailureKind.EMPTY_RESPONSE, failure.failureKind());
             String replyJson = kafka.sentTo("test.llm.replies.low").getFirst().getIn().getBody(String.class);
             assertTrue(replyJson.contains("\"jobId\":\"" + queued.jobId() + "\""));
             assertTrue(replyJson.contains("\"status\":\"FAILED\""));

@@ -284,13 +284,21 @@ public class PrimitiveExecutor {
                     throw routed.getException();
                 }
                 var result = routed.getMessage().getBody(LlmJobResult.class);
-                // Only a locally settled, never claimed job is safe to retry, even for a tool pass.
-                // A null request ID lets the factory assign a fresh UUID on every submission.
-                if (attempt == 0 && request.jobId() == null && result != null
-                        && result.failureKind() == LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM) {
-                    projections.record(exchange, "LLM_SUBMISSION_RETRY", Map.of(
-                            "rejectedJobId", result.jobId().toString(), "reason", result.error()));
-                    continue;
+                // The factory assigns a new UUID on each submission of an unnumbered request.
+                if (attempt == 0 && request.jobId() == null && result != null && result.status() == LlmJobStatus.FAILED) {
+                    if (result.failureKind() == LlmJobResult.FailureKind.REJECTED_BEFORE_CLAIM) {
+                        projections.record(exchange, "LLM_SUBMISSION_RETRY", Map.of(
+                                "rejectedJobId", result.jobId().toString(), "reason", result.error()));
+                        continue;
+                    }
+                    // Create and decide run without tools. Never replay a claimed action here.
+                    if (result.failureKind() == LlmJobResult.FailureKind.EMPTY_RESPONSE
+                            && (request.passType() == LlmPassType.CREATION || request.passType() == LlmPassType.DECISION)
+                            && !Thread.currentThread().isInterrupted()) {
+                        projections.record(exchange, "LLM_EMPTY_RESPONSE_RETRY",
+                                Map.of("failedJobId", result.jobId().toString()));
+                        continue;
+                    }
                 }
                 return requireSucceeded(result, passDescription);
             }
