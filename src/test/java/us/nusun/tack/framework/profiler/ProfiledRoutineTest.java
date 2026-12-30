@@ -62,6 +62,10 @@ class ProfiledRoutineTest {
                         FrameworkFixtures.restoreJob(worker, job);
                         profiler.claimed(worker, job, 3L);
                         boolean action = job.passType() == LlmPassType.ACTION;
+                        if (job.passType() == LlmPassType.SYNTHESIS) {
+                            assertEquals(1, metrics.get("tack.step.interruptions").tag("reason", "budget").counter().count());
+                            assertNull(metrics.find("tack.step.exits").tag("step", "inspect").counter());
+                        }
                         ChatModel model = new ChatModel() {
                             @Override public ChatResponse doChat(ChatRequest request) {
                                 String reply = switch (job.passType()) {
@@ -95,6 +99,9 @@ class ProfiledRoutineTest {
             assertEquals(1, metrics.get("tack.step.failures").tag("step", "wrong").counter().count());
             assertNull(metrics.find("tack.step.failures").tag("step", "inspect").counter());
             assertEquals(1, metrics.get("tack.step.interruptions").tag("reason", "budget").counter().count());
+            assertEquals(1, metrics.get("tack.step.exits").tags("step", "inspect", "reason", "budget").counter().count());
+            assertEquals(1, metrics.get("tack.step.exits").tags("step", "focus", "reason", "other").counter().count());
+            assertEquals(1, metrics.get("tack.step.exits").tags("step", "wrong", "reason", "other").counter().count());
             assertEquals(1, metrics.get("tack.step.results").tag("result", "FAILED").counter().count());
             assertEquals(1, metrics.get("tack.step.results").tag("result", "wait").counter().count());
             assertNull(metrics.find("tack.step.confidence").tag("step", "focus").summary());
@@ -104,7 +111,7 @@ class ProfiledRoutineTest {
                     Optional.empty(), new ObjectMapper())).view(null);
             var names = view.samples().stream().map(ProfileView.Sample::metric).collect(Collectors.toSet());
             assertTrue(names.containsAll(java.util.Set.of("tack_step_duration_seconds_count", "tack_step_duration_seconds_bucket",
-                    "tack_step_confidence_bucket", "tack_model_tokens_total", "tack_step_results_total",
+                    "tack_step_exits_total", "tack_step_confidence_bucket", "tack_model_tokens_total", "tack_step_results_total",
                     "tack_persona_time_seconds_sum", "tack_step_failures_total")), names::toString);
             assertFalse(view.toString().contains("private reason"));
         }

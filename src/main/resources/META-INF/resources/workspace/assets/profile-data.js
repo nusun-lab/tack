@@ -28,7 +28,7 @@ export function snapshot(data) {
 
 const bucket = (map,id,amount) => map.set(id,(map.get(id)||0)+amount);
 function row(map,id,title,subtitle) {
-  if (!map.has(id)) map.set(id,{id,title,subtitle,count:0,seconds:0,errors:0,budget:0,other:0,calls:0,responses:0,
+  if (!map.has(id)) map.set(id,{id,title,subtitle,count:0,seconds:0,errors:0,budget:0,exits:0,budgetExits:0,other:0,calls:0,responses:0,
     input:0,output:0,tools:0,toolErrors:0,request:0,response:0,queued:0,jobs:0,deferred:0,
     proposals:0,rejected:0,reports:0,confidence:0,execution:0,sleep:0,unmetered:0,
     histogram:new Map(),scores:new Map(),results:new Map(),reasons:new Map(),lanes:new Map(),related:new Map()});
@@ -39,6 +39,10 @@ function add(r,metric,l,v) {
   if (metric.endsWith('duration_seconds_bucket')) bucket(r.histogram,l.le,v);
   if (metric === 'step_confidence_bucket') bucket(r.scores,l.le,v);
   if (metric === 'step_results_total') bucket(r.results,l.result,v);
+  if (metric === 'step_exits_total') {
+    r.exits += v;
+    if (l.reason === 'budget') r.budgetExits += v;
+  }
   if (metric === 'step_interruptions_total') r[l.reason === 'budget' ? 'budget' : 'other'] += v;
   if (metric === 'tool_failures_total' || metric === 'tool_rejections_total') bucket(r.reasons,l.reason,v);
   if (metric === 'tool_bytes_total' || metric === 'model_tokens_total') r[l.direction] += v;
@@ -75,7 +79,7 @@ function finish(r,remote) {
   r.tokens = r.input + r.output;
   r.meanTokens = ratio(r.tokens,r.count);
   r.failure = ratio(r.errors,r.count);
-  r.exhaustion = ratio(r.budget,r.count);
+  r.exhaustion = ratio(r.budgetExits,r.exits);
   r.success = ratio(r.count-r.errors,r.count);
   r.p95 = quantile(r,0.95,remote);
   r.sleepShare = ratio(r.sleep,r.execution+r.sleep);
@@ -113,7 +117,7 @@ export function aggregate(current, filters={}, baseline=null, remote=false) {
       add(row(tool.related,step.id,step.title,step.subtitle),metric,l,v);
     }
   }
-  const measured = map => [...map.values()].filter(r => r.count || r.calls || r.responses || r.input || r.output ||
+  const measured = map => [...map.values()].filter(r => r.count || r.exits || r.calls || r.responses || r.input || r.output ||
     r.tools || r.proposals || r.rejected || r.sleep || r.execution || r.jobs || r.errors || r.budget || r.other || r.deferred);
   const result = {};
   for (const [name,map] of Object.entries({steps,tools,profiles,people,routines,lanes})) {

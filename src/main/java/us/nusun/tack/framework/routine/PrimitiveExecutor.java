@@ -35,6 +35,7 @@ import java.util.function.Function;
 
 @ApplicationScoped
 public class PrimitiveExecutor {
+    private static final String BUDGET_STOP = PrimitiveExecutor.class.getName() + ".budgetStop";
     private static final String THOUGHT_CONTENT_SCHEMA = "classpath:schemas/thought-content-result-schema.json";
     private static final String ACT_SYNTHESIS_SCHEMA = "classpath:schemas/act-synthesis-result-schema.json";
 
@@ -59,7 +60,8 @@ public class PrimitiveExecutor {
 
     void recordExecution(Exchange exchange, String operation, String id, long nanos, boolean completed) {
         if (profiler != null && exchange.getProperty("agentRun") instanceof AgentRun run) {
-            profiler.finished(run, operation, id, nanos, completed);
+            boolean exhausted = "act".equals(operation) && Boolean.TRUE.equals(exchange.removeProperty(BUDGET_STOP));
+            profiler.finished(run, operation, id, nanos, completed, exhausted);
         }
     }
 
@@ -104,7 +106,11 @@ public class PrimitiveExecutor {
                 llmRequest(exchange, request.lane(), LlmPassType.ACTION, request.prompt(),
                         prompts.renderToolPassPrompt(exchange, request, profile), null, profile.id()),
                 "tool/action pass");
-        if (profiler != null && toolResult.actionInterrupted()) profiler.interrupted(run, toolResult.budgetExhausted());
+        if (profiler != null && toolResult.actionInterrupted()) {
+            boolean exhausted = toolResult.budgetExhausted();
+            if (exhausted) exchange.setProperty(BUDGET_STOP, true);
+            profiler.interrupted(run, exhausted);
+        }
         Instant observedAt = Instant.now();
         ActionEvidence evidence = exchange.getProperty(ActionEvidence.PROPERTY, ActionEvidence.class);
         exchange.removeProperty(ActionEvidence.PROPERTY);

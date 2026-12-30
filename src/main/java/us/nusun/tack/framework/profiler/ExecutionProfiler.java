@@ -59,10 +59,16 @@ public class ExecutionProfiler {
     }
 
     public void finished(AgentRun run, String primitive, String id, long nanos, boolean completed) {
+        finished(run, primitive, id, nanos, completed, false);
+    }
+
+    public void finished(AgentRun run, String primitive, String id, long nanos, boolean completed, boolean exhausted) {
         if (run == null || id == null) return;
         observe(() -> {
             Tags tags = step(run.personaId(), run.routineId(), primitive, id);
             duration(registry, "tack.step.duration", tags, nanos);
+            // Partition exits on one counter family without multiplying the timer's histogram buckets.
+            registry.counter("tack.step.exits", tags.and("reason", exhausted ? "budget" : "other")).increment();
             if (!completed) registry.counter("tack.step.failures", tags).increment();
         });
     }

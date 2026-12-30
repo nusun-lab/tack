@@ -18,7 +18,7 @@ import java.util.Set;
 public class ProfileView {
     static final Set<String> SERIES = Set.of(
             "tack_step_duration_seconds_count", "tack_step_duration_seconds_sum", "tack_step_duration_seconds_bucket",
-            "tack_step_failures_total", "tack_step_results_total", "tack_step_interruptions_total", "tack_step_deferred_total",
+            "tack_step_exits_total", "tack_step_failures_total", "tack_step_results_total", "tack_step_interruptions_total", "tack_step_deferred_total",
             "tack_step_confidence_count", "tack_step_confidence_sum", "tack_step_confidence_bucket",
             "tack_tool_duration_seconds_count", "tack_tool_duration_seconds_sum", "tack_tool_duration_seconds_bucket",
             "tack_tool_proposals_total", "tack_tool_rejections_total", "tack_tool_failures_total", "tack_tool_bytes_total",

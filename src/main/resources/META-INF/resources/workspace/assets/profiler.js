@@ -50,7 +50,8 @@ function detail(view,r) {
     ...[50,95,99].map(q=>['p'+q+' ≈',latency(quantile(r,q/100,remote()))]),
     [step?'Completed':'Succeeded',`${num(r.count-r.errors)} · ${pct(r.success)}`],['Failed',`${num(r.errors)} · ${pct(r.failure)}`]];
   if (step) {
-    stats.push(['Budget interruptions',`${num(r.budget)} · ${pct(r.exhaustion)}`],['Other interruptions',num(r.other)],
+    stats.push(['Budget interruptions',num(r.budget)],['Other interruptions',num(r.other)],
+      ['Budget share of finished steps',pct(r.exhaustion)],
       ['Deferred summaries',num(r.deferred)],['Mean confidence',pct(ratio(r.confidence,r.reports))],
       ['Input tokens',num(r.input)],['Output tokens',num(r.output)],['Mean input',num(ratio(r.input,r.count))],
       ['Mean output',num(ratio(r.output,r.count))],['Model calls',num(r.calls)],['Model responses',num(r.responses)],

@@ -13,6 +13,8 @@ test('persona and routine rollups preserve reused step IDs and independent failu
     metric('step_duration_seconds_count',step,2),
     metric('step_duration_seconds_count',{...step,persona:'q'},3),
     metric('step_duration_seconds_count',{...step,routine:'s'},4),
+    metric('step_exits_total',{...step,reason:'budget'},1),
+    metric('step_exits_total',{...step,reason:'other'},1),
     metric('step_failures_total',step,1),
     metric('step_results_total', {...step,result:'FAILED'},1),
     metric('step_interruptions_total',{...step,reason:'budget'},1));
@@ -87,4 +89,24 @@ test('opening a window during sleep counts only the remaining delay once',()=>{
   assert.equal(person.execution,2);
   assert.equal(person.sleepShare,0.5);
   assert.equal(aggregate(current,{},current).people.length,0);
+});
+
+test('live interruptions and exits can fall in different windows',()=>{
+  const sample = (count,budget,other) => data(
+    metric('step_duration_seconds_count',step,count),
+    metric('step_interruptions_total',{...step,reason:'budget'},2),
+    metric('step_exits_total',{...step,reason:'budget'},budget),
+    metric('step_exits_total',{...step,reason:'other'},other));
+  const open = sample(1,0,1);
+  for (const group of ['people','routines','steps']) {
+    const current = aggregate(open)[group][0];
+    assert.equal(current.budget,2);
+    assert.equal(current.exhaustion,0);
+    const next = aggregate(sample(4,2,2),{},open)[group][0];
+    assert.equal(next.budget,0);
+    assert.equal(next.exhaustion,2/3);
+  }
+  const historical = data(metric('step_duration_seconds_count',step,1),
+    metric('step_interruptions_total',{...step,reason:'budget'},2));
+  assert.equal(aggregate(historical,{},null,true).steps[0].exhaustion,null);
 });
