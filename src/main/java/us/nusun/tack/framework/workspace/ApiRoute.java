@@ -33,6 +33,12 @@ public class ApiRoute extends RouteBuilder {
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
                 .setHeader(Exchange.CONTENT_TYPE, constant("application/json"));
 
+        from("direct:workspace-profile")
+                .routeId("workspace-profile")
+                .bean("profileView", "view")
+                .setHeader("Cache-Control", constant("no-store"))
+                .setHeader(Exchange.CONTENT_TYPE, constant("application/json"));
+
         from("direct:workspace-view")
                 .routeId("workspace-view")
                 .bean("workspaceViewService", "view")

@@ -34,6 +34,11 @@ public class HttpApiRoute extends RouteBuilder {
                 .post()
                     .to("direct:authorize-workspace-reset");
 
+        rest("/workspace/profile")
+                .produces("application/json")
+                .get()
+                    .to("direct:workspace-profile");
+
         rest("/workspace/view")
                 .produces("application/json")
                 .get()

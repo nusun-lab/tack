@@ -1,9 +1,12 @@
 package us.nusun.tack.framework.workspace;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.prometheus.PrometheusConfig;
+import io.micrometer.prometheus.PrometheusMeterRegistry;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.framework.inference.InFlightReplyManager;
 import us.nusun.tack.framework.persona.PersonaCatalog;
+import us.nusun.tack.framework.profiler.RunTimeline;
 import us.nusun.tack.framework.routine.ThoughtFrame;
 import us.nusun.tack.framework.routine.ThoughtStack;
 import us.nusun.tack.framework.tool.ToolProfileRegistry;
@@ -37,6 +40,7 @@ class WorkspaceViewServiceBoundaryTest {
         assertTrue(view.inferenceLanes().size() >= 2);
         assertTrue(view.toolProfiles().size() >= 3);
         assertEquals(List.of(), view.agentRunProjections());
+        assertEquals(Map.of(), view.sleepMillisByRun());
     }
 
     @Test
@@ -50,7 +54,7 @@ class WorkspaceViewServiceBoundaryTest {
                 .build();
         var service = new WorkspaceViewService(new PersonaCatalog(List.of(persona)), FrameworkFixtures.routineCatalog(),
                 FrameworkFixtures.inferenceLaneRegistry(), new ToolProfileRegistry(List.of(profile)),
-                FrameworkFixtures.projectionStore(), new InFlightReplyManager());
+                FrameworkFixtures.projectionStore(), new InFlightReplyManager(), timeline());
 
         var mapper = new ObjectMapper().findAndRegisterModules();
         String serialized = mapper.writeValueAsString(service.view());
@@ -119,6 +123,11 @@ class WorkspaceViewServiceBoundaryTest {
 
     private static WorkspaceViewService service(ProjectionStore store) {
         return new WorkspaceViewService(FrameworkFixtures.personaCatalog(), FrameworkFixtures.routineCatalog(),
-                FrameworkFixtures.inferenceLaneRegistry(), FrameworkFixtures.toolProfileRegistry(), store, new InFlightReplyManager());
+                FrameworkFixtures.inferenceLaneRegistry(), FrameworkFixtures.toolProfileRegistry(), store,
+                new InFlightReplyManager(), timeline());
+    }
+
+    private static RunTimeline timeline() {
+        return new RunTimeline(new PrometheusMeterRegistry(PrometheusConfig.DEFAULT));
     }
 }
