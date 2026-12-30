@@ -13,8 +13,6 @@ import java.util.Optional;
 public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     public static final String ID = "openshift-observation";
     public static final String SERVER = "openshift";
-    private static final List<String> TOOLS = List.of(
-            "resources_get", "resources_list", "pods_get", "pods_list_in_namespace");
 
     static final String RELEASE = """
             Scope every OpenShift read to the development namespace. Resolve it from the System
@@ -47,6 +45,10 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     }
 
     public ToolProfile.Builder addTo(ToolProfile.Builder profile) {
-        return profile.mcpServer(server).allowTools(SERVER, TOOLS.toArray(String[]::new));
+        return addResourceReads(profile).allowTools(SERVER, "pods_get", "pods_list_in_namespace");
+    }
+
+    ToolProfile.Builder addResourceReads(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTools(SERVER, "resources_get", "resources_list");
     }
 }

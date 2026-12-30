@@ -378,7 +378,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the verified mission project and your whoami user ID. List assigned in-progress and to-do tasks.
-                        Select an actionable verified Defect before a Story. Prefer in-progress over to-do within each kind.
+                        Prioritize a verified Defect. Read the latest PO disposition first, including
+                        on resumed work. Assignment alone is not validation. If untriaged or contradicted
+                        by the pinned contract, request a PO decision once and select other work.
+                        Prefer in-progress over to-do within each kind.
                         Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
                         Prioritize the first working end-to-end journey. Complete the selected slice before
                         expanding scope. Product guides and architecture pages belong to PO and ARCH in System.
@@ -399,11 +402,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one assigned actionable defect or story now selected in-progress? Answer no when
+                        Is one assigned actionable Story or PO-validated Defect selected in-progress? Answer no when
                         behavior work lacks a verified kind: Component repo, including an API repo. Answer yes for
                         active normal implementation/recovery or explicit topology investigation. An open PR waiting only
                         on integration is not actionable implementation, but it does not make another assigned to-do
-                        ineligible. Answer no only when no actionable in-progress or eligible assigned to-do source unit exists.
+                        ineligible.
                         """))
                 .to("tack:decide?id=developer-has-work&lane=low-pass")
                 .to("tack:thought-exit?name=dev-selection");

@@ -27,11 +27,9 @@ public class IntegrationToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(observations.addResourceReads(ToolProfile.builder(ID))
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
-                .mcpServer(observations.definition())
-                .allowTools(OpenShiftObservationToolProfile.SERVER, "resources_get", "resources_list")
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",

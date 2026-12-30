@@ -640,8 +640,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. For provider code check tests against the pinned
-                        contract, including response media types and closed request schemas. A default test that
+                        and applicable repository requirements. For a behavior change compare the proposed
+                        response and state change to the pinned operation, including rejection cases.
+                        A defect report cannot amend a published contract. Check media types and closed schemas. A default test that
                         calls another service on localhost must start its own fixture for the clean build pod.
                         For a client verify the runtime target at this head, even when the default host
                         is unchanged in the diff. Return a confirmed mismatch to the client owner.
