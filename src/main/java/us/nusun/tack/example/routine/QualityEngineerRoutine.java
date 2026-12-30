@@ -21,6 +21,17 @@ import static org.apache.camel.builder.PredicateBuilder.and;
 public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/quality-engineer";
 
+    private static final String REPORT_FAILURE = """
+            For a new failure, first check the Test's saved reproduction on the verified
+            release against the required journey or pinned API. An unreachable user action
+            counts even if the handler works. Separate product failures from broken checks,
+            expected rejections, mock behavior and work still awaiting implementation.
+            If an open Story or Defect covers the failure, give its owner the new evidence
+            once. Otherwise file a planned Defect with defect label and no-priority.
+            Include expected vs observed behavior, steps, release and Test evidence.
+            Link the originating Test as related. Leave Epic, priority and assignment
+            to triage. Do this before waiting for automation or another deployment.
+            """;
 
     private final AgentRunStore runs;
 
@@ -162,9 +173,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Classify the Test records. Which state is present?
                         - retest: a Defect has a reported merge to verify.
-                        - assessment: an early assessment is still open, including blocked and in-review.
-                        - gated: the early assessment is done and Final verification is still planned
-                          behind unfinished Stories. This includes unchanged status and complete plans.
+                        - assessment: ANY non-Final Test remains open, including in-progress,
+                          blocked and in-review. Name that Test, even if earlier Tests are done.
+                        - gated: ALL non-Final assessments are done and Final still needs Stories.
                         - final: only Final verification remains and all required Stories are done.
                         - none: there is no active Epic with Test records.
                         """))
@@ -229,7 +240,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:thought-enter?name=qa-test-review-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned Test using its Epic, latest execution comment and required SCM PR.
+                        Reconcile one assigned Test. Read its Epic and latest execution comment.
+                        """ + REPORT_FAILURE + """
+                        Check any required System PR and reconcile the Test separately.
                         For Final recheck required Stories. If scope changed during the run,
                         preserve partial findings and leave Final open until the new work is deployed.
                         A broken probe needs correction before judging the affected behavior.
@@ -280,7 +293,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose the next step for the selected Test and Epic.
-                        - revise: your automation PR needs a correction. Fix it before checking deployment.
+                        - revise: a required System scenario is missing or needs correction.
+                          Author it directly unless a new failure needs immediate reproduction.
                         - release: check the deployment for behavioral execution, including an
                           unexecuted assessment whose automation is in review.
                         - none: no actionable Test was selected.
@@ -335,11 +349,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.RELEASE_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the latest release receipt. A Defect status or an unpushed regression
-                        cannot block a live check. Execute a verified fix even if the ticket still
-                        says to-do. Choose author to publish your own pending test edits.
-                        Choose the next action for this one Test. Release inspection is read-only.
-                        The execute activity supplies sandbox_exec for the suite and browser.
+                        Use the latest release receipt. Prioritize a fresh reproduction or retest
+                        on the right build even without regression code. Otherwise author missing
+                        required automation before running it. Both activities have a sandbox.
                         - execute: the selected behavior can be exercised on the verified live revision.
                           For a retest, check that the running image contains the fix first.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
@@ -392,9 +404,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         regression work on its branch. An unpublished local branch is yours to finish.
                         For requested changes use the open PR branch. After a merge branch from updated
                         upstream, even when a squash means the old head is absent from Git history.
-                        Compare the relevant helper or assertion to the reviewed API specification.yaml
-                        at its exact revision. Repair the first concrete mismatch or add one missing case.
-                        Work only under tests/. Stay out of Component source, live Routes and the demo.
+                        Use the pinned API for payloads and acceptance for expected user behavior.
+                        Read only the nearest scenario, relevant bindings and helpers. Extend them.
+                        Work under tests/ only. Do not read Component internals or derive expectations
+                        from implementation. Use observed controls. Leave live checks to execution.
                         A deployment is unnecessary. Check the diff and pass the checkout, branch,
                         changed files, Test, contract revision and expected behavior to verification.
                         Leave verification, commit and submission for the next activity. Return NOOP
@@ -441,25 +454,28 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         product checks in the System checkout. Use the published version and
                         release receipts already supplied. If the Pod changed, stop for a new
                         receipt. Leave source diagnosis to the engineer.
-                        For early assessment exercise the changed slice and one plausible mistake
-                        or recovery path. For Final require all Stories done and deployed and run
-                        the full integrated suite and browser journey. Local probes can reproduce a
-                        defect but cannot establish that automation is integrated.
+                        For early assessment run the relevant scenario first. Save output to a file.
+                        For a fresh report reproduce just the interaction and its postcondition.
+                        Stop at a demonstrated mismatch and record it immediately, even if more
+                        cases remain. If the required regression is missing and there is no fresh
+                        report, name the missing case for foundation and stop. Do not rebuild the
+                        suite in temporary scripts.
+                        For Final require all Stories done and deployed. Run the full integrated
+                        suite and browser journey. Record partial evidence if interrupted.
                         Follow actual UI controls on a phone viewport. Confirm the intended choice
                         is enabled and selected before submit. Verify the same user's resulting
                         state after reload and in any independent session required by this Test.
                         For API checks match status, media type, body and side effects to the pinned
-                        operation. Include malformed and trailing JSON, extra fields on closed schemas
-                        and URL-sensitive IDs where relevant. Check state after rejected or stale
-                        writes and concurrent requests. Exercise each required service.
+                        operation. Check state after rejected, stale and concurrent writes. Include
+                        malformed payloads and closed schema violations when testing input validation.
                         Save results and record them on the Test while in view. Reuse an existing
                         matching comment. Include the tested System revision, API version, commit
                         and image per service, time, Route, method, path, status and expected vs
                         actual results. Verify the saved identifiers. For local checks report only
                         their actual runtime and stop what you start.
-                        Separate PASS or FAIL from completion. Name uncovered cases, unintegrated
-                        automation and any new failure. Leave status to review, defect handling
-                        to defect-feedback and System edits to foundation.
+                        A failing product check is valid evidence. Report the assessment as
+                        SUCCEEDED if executed or PARTIAL if incomplete, with its separate verdict,
+                        new failure and outstanding checks. Review handles filing and status.
                         """))
                 .to("direct:qa-execution-pass")
                 .filter(exchangeProperty("act.qa-test-engineering-step.budgetExhausted").isEqualTo(true))
@@ -484,19 +500,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Start with the originating Test's actual request, response and observed state on a
-                        verified release. A source diff or a predicted failure is a test idea. Without a
-                        behavioral result return to execution. For HTTP behavior read the operation,
-                        response schema and error cases at the tested contract pin. Check the actual
-                        postcondition of a rejected request. Expected rejection can be a passing case.
-                        Leave unfinished Stories and mocks pending. File a demonstrated discrepancy only
-                        when no equivalent open Defect exists. Create a planned
-                        Defect with defect classification and no-priority. Put expected and actual behavior in its description.
-                        Add reproduction and relevant test commit/PR evidence in a comment. Relate the originating Test to
-                        the Defect with related. Leave Epic association, product priority and repair assignment unset until
-                        PO triage. Record the failure on the originating Test and preserve in-review if required test
-                        code still awaits integration. Send product ambiguity to PO and handle broken test code as Test work.
-                        """))
+                        Handle one new discrepancy from a Test. For an HTTP failure verify the
+                        operation, response schema and actual postcondition. Without a behavioral
+                        result return to execution. Send product ambiguity to PO. Keep test
+                        corrections in the System and record outstanding work on the Test.
+                        """ + REPORT_FAILURE))
                 .to("tack:act?id=qa-defect-record&toolProfile=" + QualityManagementToolProfile.ID);
 
         from("direct:qa-focus-defect-retest")
