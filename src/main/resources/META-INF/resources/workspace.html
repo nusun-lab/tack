@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mission · Tack Workspace</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
-  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/workspace/assets/workspace.css">
 </head>
 <body>
   <header></header>
@@ -22,7 +22,7 @@
     <div id="projections" class="stack"></div>
   </main>
   <script type="module">
-    import { arr, obj, esc, ansiToCss, detailAttrs, toggleAllDetails, entityLink, readWorkspace, navigation } from '/workspace.js';
+    import { arr, obj, esc, ansiToCss, detailAttrs, toggleAllDetails, entityLink, readWorkspace, navigation } from '/workspace/assets/workspace.js';
 
     const legacy = {'#profiler':'routines','#personas-routines-section':'personas','#tools-section':'tools','#inference-infra-section':'inference-lanes'};
     if (legacy[location.hash]) location.replace('/workspace/' + legacy[location.hash] + '.html');

@@ -1,7 +1,7 @@
 // Run with node src/test/smoke/workspace-metrics.test.mjs (Node 22.7+).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {aggregate, snapshot} from '../../main/resources/META-INF/resources/profile-data.js';
+import {aggregate, snapshot} from '../../main/resources/META-INF/resources/workspace/assets/profile-data.js';
 
 const owner = {persona:'p',routine:'r'};
 const step = {...owner,primitive:'act',step:'work'};

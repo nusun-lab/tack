@@ -1,5 +1,5 @@
 import {arr, esc, ansiToCss, navigation, entityLink, pageUrl, readWorkspace, detailAttrs} from './workspace.js';
-import {personaInfo, routineInfo, laneInfo, profileInfo, serverInfo} from './workspace/inventory.js';
+import {personaInfo, routineInfo, laneInfo, profileInfo, serverInfo} from './inventory.js';
 import {ratio, key, snapshot, aggregate, quantile} from './profile-data.js';
 
 const root = document.getElementById('profiler');

@@ -1,4 +1,4 @@
-import { arr, obj, esc, detailAttrs, ansiToCss, entityLink } from '/workspace.js';
+import { arr, obj, esc, detailAttrs, ansiToCss, entityLink } from './workspace.js';
 
 export function personaInfo(p) {
   return `<article class="card">
