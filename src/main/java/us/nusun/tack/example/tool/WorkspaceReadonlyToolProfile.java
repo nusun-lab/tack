@@ -59,8 +59,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "get_project", "list_tasks",
                         "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY
-                        + (DEVELOPER_ID.equals(id) ? DeveloperHubToolProfile.CATALOG_LOOKUP : ""));
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY);
     }
 
     // Recover a missing source URL by name without reopening project discovery.
@@ -84,7 +83,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile developerOrientation() {
-        return developerHub.addNamedCatalogRead(teamStatus(DEVELOPER_ID))
+        return teamStatus(DEVELOPER_ID)
                 .allowTool(KaneoMcpServer.ID, "whoami")
                 .mcpServer(scm.definition())
                 .allowTools(scm.id(), scm.pullRequestReads())

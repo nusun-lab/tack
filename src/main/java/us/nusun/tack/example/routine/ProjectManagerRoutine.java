@@ -89,7 +89,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Compare the current roster with the last verified members. Prioritize this when a teammate
                               has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - planning: a to-do or in-progress Epic without full Story coverage REQUIRES planning.
+                            - planning: decompose the highest-priority uncovered active Epic. Plan later
+                              Epics after the first engineering handoff. While the earliest planned Story
+                              awaits a Component, choose active-flow to recheck it before more planning.
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
@@ -256,7 +258,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-active-flow-focus&maxTokens=500")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the selected Story's actual readiness before assignment. For behavior, query
+                        Check the earliest unassigned Story for the current journey. After planning,
+                        prioritize the first independently implementable behavior over later work.
+                        With no candidate return NOOP. For behavior, query once:
                         the exact System with verbose=true. Follow hasPart to a Component providing or
                         consuming the required API. Read its annotated repository descriptor on main.
                         Report ticket, kind, System, owner/repo and API relationship. An API publication
@@ -277,7 +281,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             .to("direct:pm-awareness")
                         .end().endChoice()
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
-                        .to("direct:pm-awareness")
+                        .delay(30000).endChoice()
                 .end()
                 .to("tack:thought-exit?name=pm-active-flow-focus");
 
@@ -338,13 +342,18 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
                 .to("direct:pm-planning")
-                .to("tack:thought-exit?name=pm-planning-focus");
+                .to("tack:thought-exit?name=pm-planning-focus")
+                .filter(exchangeProperty("act.pm-planning.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:pm-focus-active-flow")
+                .end();
 
         from("direct:pm-planning")
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Your only deliverable here is implementation Stories under a real existing Epic.
                         First list the active PO-owned Epics in Kaneo. Select one to-do or in-progress Epic.
+                        If an earlier planned journey still has no engineer, return the first unassigned
+                        Story for readiness instead of decomposing a later Epic.
                         Read its Gherkin and child relations. Never create missing parent work.
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         Read any Architect technical backlog comments and fold concrete work into

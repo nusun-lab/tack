@@ -71,7 +71,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             - investigate: a failure on a delivered Component needs a technical diagnosis.
                               You can reproduce it once with an empty assignment queue. Skip cases already
                               investigated or under repair. Leave code changes for assigned work.
-                            - refresh: a specific assignment, repository or handoff needs discovery.
+                            - refresh: missing project, identity or review coordinates require discovery.
+                              After posting a verdict with no other assignment, choose secondary.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
@@ -155,7 +156,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
-                .delay(120000)
+                .delay(30000)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check your assigned queue by project and assigneeId, including in-review.
                         Check for open specification PRs in known API repos. Return the first
@@ -182,21 +183,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        First resolve a review handoff with the PR and Epic. An open authored PR without
-                        a verdict on its current head is actionable now. Stop discovery and return it.
-                        Reuse the mission project and your Kaneo ID. If missing, resolve them with search
-                        and whoami. Check your assigned tasks, including in-review Stories and Defects.
-                        A merged PR or concrete feedback goes to reconciliation for verification and status.
-                        Leave all release checks there. Preserve the exact ticket and PR together.
-                        For a pending independent review, look for an OPEN specification PR in the API
-                        repository, even without an assigned Story. Record its owner, repo, number, head
-                        and parent Epic ID. Leave diff and verdict to review. Skip merged API history.
-                        A Component provides or consumes an API. Its annotated repository owns source.
-                        If the queue is empty, report any unexplained failure on a delivered Component
-                        with the user action and observed result. Leave diagnosis to investigation.
-                        A reported problem on the current build does not imply a pending rollout.
+                        Check the review handoff first. Look up its open API PR and parent Epic once.
+                        Return owner/repo, number, head and Epic ID for an outstanding review immediately.
+                        Leave the diff, full file and verdict to review. A verdict on this head stands.
+                        Otherwise resolve your project and whoami once, then list assigned work including
+                        in-review Stories and Defects. Return the first actionable ticket and linked PR.
+                        Work selection will verify the Component. Reconciliation will check delivery.
+                        With an empty queue check the latest channel handoffs once and stop. Report any
+                        concrete user failure on a delivered Component for investigation.
                         """))
-                .to("tack:act?id=dev-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
+                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
 
         from("direct:dev-focus-review")
                 .routeId("dev-focus-review")
