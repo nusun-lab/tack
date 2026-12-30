@@ -26,6 +26,13 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
+    private static final String REVIEW_OWNERSHIP = """
+            You own review and merge, including your own work. An open PR awaiting review
+            is your action now: choose integration and name it. Check prerequisites there.
+            An API you authored waits for DEV's verdict on its head. A concrete outstanding
+            change request or required external approval can also justify other work.
+            QA owns all System test changes, including any listed on your Story.
+            """;
 
     private final AgentRunStore runs;
     private final String domain;
@@ -103,7 +110,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-operate")
                 .routeId("architect-operate")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         Choose exactly one highest-value Architect focus.
                         Treat comments as historical requests. If a release receipt or merged wiring
                         already proves a Component exists, skip provisioning unless newer catalog
@@ -144,11 +151,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - reconcile: only a Story or Defect assigned to your own Kaneo account needs repair or
                           closure. Merging a Developer PR leaves the Story with DEV. A missing review comment
                           on a merged PR is no reason to take over that Story.
-                        - integration: an open PR needs review, merge or conflict recovery. Select it
-                          by repository and number. Verify the head and decide eligibility inside
-                          integration. Own all merges. Your API PR needs DEV's independent Epic
-                          review of the exact head. Review team PRs yourself. Ready integration
-                          outranks new architecture implementation.
+                        - integration: review, merge or recover a conflict. Name the repository
+                          and number. Ready integration outranks new implementation.
                         - implementation: an assigned Story or Defect is actionable in its verified owning
                           repository. This activity provides checkout, editing and PR submission even
                           when your current review or planning tools are read-only. Build an assigned
@@ -763,11 +767,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-consider-work")
                 .routeId("architect-consider-work")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         Look for a contribution independent of the reported blocker.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
-                        - implementation: assigned to-do or in-progress work. Your open PR goes to
-                          integration. Hand missing System coverage to QA.
+                        - implementation: assigned to-do or in-progress work.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs a concrete answer.
