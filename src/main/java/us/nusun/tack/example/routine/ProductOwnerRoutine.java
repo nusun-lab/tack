@@ -278,7 +278,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .choice()
                     .when(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))
                         .to("direct:po-documentation-entry")
-                    .when(and(exchangeProperty("act.po-experience.outcome").isEqualTo("BLOCKED"),
+                    .when(and(exchangeProperty("act.po-experience.outcome").in("BLOCKED", "PARTIAL"),
                             exchangeProperty("act.po-experience.durableProgress").isEqualTo(true)))
                         .to("direct:po-product-awareness")
                 .end();

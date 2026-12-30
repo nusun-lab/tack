@@ -799,8 +799,8 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true,guide,true", "PARTIAL,true,stop,true", "BLOCKED,true,share,false",
-            "BLOCKED,false,stop,false", "NOOP,false,stop,false"})
+    @CsvSource({"SUCCEEDED,true,guide,true", "PARTIAL,true,share,true", "BLOCKED,true,share,false",
+            "PARTIAL,false,stop,true", "BLOCKED,false,stop,false", "NOOP,false,stop,false"})
     void walkthroughAndTestHandoffsFollowTheRecordedOutcome(
             String outcome, boolean progress, String followup, boolean review) throws Exception {
         try (var context = new DefaultCamelContext()) {
