@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Lint routines and verify the framework with example sources excluded
+      - name: Lint routines and package the full application
+        run: ./mvnw -B clean package -Dmaven.test.skip=true
+      - name: Verify the framework and packaged Workspace without the example
         run: ./mvnw -B clean verify -Pframework-only
       - name: Check Workspace profiler calculations
         run: node src/test/smoke/workspace-metrics.test.mjs

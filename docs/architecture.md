@@ -137,11 +137,19 @@ Run tests:
 ./mvnw test
 ```
 
-Run the full verification lifecycle:
+CI runs these checks with Java 21 and Node.js 24.
 
 ```bash
-./mvnw verify
+./mvnw -B clean package -Dmaven.test.skip=true
+./mvnw -B clean verify -Pframework-only
+node src/test/smoke/workspace-metrics.test.mjs
 ```
+
+The first build compiles and packages the complete application, including the example.
+The second starts from a clean target, excludes the example classes and schemas, and runs
+the framework suite once. Failsafe checks the packaged Workspace in this isolated build.
+Both Maven commands enforce the routine Checkstyle rules. The Node.js command exercises
+the browser's [profiler calculations](execution-profiler.md#verify-locally).
 
 Automated tests cover reusable framework behavior. Use synthetic personas, routines, tool profiles, routes, and test-owned configuration. Validate the bundled example's workflows and service integrations through explicit mission and environment runs.
 
