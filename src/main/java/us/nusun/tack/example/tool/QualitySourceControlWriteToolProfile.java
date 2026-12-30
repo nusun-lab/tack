@@ -9,7 +9,6 @@ import java.util.List;
 
 @ApplicationScoped
 public class QualitySourceControlWriteToolProfile implements ToolProfileProvider {
-    public static final String ID = "quality-source-control-write";
     public static final String TEST_EDIT_ID = "quality-test-edit";
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
@@ -27,7 +26,12 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             step bindings offline. Avoid node_modules searches. Leave browser runs to execution.
             """;
 
-    private static final String SYSTEM_CHECKS = SYSTEM_SUITE + """
+    private static final String SYSTEM_CHECKS = """
+            Execute actual product cases from the System's tests/ directory. The starter demo
+            proves only the harness. For an interactive browser check use Playwright in the
+            System checkout with separate contexts per user. Derive selectors from served HTML.
+            Capture actual response bodies for data exposure checks. Require a positive control
+            and fail unreadable captures. Never infer absence from a hidden control alone.
             In each fresh shell reuse the sandbox browser with . /sandbox/browser-env.sh and
             test -x "$CHROMIUM_PATH". If missing, install outside the repo:
             npm install --prefix /sandbox/ui --no-audit --no-fund --ignore-scripts @sparticuz/chromium@158.0.1
@@ -63,7 +67,6 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(
-                sourceControl(ID).build(),
                 ToolProfile.builder(TEST_EDIT_ID)
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
@@ -90,27 +93,5 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
         return builder.mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments", "create_task_comment", "update_task_status")
                 .build();
-    }
-
-    private ToolProfile.Builder sourceControl(String id) {
-        return observations.addTo(ToolProfile.builder(id))
-                .mcpServer(scm.definition())
-                .allowTool("sandbox", "sandbox_exec")
-                .allowTools(scm.id(), scm.contributionTools())
-                .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE
-                        + OpenShiftObservationToolProfile.RELEASE + SYSTEM_CHECKS + """
-                        Exercise the real browser journey. Derive selectors from served HTML or the current UI source.
-                        Match each claimed check to a real assertion. For a negative claim include a positive
-                        control proving that the observation works. Test that bad input to the assertion fails.
-                        Missing controls or skipped assertions must be reported as uncovered. Remove temporary
-                        skips when the feature lands. Verify unique values round-trip and unknown IDs do not
-                        return examples. A scripted HTTP client cannot prove interactions with a rendered page.
-                        QA commits only to tests/ in the System repository, including single-service cases.
-                        Verify kind System in catalog-info.yaml before writing. Developer owns Component tests.
-                        If a contribution branch push is denied, reuse your existing fork or request a fork
-                        of the verified upstream repository with the available fork tool. Push the same
-                        branch to that fork, then open a PR in the upstream repository with head `<login>:<branch>`.
-                        Report any denied fork or PR alongside the actual behavioral result for the Test record.
-                        """);
     }
 }

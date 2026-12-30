@@ -299,7 +299,7 @@ class DeliveryHandoffTest {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !route.getId().equals("qa-check-release")).toList());
+                    .filter(route -> !List.of("qa-check-release", "qa-resolve-release").contains(route.getId())).toList());
             var events = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
@@ -319,6 +319,37 @@ class DeliveryHandoffTest {
                 assertFalse(outcome.isFailed());
                 assertEquals(result, outcome.getMessage().getBody());
                 assertEquals(expected == 1 ? List.of("check") : List.of("check", "wait", "check"), events);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"execute,SUCCEEDED,false,verdict", "execute,PARTIAL,false,verdict",
+            "execute,PARTIAL,true,check", "execute,SUCCEEDED,true,check",
+            "execute,BLOCKED,false,check", "execute,NOOP,false,check",
+            "rolling,SUCCEEDED,false,rolling", "blocked,SUCCEEDED,false,blocked",
+            "author,SUCCEEDED,false,author", "build-failed,SUCCEEDED,false,build-failed"})
+    void retestsRequireAReadyReleaseAndAnUninterruptedCheck(
+            String release, String outcome, boolean interrupted, String expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !List.of("qa-reproduce-defect", "qa-run-retest").contains(r.getId())).toList());
+            replaceStep(model, "qa-run-retest", "direct:check");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:qa-resolve-release").setProperty("decision.qa-release-ready.result", constant(release));
+                    from("direct:qa-after-release").setBody(exchangeProperty("decision.qa-release-ready.result"));
+                    from("direct:check").setProperty("act.qa-defect-retest-execution.outcome", constant(outcome))
+                            .setProperty("act.qa-defect-retest-execution.interrupted", constant(interrupted))
+                            .setBody(constant("check"));
+                    from("direct:qa-retest-result").setBody(constant("verdict"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals(expected, producer.requestBody("direct:qa-reproduce-defect", "initial"));
             }
         }
     }

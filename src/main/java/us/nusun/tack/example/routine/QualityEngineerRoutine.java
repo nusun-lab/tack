@@ -296,12 +296,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-check-release")
                 .routeId("qa-check-release")
+                .to("direct:qa-resolve-release")
+                .to("direct:qa-after-release");
+
+        from("direct:qa-resolve-release")
+                .routeId("qa-resolve-release")
                 .to("direct:qa-assess-release")
                 .filter(exchangeProperty("decision.qa-release-ready.result").isEqualTo("rolling"))
                     .to("direct:qa-wait-rollout")
                     .to("direct:qa-assess-release")
-                .end()
-                .to("direct:qa-after-release");
+                .end();
 
         from("direct:qa-wait-rollout")
                 .routeId("qa-wait-rollout")
@@ -330,7 +334,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose the NEXT ACTION for this one Test. Release inspection is read-only.
                         The execute activity supplies sandbox_exec for the suite and browser.
-                        - execute: the selected behavior can be exercised on the live implementation.
+                        - execute: the selected behavior can be exercised on the verified live revision.
+                          For a retest, check that the running image contains the fix first.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
                         - author: required coverage is missing or your open test PR needs a correction.
@@ -377,7 +382,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Edit one System test for the selected assessment. Start in the known checkout,
                         verify kind System and its name in catalog-info.yaml. Inspect status, fetch the
-                        upstream default branch and check tracked files under tests/. Preserve pending edits.
+                        upstream default branch and check tracked files under tests/. Resume uncommitted
+                        regression work on its branch. An unpublished local branch is yours to finish.
                         For requested changes use the open PR branch. After a merge branch from updated
                         upstream, even when a squash means the old head is absent from Git history.
                         Compare the relevant helper or assertion to the reviewed API specification.yaml
@@ -506,12 +512,12 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-defect-retest")
                 .setProperty("decision.qa-defect-fixed.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Select one in-review or in-progress Defect. Read its Epic via subtask and the
+                        Select one open Defect with a reported fix. Read its Epic via subtask and the
                         originating Test via related. Verify the reproduction and the actual PR merge
                         in the base repository. Return SUCCEEDED with the Defect and Test IDs, affected
                         service, merge commit and original failed cases. A closed Test is still a valid
-                        source. If unverified or a required regression PR is still open, return BLOCKED
-                        with the missing prerequisite. If no candidate remains return NOOP.
+                        source. An open regression PR prevents closure but permits a live retest.
+                        Without a verified merge return BLOCKED. If no candidate remains return NOOP.
                         """))
                 .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID)
                 .filter(exchangeProperty("act.qa-defect-retest-context.outcome").isEqualTo("SUCCEEDED"))
@@ -520,14 +526,32 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-reproduce-defect")
                 .routeId("qa-reproduce-defect")
+                .to("direct:qa-resolve-release")
+                .choice()
+                    .when(exchangeProperty("decision.qa-release-ready.result").isEqualTo("execute"))
+                        .to("direct:qa-run-retest")
+                    .otherwise()
+                        .to("direct:qa-after-release")
+                .end();
+
+        from("direct:qa-run-retest")
+                .routeId("qa-run-retest")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify the affected service's release receipt from the build and ready Pod.
-                        Retest the original failure through its live System path. Ignore unrelated
-                        Stories and Final readiness. A pending rollout leaves the retest unexecuted.
-                        Capture observed results and the tested revision. Add missing System regression
-                        coverage and await integration of any required QA PR before closing.
+                        Use the release just verified. Retest the original failure now. For browser
+                        issues use the served controls, submit and check the resulting state. Reuse
+                        the existing probe or System test. A missing regression PR does not prevent
+                        a live check. Report the action, observed result, revision and any missing
+                        automation. Leave edits and submission to foundation. Leave ticket updates
+                        to the next activity. Return BLOCKED if the check could not run.
                         """))
-                .to("tack:act?id=qa-defect-retest-execution&toolProfile=" + QualitySourceControlWriteToolProfile.ID)
+                .to("tack:act?id=qa-defect-retest-execution&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID)
+                .filter(and(exchangeProperty("act.qa-defect-retest-execution.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-defect-retest-execution.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:qa-retest-result")
+                .end();
+
+        from("direct:qa-retest-result")
+                .routeId("qa-retest-result")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Does current retest evidence demonstrate that the originally failed behavior is now fixed and the
                         relevant acceptance behavior passes? Answer yes only for direct evidence on current integrated source,
@@ -539,7 +563,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Update the selected defect and its originating test with the retest evidence. DEFECT FIXED:
                         ${exchangeProperty.decision.qa-defect-fixed.result}
                         Act only on a selected Defect and verified originating Test.
-                        If the release is pending, leave status unchanged and report only new evidence.
+                        Use the verified release and observed results. If no case ran, leave status
+                        unchanged. An unpublished regression is your own work for foundation.
                         If yes, return a previously executed Final verification to to-do for a full rerun
                         after the repair. Close the Defect as done and close other Tests only when their integrated automation and
                         required behavior evidence are complete. If no, keep the Defect in-progress and move its Test to

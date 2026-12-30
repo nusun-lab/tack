@@ -85,6 +85,8 @@ QA plans a **Final verification** Test for each Epic while implementation is und
 
 PO acceptance opens the product review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
 
+QA retests use the same release check and execution profile as other System checks. A pending rollout or interrupted execution yields no retest verdict. Missing regression coverage returns to System test authoring.
+
 QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
 
 The platform establishes repository roles through its golden paths:
@@ -144,7 +146,6 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `source-control` | Read-only SCM source discovery and evidence |
 | `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
 | `source-control-write` | DEV publication of a validated Component commit and its PR |
-| `quality-source-control-write` | QA source writes and defect retesting |
 | `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
 | `quality-test-authoring` | Offline verification, System PR submission and Test handoff |
 | `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
