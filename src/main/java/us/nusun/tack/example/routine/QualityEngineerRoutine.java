@@ -230,6 +230,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .to("tack:thought-enter?name=qa-test-review-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reconcile one assigned Test using its Epic, latest execution comment and required SCM PR.
+                        For Final recheck required Stories. If scope changed during the run,
+                        preserve partial findings and leave Final open until the new work is deployed.
+                        A broken probe needs correction before judging the affected behavior.
                         If the scoped checks ran against the applicable revision and required automation is
                         integrated, close the Test now with update_task_status and read it back. Record the
                         verdict separately. FAIL still completes an executed assessment and needs defect handling.

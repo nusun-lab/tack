@@ -30,6 +30,12 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             Execute actual product cases from the System's tests/ directory. The starter demo
             proves only the harness. For an interactive browser check use Playwright in the
             System checkout with separate contexts per user. Derive selectors from served HTML.
+            Reuse the suite's requests and assertions. Add a probe only for an uncovered case.
+            Before a race or repeated writes, check one positive control against the pinned
+            operation. Compare the actual status, Content-Type header and JSON paths for that
+            response. Creation and retrieval may have different shapes. A missing field must
+            fail visibly. Never substitute an empty collection or infer media type from body text.
+            Diagnose a probe mismatch before running more trials. Skip Component source searches.
             Capture actual response bodies for data exposure checks. Require a positive control
             and fail unreadable captures. Never infer absence from a hidden control alone.
             In each fresh shell reuse the sandbox browser with . /sandbox/browser-env.sh and
