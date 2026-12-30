@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Completed tool invocations, including diagnostic command exits, kept only for the requesting Act. */
 public record ActionEvidence(List<ToolExecutionResultMessage> results) {
@@ -61,19 +62,26 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     }
 
     public Optional<String> locatorSource(String value) {
-        return sourcesForLocator(value).stream().findFirst();
+        return matchingSources(value).findFirst();
     }
 
+    /** Distinct sources ordered by last observation, oldest to newest. */
     public List<String> sourcesForLocator(String value) {
+        var sources = new LinkedHashSet<String>();
+        matchingSources(value).forEachOrdered(sources::addLast);
+        return List.copyOf(sources);
+    }
+
+    private Stream<String> matchingSources(String value) {
         if (value == null || NUMBERED_REFERENCE.matcher(value).matches()
                 || !value.matches("[" + LOCATOR_CHARS + "]{1,256}")) {
-            return List.of();
+            return Stream.empty();
         }
         Pattern exact = Pattern.compile("(?<![" + LOCATOR_CHARS + "])" + Pattern.quote(value)
                 + "(?![" + LOCATOR_CHARS + "])");
         return results.stream().filter(ActionEvidence::successful).filter(result -> result.contents().stream()
                 .anyMatch(content -> content instanceof TextContent text && exact.matcher(text.text()).find()))
-                .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).distinct().toList();
+                .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull);
     }
 
     /** Single-source callers get the same first match as locatorSource. */
@@ -116,10 +124,14 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
      * An ambiguous number, or one that appears only in prose, stays unverified.
      */
     public Optional<NumberedLink> numberedLink(String selection) {
-        return numberedLinks(selection).stream().findFirst();
+        return numberedLinks(selection, true).stream().findFirst();
     }
 
     public List<NumberedLink> numberedLinks(String selection) {
+        return numberedLinks(selection, false);
+    }
+
+    private List<NumberedLink> numberedLinks(String selection, boolean firstSourceOnly) {
         if (selection == null || !NUMBERED_REFERENCE.matcher(selection).matches()) {
             return List.of();
         }
@@ -130,7 +142,8 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
             }
             for (var content : result.contents()) {
                 if (content instanceof TextContent text) {
-                    collectNumberedLinks(structuredBody(text.text()), selection.substring(1), result.toolName(), matches);
+                    collectNumberedLinks(structuredBody(text.text()), selection.substring(1), result.toolName(),
+                            matches, firstSourceOnly);
                     if (matches.size() > 1) {
                         return List.of();
                     }
@@ -158,18 +171,19 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     }
 
     private static void collectNumberedLinks(JsonNode node, String number, String source,
-                                             Map<String, LinkedHashSet<String>> matches) {
+                                             Map<String, LinkedHashSet<String>> matches, boolean firstSourceOnly) {
         if (node == null || !node.isContainerNode() || matches.size() > 1) {
             return;
         }
         if (node.isObject() && node.path("number").isIntegralNumber() && node.path("number").asText().equals(number)) {
             String value = node.path("html_url").asText(node.path("url").asText());
             if (value.length() <= 256 && HTTP_REFERENCE.matcher(value).matches()) {
-                matches.computeIfAbsent(value, ignored -> new LinkedHashSet<>()).add(source);
+                var sources = matches.computeIfAbsent(value, ignored -> new LinkedHashSet<>());
+                if (!firstSourceOnly || sources.isEmpty()) sources.addLast(source);
             }
         }
         for (JsonNode child : node) {
-            collectNumberedLinks(child, number, source, matches);
+            collectNumberedLinks(child, number, source, matches, firstSourceOnly);
         }
     }
 

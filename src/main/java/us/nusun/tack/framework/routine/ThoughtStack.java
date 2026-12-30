@@ -109,7 +109,7 @@ public class ThoughtStack {
         var receipts = new LinkedHashSet<Receipt>();
         evidence.forEachLocatorSource(text, (value, source) -> {
             if (safeValue(value)) {
-                receipts.add(new Receipt(value, source));
+                receipts.addLast(new Receipt(value, source));
                 if (receipts.size() > MAX_DEFERRED_RECEIPTS) receipts.removeFirst();
             }
         });
@@ -149,12 +149,12 @@ public class ThoughtStack {
         var matches = new LinkedHashSet<Receipt>();
         for (var observation : deferred.getOrDefault(leaf.id(), List.of())) {
             for (var receipt : observation.receipts()) {
-                if (receipt.value().equals(value)) matches.add(receipt);
+                if (receipt.value().equals(value)) matches.addLast(receipt);
             }
         }
-        for (var source : evidence.sourcesForLocator(value)) matches.add(new Receipt(value, source));
+        for (var source : evidence.sourcesForLocator(value)) matches.addLast(new Receipt(value, source));
         for (var link : evidence.numberedLinks(value)) {
-            if (safeValue(link.value())) matches.add(new Receipt(link.value(), link.source()));
+            if (safeValue(link.value())) matches.addLast(new Receipt(link.value(), link.source()));
         }
         return List.copyOf(matches);
     }

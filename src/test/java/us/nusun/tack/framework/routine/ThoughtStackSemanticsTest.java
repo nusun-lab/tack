@@ -48,6 +48,92 @@ class ThoughtStackSemanticsTest {
         assertEquals("lookup-99", recovered.identifiers().getLast().source());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void reconfirmedSourcesKeepTheirNumbersInLastObservationOrder(boolean deferred) {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 100));
+        var proposal = answer(List.of(candidate("item", "item-7")));
+        var list = observation("list", "item-7");
+        var read = observation("read", "item-7");
+        var initial = stack.synthesize(stack.leaf(), proposal, new ActionEvidence(List.of(list, read)), Instant.now());
+        var evidence = new ActionEvidence(List.of(list, read, list));
+        assertEquals("list", evidence.locatorSource("item-7").orElseThrow());
+        assertEquals("list", evidence.locatorSources("item-7").get("item-7"));
+        if (deferred) stack.deferAct(initial, "lookup", "item-7", evidence);
+        var refreshed = stack.synthesize(initial, proposal, deferred ? ActionEvidence.EMPTY : evidence, Instant.now());
+        assertEquals(initial.identifiers().reversed(), refreshed.identifiers());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void singleReceiptBudgetKeepsTheLastObservation(boolean deferred) {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 25));
+        var evidence = new ActionEvidence(List.of(
+                observation("list", "item-7"), observation("read", "item-7"), observation("list", "item-7")));
+        if (deferred) stack.deferAct(stack.leaf(), "lookup", "item-7", evidence);
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "item-7"))),
+                deferred ? ActionEvidence.EMPTY : evidence, Instant.now());
+        assertEquals(List.of("list"), result.identifiers().stream().map(ThoughtFrame.Identifier::source).toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void reconfirmationAcrossActsRefreshesDeferredReceipts(boolean deferLast) {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 25));
+        var list = new ActionEvidence(List.of(observation("list", "item-7")));
+        var read = new ActionEvidence(List.of(observation("read", "item-7")));
+        stack.deferAct(stack.leaf(), "first", "item-7", list);
+        stack.deferAct(stack.leaf(), "second", "item-7", read);
+        if (deferLast) stack.deferAct(stack.leaf(), "third", "item-7", list);
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "item-7"))),
+                deferLast ? ActionEvidence.EMPTY : list, Instant.now());
+        assertEquals("list", result.identifiers().getFirst().source());
+    }
+
+    @Test
+    void aCitationStillOutranksAReconfirmedSource() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 25));
+        var item = List.of(candidate("item", "item-7"));
+        var list = observation("list", "item-7");
+        var read = observation("read", "item-7");
+        var initial = stack.synthesize(stack.leaf(), answer(item), new ActionEvidence(List.of(read)), Instant.now());
+        var cited = new ActSynthesisResult("Keep [[ref:1]]", "", "", false, 0.0, item, null);
+        var result = stack.synthesize(initial, cited, new ActionEvidence(List.of(list, read, list)), Instant.now());
+        assertEquals(initial.identifiers(), result.identifiers());
+        assertEquals("Keep [[ref:1]]", result.content());
+    }
+
+    @Test
+    void reconfirmationPrecedesDeferredReceiptEviction() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 3000));
+        var evidence = new ActionEvidence(IntStream.concat(IntStream.range(0, 64), IntStream.of(0, 64))
+                .mapToObj(i -> observation("lookup-" + i, "item-7")).toList());
+        stack.deferAct(stack.leaf(), "lookup", "item-7", evidence);
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "item-7"))),
+                ActionEvidence.EMPTY, Instant.now());
+        assertEquals(64, result.identifiers().size());
+        assertEquals("lookup-2", result.identifiers().getFirst().source());
+        assertEquals("lookup-0", result.identifiers().get(62).source());
+        assertEquals("lookup-64", result.identifiers().getLast().source());
+    }
+
+    @Test
+    void structuredLinksUseLastObservationOrderButPreserveFirstSourceLookup() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 40));
+        String resource = "{\"number\":5,\"url\":\"https://example.org/changes/5\"}";
+        var evidence = new ActionEvidence(List.of(
+                observation("list", resource), observation("read", resource), observation("list", resource)));
+        assertEquals("list", evidence.numberedLink("#5").orElseThrow().source());
+        var result = stack.synthesize(stack.leaf(), answer(List.of(candidate("item", "#5"))), evidence, Instant.now());
+        assertEquals(List.of("list"), result.identifiers().stream().map(ThoughtFrame.Identifier::source).toList());
+    }
+
     @Test
     void numberedLinkRequiresStructuredEvidenceFromEachSource() {
         var stack = new ThoughtStack();
