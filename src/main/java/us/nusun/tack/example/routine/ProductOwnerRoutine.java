@@ -258,26 +258,19 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Test the smallest implemented slice now. This activity supplies OpenShift reads
-                        and a browser through sandbox_exec. Discard access assumptions from planning.
-                        Use the deployed product as a first-time user, then return as someone who relies on it.
-                        What makes the second visit valuable? What takes too many steps, risks a mistake,
-                        or requires a workaround outside the product? Try a realistic interruption and a
-                        second device when relevant. Distinguish observed friction from a hypothesis.
-                        If no Component exists yet, report NOOP. Otherwise find the Route in the Epic's
-                        Story or Test receipts, or list Routes in the verified development namespace.
-                        Check the implemented entry path. An empty screen, misleading error or unusable
-                        control is a result worth recording even when the HTTP status is 200. For a starter
+                        Try one user journey on the smallest implemented slice. No Component yet means NOOP.
+                        Find the live Route and revision from delivery receipts or OpenShift. For a starter
                         or pending rollout record the precise dependency and return without claiming a visit.
-                        Use unique fictional inputs. Try a
-                        primary journey and recovery from a mistake. For UI work, inspect rendered labels,
-                        feedback and usability on a phone-sized viewport. Record the Route, revision,
-                        actions and observed outcome on the Epic. Separate usability gaps that affect
-                        the agreed journey from future opportunities. For a blocker include reproduction
-                        steps and request a QA assessment on this Epic. QA verifies and files Defects.
-                        Identify the improvement with the strongest payoff and what would prove it.
-                        Check how a second user recovers without taking control of another user's state.
-                        Reuse observations for unchanged behavior. Do not repeat the same comment.
+                        Use sandbox_exec for the visit. Leave repository inspection and root-cause diagnosis
+                        to engineering. For a UI use a phone-sized browser and unique fictional inputs.
+                        Inspect the controls, language and feedback a first-time user actually sees.
+                        At the first blocking screen, even on HTTP 200, record the Route, revision, actions
+                        and observed result on the Epic immediately. Request QA reproduction there and stop.
+                        Direct API calls cannot establish UI usability. QA verifies and files Defects.
+                        If the journey works, try returning after an interruption or recovering from a mistake.
+                        What makes a second visit valuable? Where would someone need an outside workaround?
+                        Record evidence and the strongest improvement on the Epic. Distinguish a current
+                        acceptance gap from a future opportunity. Reuse unchanged findings without reposting.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
                 .filter(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))

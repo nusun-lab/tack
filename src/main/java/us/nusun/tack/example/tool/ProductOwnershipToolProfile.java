@@ -44,7 +44,7 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",
                                 "get_task_by_ticket_id", "list_tasks", "create_task_comment")
-                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.JOURNEY)
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.VISIT)
                         .allowTool("sandbox", "sandbox_exec")
                         .build(),
                 profile(EPIC_WORK_ID).allowTool(KaneoMcpServer.ID, "create_label").build(),

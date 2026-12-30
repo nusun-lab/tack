@@ -3,7 +3,7 @@ package us.nusun.tack.example.tool;
 final class BrowserGuidance {
     private BrowserGuidance() {}
 
-    static final String JOURNEY = """
+    static final String VISIT = """
             For a browser journey use sandbox_exec and a headless browser against the live HTTPS Route.
             Reuse /sandbox/ui or create it. If missing dependencies, run this there as one command:
             npm install --fetch-retries=1 --fetch-timeout=25000 --ignore-scripts --no-audit --no-fund puppeteer-core@23.11.1 @sparticuz/chromium@131.0.1
@@ -24,7 +24,12 @@ final class BrowserGuidance {
             Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
             Never use a blanket certificate exception. Record use of this scoped exception.
             Use browser.newPage(), record response URLs/status and page errors. Navigate to the Route,
-            fill actual controls and click buttons. Arm waitForResponse for the specific method and
+            fill actual controls and click buttons. Wait for the result in the rendered page.
+            Close the browser. Report blocked or unverified steps.
+            """;
+
+    static final String JOURNEY = VISIT + """
+            Arm waitForResponse for the specific method and
             URL before clicking. Read Puppeteer HTTPResponse with await response.json() or
             await response.text() directly. There is no response.clone(). Surface read errors.
             Wait for the resulting visible ID and state in the relevant row. Exercise repeat actions
