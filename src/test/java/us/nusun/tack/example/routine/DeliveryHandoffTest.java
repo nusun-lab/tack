@@ -182,7 +182,9 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true", "interrupted,false", "PARTIAL,false", "FAILED,false", "NOOP,false", "BLOCKED,false",
+    @CsvSource({"SUCCEEDED,true", "PARTIAL,false", "FAILED,false", "NOOP,false", "BLOCKED,false",
+            "interrupted SUCCEEDED,true", "interrupted interrupted,false", "interrupted PARTIAL,false",
+            "interrupted budget,false",
             "budget SUCCEEDED,true", "budget budget,false", "budget interrupted,false", "budget PARTIAL,false"})
     void systemTestPublicationRequiresCurrentCompletedVerification(
             String attempts, boolean expected) throws Exception {
@@ -201,7 +203,7 @@ class DeliveryHandoffTest {
                         boolean budget = result.equals("budget");
                         boolean interrupted = result.equals("interrupted");
                         e.setProperty(step + "outcome", budget || interrupted ? "SUCCEEDED" : result);
-                        e.setProperty(step + "interrupted", interrupted);
+                        e.setProperty(step + "interrupted", interrupted || budget);
                         e.setProperty(step + "budgetExhausted", budget);
                     });
                     from("direct:qa-submit-coverage").setProperty("published", constant(true));

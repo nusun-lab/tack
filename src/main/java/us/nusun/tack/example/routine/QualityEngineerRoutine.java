@@ -442,30 +442,26 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-verify-coverage")
                 .routeId("qa-verify-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Validate the local System contribution for review. Confirm the branch and
-                        diff, compile and check the changed scenario's bindings with the project's
-                        test script. Inspect its count and first error even on exit zero.
-                        Run a live case only if the current thought supplies the required URLs and
-                        fixtures are isolated. Otherwise finish the local check and state "live pending".
-                        Leave Route discovery to release verification. Never search files or logs for hosts.
-                        Review only changed bindings and the first failure. After switching users, whose page, record and
-                        state does the next assertion use? A missing required control must fail the
-                        test. Repair test mistakes under tests/ and recheck the affected case.
-                        A genuine failing product assertion is valid coverage. A broken harness,
-                        misleading assertion or inconclusive validation needs repair before submission.
-                        Preserve the real failure. Return SUCCEEDED for a locally verified contribution
-                        with Test, checkout, branch, paths, commands, results and scope limits.
-                        This qualifies the patch for review only. A dry run cannot pass the Test.
-                        Otherwise identify the remaining correction. Leave Git writes to submission.
+                        Check the existing diff for a System PR. Start with git status -sb and
+                        git diff in the known checkout under /sandbox/repos. Review the changed
+                        bindings. Check whose page and state each assertion uses after switching
+                        users. A missing required control must fail the test.
+                        Run one binding check for this patch. Select the changed case by tag or
+                        name. With positive counts, all skipped and exit zero, finish immediately.
+                        Return SUCCEEDED with Test, checkout, branch, paths, scenario, command and
+                        counts as local binding evidence. This qualifies the patch for review only.
+                        For zero cases, test errors or misleading assertions return PARTIAL with
+                        the correction needed. Preserve product failures. Leave live verification
+                        pending and Git writes to submission.
                         """))
                 .to("direct:qa-verification-pass")
-                .filter(exchangeProperty("act.qa-verify-coverage.budgetExhausted").isEqualTo(true))
+                .filter(exchangeProperty("act.qa-verify-coverage.interrupted").isEqualTo(true))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Resume verification of the same Test in the existing System checkout.
-                            Check branch, diff and saved results. Run only the missing local check.
-                            Report missing URLs as live pending. Preserve product failures. Return SUCCEEDED only with the
-                            verified change, commands, results and limits. For unresolved harness
-                            errors return PARTIAL with the exact correction needed. Skip publication.
+                            Recover the interrupted local check. Confirm branch, diff and saved
+                            report in the same System checkout. Use the completed observations
+                            for that diff. Run only a missing check. Return SUCCEEDED only with
+                            the verified change, scenario, command, result and limits. If unclear,
+                            return PARTIAL with the unresolved issue. Leave live checks pending.
                             """))
                     .to("direct:qa-verification-pass")
                 .end()

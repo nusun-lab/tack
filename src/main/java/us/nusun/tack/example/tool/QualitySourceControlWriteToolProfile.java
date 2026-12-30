@@ -91,7 +91,14 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .build(),
                 ToolProfile.builder(TEST_VERIFY_ID)
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(PRODUCT_COMMAND + BrowserGuidance.COVERAGE)
+                        .promptGuidance(BrowserGuidance.COVERAGE + """
+                                Follow the project's test script. In generated Cucumber projects use
+                                tests/ and install with npm ci only if dependencies are missing.
+                                npm test builds TypeScript and loads product bindings. For an existing
+                                tag run npm test -- --dry-run --tags '<tag>' && grep '<testcase ' reports/product.xml
+                                The console shows counts. Read scenario names from that run's JUnit
+                                report. Skipped is expected. A dry run executes no product assertions.
+                                """)
                         .build(),
                 testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
                         .allowTool("sandbox", "sandbox_exec")

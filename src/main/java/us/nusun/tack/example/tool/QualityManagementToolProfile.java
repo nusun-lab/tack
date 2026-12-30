@@ -33,7 +33,11 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
                                 "get_task_relations", "list_task_comments", "list_tasks", "update_task_status")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
-                        .promptGuidance(KaneoWorkGuidance.TASKS)
+                        .promptGuidance(KaneoWorkGuidance.TASKS + """
+                                List open PRs in the System base repository once. For a match read
+                                the PR by number. An empty open list settles the review check.
+                                Looking up local branches remotely cannot confirm unpublished work.
+                                """)
                         .build(),
                 tasks(ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.pullRequestReads())
