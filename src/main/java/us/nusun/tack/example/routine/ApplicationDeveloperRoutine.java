@@ -115,9 +115,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Failed package: record PipelineRun, revision and failed step once, return your Story to
                         in-progress now. Next implementation activity reproduces with mvn -B clean verify
                         without other services running.
-                        A merged PR with failed build or live behavior requires a new fix PR from current main.
-                        A wrong peer URL is a client repair on your existing Story when the provider exists.
-                        No Architect decision or alias is needed. Record the expected target and return to implementation.
+                        A failed live interaction on your deployed Story is actionable now. Record
+                        the Route, image, expected and actual result. Use update_task_status to return
+                        your Story to in-progress and read it back before handing off. Repair from
+                        current main with a new PR. A client target or rendering error belongs to
+                        the existing client Story. No separate Defect or Architect decision is needed.
                         Successful build: match its IMAGE_DIGEST to the ready Pod before claiming delivery.
                         Exercise your deployed slice directly with unique inputs. For rendered UI
                         use the browser recipe in tool guidance. Confirm a real interaction and service response
@@ -371,12 +373,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select and claim only. The next activity has sandbox and source writes. Leave Git
                         operations and access checks there. Use the verified mission project and whoami ID.
-                        List assigned in-progress and to-do tasks.
+                        Start with a known repair. If you reproduced a failure on your own merged
+                        Story, verify that ticket, its assignment and merged PR. If still in-review
+                        with no open repair PR, return it to in-progress and select it for repair.
+                        Otherwise list assigned in-progress and to-do tasks.
                         Prioritize a verified Defect. Read the latest PO disposition first, including
                         on resumed work. Assignment alone is not validation. If untriaged or contradicted
                         by the pinned contract, request a PO decision once and select other work.
                         Prefer in-progress over to-do within each kind.
-                        Skip in-review, merge reconciliation, and Defects awaiting QA, and consider independent assigned work.
+                        Skip pending builds, open PRs awaiting review, and Defects awaiting QA.
                         Prioritize the first working end-to-end journey. Complete the selected slice before
                         expanding scope. Product guides and architecture pages belong to PO and ARCH in System.
                         Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
@@ -452,8 +457,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                 the checkout origin and kind: Component on main. Confirm the System
                                 and API relationships. On mismatch return the gap to PM without writes.
                                 Reuse the task branch, inspect status and preserve unfinished edits.
-                                Start with one failing behavior test or the smallest handler. Write
-                                it before further exploration. Use the generated README and pinned
+                                On a live failure with passing tests, reproduce the difference in
+                                the fixture first. Compare the actual HTTP request and response
+                                headers, body and status before investigating dependencies.
+                                Otherwise start with one failing behavior test or the smallest handler.
+                                Write it before further exploration. Use the generated README and pinned
                                 contract for the affected operations. Diagnose the first real test
                                 failure from its report, correct it and rerun in this checkout.
                                 Stop after the focused edit and test cycle. Report checkout, branch,

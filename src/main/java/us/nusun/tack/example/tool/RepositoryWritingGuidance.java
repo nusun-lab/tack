@@ -82,9 +82,11 @@ public final class RepositoryWritingGuidance {
             retains those two headers. Extra arguments are exceptions. Forwarding CamelHttpPath can
             double the path. removeHeaders("*") wipes even temporary headers. Use exchange properties
             to save values across it. Check the fixture's received request before changing the client.
-            Test the actual consumer entry point with an HTTP fixture. Camel can deliver a stream.
-            Read JSON as bytes or text through Camel type conversion before parsing. Assert visible
-            content and state, since a fallback page can also return HTTP 200.
+            Test the consumer entry point with both fixed-length and chunked responses. For a JDK
+            HttpServer fixture, sendResponseHeaders(200, 0) streams the body in chunks. Identical
+            JSON can reach a Camel HTTP consumer as byte[] or InputStreamCache. Convert with
+            getBody(byte[].class) before JSON parsing. Serializing a stream as a POJO can fail.
+            Assert visible content and state, since a fallback page can also return HTTP 200.
             For isolated Quarkus tests start a JDK HttpServer on 127.0.0.1:0 in a QuarkusTestResourceLifecycleManager.
             Return the client host property with the fixture URL from start(), stop the server in stop(),
             and register via @QuarkusTestResource. Assert the received path, parameters and response.
