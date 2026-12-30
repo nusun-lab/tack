@@ -735,7 +735,7 @@ class DeliveryHandoffTest {
             var events = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-review",
+                    for (String name : List.of("engineering-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-review",
                             "qa-focus-test-planning", "qa-focus-test-engineering", "qa-consider-work",
                             "po-focus-discovery", "po-focus-experience", "po-documentation-entry", "po-consider-work")) {
                         from("direct:" + name).process(e -> events.add(name));
@@ -763,7 +763,7 @@ class DeliveryHandoffTest {
                 assessment.setProperty("act.qa-test-work-select.outcome", "NOOP");
                 producer.send("direct:qa-focus-secondary", assessment);
                 producer.sendBody("direct:qa-focus-secondary", "no assessment");
-                assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-review",
+                assertEquals(List.of("qa-focus-refresh", "engineering-reconcile-assignment", "qa-focus-test-review",
                         "qa-focus-refresh", "po-focus-discovery", "po-focus-experience", "po-documentation-entry", "po-consider-work",
                         "qa-focus-test-engineering", "qa-consider-work", "qa-consider-work"), events);
             }
@@ -797,39 +797,36 @@ class DeliveryHandoffTest {
             "SUCCEEDED,false,FAILED,false,check", "SUCCEEDED,true,SUCCEEDED,false,release",
             "PARTIAL,false,SUCCEEDED,false,release", "NOOP,false,SUCCEEDED,false,release",
             "BLOCKED,false,SUCCEEDED,false,release"})
-    void developerChecksAReadyReleaseBeforeJudgingTheEvidence(
+    void engineerChecksAReadyReleaseBeforeJudgingTheEvidence(
             String release, boolean releaseInterrupted, String check, boolean checkInterrupted, String expected)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
-            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            context.addRoutes(new EngineeringDeliveryRoutes());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !List.of("dev-reconcile-assignment", "dev-live-check", "dev-live-result")
-                            .contains(r.getId())).toList());
-            replaceStep(model, "dev-reconcile-assignment", "direct:release");
-            replaceStep(model, "dev-live-check", "direct:check");
-            replaceStep(model, "dev-live-result", "direct:result");
+            replaceStep(model, "engineering-reconcile-assignment", "direct:release");
+            replaceStep(model, "engineering-live-check", "direct:check");
+            replaceStep(model, "engineering-live-result", "direct:result");
             var releaseNote = "First assignment deployed in build 42";
             var observation = "Reloading retained the selected item";
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:release").setBody(constant("release"))
-                            .setProperty("act.dev-story-reconcile.summary", constant(releaseNote))
-                            .setProperty("act.dev-story-reconcile.outcome", constant(release))
-                            .setProperty("act.dev-story-reconcile.interrupted", constant(releaseInterrupted));
+                            .setProperty("act.engineering-story-reconcile.summary", constant(releaseNote))
+                            .setProperty("act.engineering-story-reconcile.outcome", constant(release))
+                            .setProperty("act.engineering-story-reconcile.interrupted", constant(releaseInterrupted));
                     from("direct:check").setBody(constant("check"))
                             .setProperty("probeInput", header(TackHeaders.PROMPT))
-                            .setProperty("act.dev-live-check.summary", constant(observation))
-                            .setProperty("act.dev-live-check.outcome", constant(check))
-                            .setProperty("act.dev-live-check.interrupted", constant(checkInterrupted));
+                            .setProperty("act.engineering-live-check.summary", constant(observation))
+                            .setProperty("act.engineering-live-check.outcome", constant(check))
+                            .setProperty("act.engineering-live-check.interrupted", constant(checkInterrupted));
                     from("direct:result").setBody(constant("result"))
                             .setProperty("resultInput", header(TackHeaders.PROMPT));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                var exchange = producer.request("direct:dev-reconcile-assignment", e -> {
-                    e.setProperty("act.dev-live-check.summary", "obsolete observation");
+                var exchange = producer.request("direct:engineering-reconcile-assignment", e -> {
+                    e.setProperty("act.engineering-live-check.summary", "obsolete observation");
                     e.getMessage().setBody("start");
                 });
                 assertFalse(exchange.isFailed());
@@ -849,22 +846,25 @@ class DeliveryHandoffTest {
 
     @ParameterizedTest
     @CsvSource({"NOOP,false", "SUCCEEDED,true", "BLOCKED,true"})
-    void developerSkipsOnlyUnchangedReconciliationChat(String outcome, boolean handoff) throws Exception {
+    void engineersSkipOnlyUnchangedReconciliationChat(String outcome, boolean handoff) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !r.getId().equals("dev-focus-reconcile")).toList());
+                    .filter(r -> !List.of("dev-focus-reconcile", "architect-focus-reconcile").contains(r.getId())).toList());
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:dev-reconcile-assignment")
-                            .setProperty("act.dev-story-reconcile.outcome", constant(outcome));
+                    from("direct:engineering-reconcile-assignment")
+                            .setProperty("act.engineering-story-reconcile.outcome", constant(outcome));
+                    from("direct:architect-awareness").setBody(constant(true));
                     from("direct:dev-work-closeout-no-source").setBody(constant(true));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
                 assertEquals(handoff, producer.requestBody("direct:dev-focus-reconcile", false));
+                assertEquals(handoff, producer.requestBody("direct:architect-focus-reconcile", false));
             }
         }
     }

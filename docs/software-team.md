@@ -65,7 +65,7 @@ PM plans independently testable user outcomes, revisiting Story boundaries and g
 
 Maintain current documentation in the generated System via ordinary contributor PRs. PM owns `docs/project-basics.md`, `docs/index.md` and navigation, including `mkdocs.yml` and the System's `backstage.io/techdocs-ref: dir:.` annotation. PO owns `docs/product.md` and ARCH owns `docs/architecture.md`. Document what exists, including actual limitations. Keep plans, work state and evidence in Kaneo. Use Mattermost for coordination. TechDocs rendering requires the installation's reader, generator and publisher. Check the processed entity and rendered links separately.
 
-With OpenShell enabled, provide capacity for five sandboxes. PM and PO require SCM identities with contributor or fork access. PO, DEV and QA need browser dependencies and HTTPS reachability for the deployed application. DEV exercises the rendered slice during release reconciliation. PO independently tries a user journey, including recovery from an error, before the acceptance review. Both report what they actually saw.
+With OpenShell enabled, provide capacity for five sandboxes. PM and PO require SCM identities with contributor or fork access. PO, DEV, ARCH and QA need browser dependencies and HTTPS reachability for the deployed application. The engineer assigned a UI change exercises the rendered slice during release reconciliation. PO independently tries a user journey, including recovery from an error, before the acceptance review.
 
 For Systems with the Cucumber.js starter, QA extends the generated TypeScript suite and runs Playwright against the development Routes. The local demo only validates the test environment. Configure `SOFTWARE_TEAM_NODE_EXECUTABLE` with the absolute path reported by `node -p process.execPath` in the sandbox image if Playwright needs API access. This opt-in adds the Node binary to the existing HTTPS application host scope for software-team sandboxes. With the property unset the browser and curl retain their original access. Recheck the path on image changes. Keep sandbox browser installation outside the repository.
 
@@ -88,6 +88,8 @@ QA checks the release before testing, including when retesting a merged fix. Dur
 PO acceptance opens the product review. After an acceptance activity reports `SUCCEEDED` or `NOOP`, the PO judges closure from the recorded Epic, child states, acceptance comment, documentation and outstanding work. The decision depends on the quality of that evidence. The routine does not infer acceptance from tool calls.
 
 QA retests use the same release check and execution profile as other System checks. A pending rollout or interrupted execution yields no retest verdict. Missing regression coverage returns to System test authoring.
+
+Distinguish setup, endpoint behavior and user actions. A test can seed a fixture through an API. To verify the browser journey, operate the controls that the deployed page actually offers. A form constructed by the test can exercise a handler while hiding a missing user action. Record the exact test revision executed and integrate any local corrections before claiming the suite passes on that revision.
 
 QA records behavioral results from a Test execution in the same activity. A Test with a required open code PR goes to `in-review`. Verified integration returns it to `in-progress` when execution remains. `done` requires integrated automation where applicable and actual behavioral evidence. Local runs against integrated source count for behavior they directly exercise. Record deployment-dependent checks separately. The PO checks the Epic’s outgoing subtask relations before accepting it. A merged Story still in review goes back to its assigned engineer for reconciliation. PO accepts only after the required Stories and Tests are done and the evidence demonstrates the Gherkin.
 
@@ -138,13 +140,14 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `product-experience` | PO verifies the release in OpenShift, uses the product in a sandbox and comments in Kaneo without changing status |
 | `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
+| `product-outlook` | PO discovery and investment review can update the Epic text and comment without changing status, assignment or relations. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
 | `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
 | `quality-test-planning` | Kaneo only. Reuse the assessment and Final, then select the next check. |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
-| `engineering-reconcile` | DEV checks one assignment and its PR, build, ready image and Route. A pending build leaves the ticket in review. |
-| `engineering-live-check` | After successful reconciliation DEV checks the named Pod and exercises the release on low-pass. The subsequent high-pass `dev-live-result` uses `engineering-work` to judge the evidence and update the assignment. |
+| `engineering-reconcile` | DEV or ARCH checks one of their own assignments and its PR, build, ready image and Route. A pending build leaves the ticket in review. |
+| `engineering-live-check` | After `engineering-story-reconcile` identifies the release, the assigned engineer checks the named Pod and exercises the release on low-pass. The high-pass `engineering-live-result` uses `engineering-work` to judge the evidence and update the assignment. Filter the shared step IDs by routine to compare the two roles. |
 | `source-control` | Read-only SCM source discovery and evidence |
 | `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
 | `source-control-write` | DEV publication of a validated Component commit and its PR |

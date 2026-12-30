@@ -148,9 +148,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           A wired starter needs Developer implementation. Continue the remaining topology.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
-                        - reconcile: only a Story or Defect assigned to your own Kaneo account needs repair or
-                          closure. Merging a Developer PR leaves the Story with DEV. A missing review comment
-                          on a merged PR is no reason to take over that Story.
+                        - reconcile: your own in-review ticket has merged. Verify the live release
+                          and resolve it now. Other engineers keep their assignments.
                         - integration: review, merge or recover a conflict. Name the repository
                           and number. Ready integration outranks new implementation.
                         - implementation: an assigned Story or Defect is actionable in its verified owning
@@ -193,8 +192,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         copy the repository segment from the last working PR URL or source annotation.
                         A Component name can omit a suffix present in the repository. Discard a failed
                         alias once the correct name works. For an unchanged hold check only its prerequisite.
-                        Check unresolved assigned work or new escalations when actionable. For a provisioning
-                        gap identify the next draft, authored review, wiring, publication or Component.
+                        When no PR needs review, use whoami and check your own in-review tasks
+                        by assigneeId. State explicitly whether you own each pending release
+                        check. A merged assignment needs reconciliation. For a provisioning gap
+                        identify the next draft, authored review, wiring, publication or Component.
                         For your own API PR, use pull_request_read method=get to verify the current
                         head. Read list_task_comments on the known Epic and compare the verdict SHA. Route
                         an approved head to integration immediately, even if another provider is building.
@@ -476,21 +477,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        First compare whoami with the current task assigneeId. If absent or different, stop
-                        without writing, including when PM requested review evidence. DEV alone closes its
-                        Stories. QA closes Tests and Defects. Use coordination for a requested review receipt.
-                        Reconcile one ARCH-assigned Story or Defect using its exact SCM PR. Leave an open PR awaiting
-                        merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
-                        to in-progress. Before closing a Story after merge, read its current acceptance criteria and match
-                        each to integrated behavior and relevant checks. Match clone COMMIT to merge and
-                        IMAGE_DIGEST to the ready Pod, exercise the live Route including rendered UI.
-                        Keep or return incomplete Stories to in-progress
-                        with the exact gap. Return a merged Defect to in-progress for QA retest. Record exact merge/validation
-                        evidence, and leave successful Defect closure to QA.
-                        """))
-                .to("tack:act?id=architect-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.RECONCILE)
-                .to("direct:architect-awareness");
+                .to("direct:engineering-reconcile-assignment")
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isNotEqualTo("NOOP"))
+                    .to("direct:architect-awareness")
+                .end();
 
         from("direct:architect-focus-implementation")
                 .routeId("architect-focus-implementation")
