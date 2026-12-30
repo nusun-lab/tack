@@ -232,7 +232,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         future work, invent feedback or repeat an unchanged proposal. Retain the next check.
                         Leave Route and browser checks to experience. Discovery cannot decide those tools are missing.
                         """))
-                .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
+                .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID);
 
         from("direct:po-documentation-entry")
                 .routeId("po-documentation-entry")
@@ -459,7 +459,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         at its requested deliverable. For ongoing development invest while real user value remains.
                         When returns diminish, say what evidence would justify resuming. Report your recommendation.
                         """))
-                .to("tack:act?id=po-product-review&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID)
+                .to("tack:act?id=po-product-review&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose invest for a worthwhile, distinct user outcome within scope backed by experience
                         or a clear testable hypothesis. A functional MVP alone is no reason to stop an ongoing

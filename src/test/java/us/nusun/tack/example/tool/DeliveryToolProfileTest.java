@@ -112,6 +112,26 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void discoveryCanReviseAnOutlookWithoutTakingOverClosureOrAssignments() {
+        var profiles = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles();
+        var outlook = profiles.stream().filter(p -> p.id().equals(ProductOwnershipToolProfile.OUTLOOK_ID))
+                .findFirst().orElseThrow();
+        assertTrue(outlook.allowsTool("kaneo", "get_task"));
+        assertTrue(outlook.allowsTool("kaneo", "update_task"));
+        assertTrue(outlook.allowsTool("kaneo", "create_task_comment"));
+        for (String operation : java.util.List.of("update_task_status", "update_task_assignee",
+                "create_task_relation", "create_task", "create_label")) {
+            assertFalse(outlook.allowsTool("kaneo", operation), operation);
+        }
+        assertNull(outlook.argumentRejection("kaneo", "update_task",
+                "{\"taskId\":\"epic\",\"description\":\"Next: make returning easier.\"}"));
+        assertNotNull(outlook.argumentRejection("kaneo", "update_task",
+                "{\"taskId\":\"defect\",\"status\":\"done\"}"));
+        assertNotNull(outlook.argumentRejection("kaneo", "update_task",
+                "{\"taskId\":\"story\",\"assigneeId\":null}"));
+    }
+
+    @Test
     void productTriageCanRouteOrArchiveButOnlyAcceptanceCanFinishAnEpic() {
         var profiles = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles();
         var triage = profiles.stream().filter(p -> p.id().equals(ProductOwnershipToolProfile.TRIAGE_ID))

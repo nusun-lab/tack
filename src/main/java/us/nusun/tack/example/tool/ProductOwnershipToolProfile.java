@@ -14,6 +14,7 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
     public static final String TRIAGE_ID = "product-defect-triage";
     public static final String EXPERIENCE_ID = "product-experience";
+    public static final String OUTLOOK_ID = "product-outlook";
     public static final String EPIC_WORK_ID = "product-epic-work";
     public static final String NEW_EPIC_ID = "product-new-epic";
 
@@ -47,6 +48,9 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.VISIT)
                         .allowTool("sandbox", "sandbox_exec")
                         .build(),
+                product(OUTLOOK_ID)
+                        .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::outlookEdit)
+                        .build(),
                 profile(EPIC_WORK_ID).allowTool(KaneoMcpServer.ID, "create_label").build(),
                 profile(NEW_EPIC_ID)
                         .allowTools(KaneoMcpServer.ID, "create_task", "create_label")
@@ -73,6 +77,24 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile.Builder profile(String id) {
+        return product(id).allowTools(KaneoMcpServer.ID,
+                "update_task_status", "update_task_assignee", "create_task_relation");
+    }
+
+    private String outlookEdit(String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request != null && request.isObject() && !request.has("status")
+                    && !request.has("assigneeId")) {
+                return null;
+            }
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return "Supply the Epic ID and product outlook as a JSON object.";
+        }
+        return "Update the Epic outlook only. Leave lifecycle and assignment unchanged.";
+    }
+
+    private ToolProfile.Builder product(String id) {
         return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID,
@@ -87,9 +109,6 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         "get_task_relations",
                         "list_task_comments",
                         "update_task",
-                        "update_task_status",
-                        "update_task_assignee",
-                        "create_task_relation",
                         "create_task_comment")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE);
     }
