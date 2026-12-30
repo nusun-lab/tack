@@ -140,7 +140,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         project, channel, owner IDs and repository map. Compare the active contacts with
                         your last verified onboarding. A new contact needs onboarding.
                         Check child relations only for a changed acceptance target or a delivery gap.
-                        Verify an outstanding documentation PR once by its actual repository and number.
+                        Check a pending guide PR by repository and number. When it merges, hand the
+                        new page path to documentation for an index check. Mark that handoff complete
+                        only after verifying the link on main or in your open navigation PR.
                         Report one next action. A missing behavior Story needs planning. A planned Story
                         awaiting a Component needs flow to check that Component and assign when ready.
                         Leave Test status to QA. Stop when the relevant dependency is unchanged.

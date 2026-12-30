@@ -249,9 +249,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         A read-only task can be useful before the next screen works. Use the last
                         walkthrough and the Epic record. With no verified action, return NOOP.
                         Check main and any open guide PR. Walk a newcomer through a real task with a
-                        fictional example, what they should see, a likely mistake and how to recover.
-                        Explain how to return and what the product remembers. Use the verified entry point.
-                        Publish only observed behavior and current limitations. With only a starter or an
+                        fictional example, the exact choice to select, its confirmation, a likely mistake
+                        and how to recover. Verify each claim against what you tried, including which
+                        controls were disabled and which identity you used. Never promise an untried
+                        alternate path. Explain how to return and what the product remembers.
+                        Use the verified entry point and name current limitations. With only a starter or an
                         untried journey, report the needed walkthrough and leave future intent in Kaneo.
                         Never claim a screen from a contract. Omit PR numbers, release history and test counts.
                         If the guide already explains the current experience and limitations, stop without edits.
