@@ -122,17 +122,18 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-live-check")
                 .routeId("dev-live-check")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the assigned change on the release just identified. Confirm the same
-                        Pod and digest with pods_get. A changed release or missing prerequisite
-                        is BLOCKED. For a non-service change report the integrated evidence instead.
-                        Use the sandbox only for the live check. Run an existing probe if available.
-                        Use unique inputs. For UI follow a phone browser control, verify the intended
-                        selection before submitting and check the resulting visible state. Test a
-                        provider independently of downstream UI. Stop on the first demonstrated
-                        mismatch, even on HTTP success. Reproducing a failure completes the check.
-                        Return the revision, URL, action, expected and actual result, and any
-                        untested criteria. Leave diagnosis to implementation.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Release handoff: ${exchangeProperty.act.dev-story-reconcile.summary}
+                        Check only this change. Use get_task to read the assigned criterion from
+                        the verified ticket. Confirm the same Pod and digest with pods_get.
+                        A changed release or missing prerequisite is BLOCKED. For a non-service
+                        change report the integrated evidence instead.
+                        Run your own check before QA retest. Use the sandbox and unique inputs.
+                        For UI use a phone browser. Follow the real control, check what the form
+                        will submit and verify the visible result. HTTP alone cannot prove a UI fix.
+                        Test a provider independently of downstream UI. Stop on the first mismatch.
+                        Report ticket, revision, URL, action, expectation, observation and untested
+                        criteria. Reproducing a failure completes the check. Leave diagnosis to repair.
                         """))
                 .to("tack:act?id=dev-live-check&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.LIVE)
                 .filter(and(exchangeProperty("act.dev-live-check.interrupted").isNotEqualTo(true),
@@ -142,9 +143,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-live-result")
                 .routeId("dev-live-result")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile the live observation on this assignment only. Verify get_task,
-                        owner, project, status and criteria. Stop on reassignment or stale evidence.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Release handoff: ${exchangeProperty.act.dev-story-reconcile.summary}
+                        Live observation: ${exchangeProperty.act.dev-live-check.summary}
+                        Use these reports to focus on one assignment. Verify get_task, owner,
+                        project, status and criteria. Stop on mismatched tickets or stale evidence.
                         Record the PR, merge, build, ready image and observed behavior once.
                         For a reproduced mismatch include the URL, action, expected and actual result
                         and return the ticket to in-progress for repair. A failed probe alone or

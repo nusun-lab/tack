@@ -755,23 +755,45 @@ class DeliveryHandoffTest {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !List.of("dev-reconcile-assignment", "dev-live-check").contains(r.getId())).toList());
+                    .filter(r -> !List.of("dev-reconcile-assignment", "dev-live-check", "dev-live-result")
+                            .contains(r.getId())).toList());
             replaceStep(model, "dev-reconcile-assignment", "direct:release");
             replaceStep(model, "dev-live-check", "direct:check");
+            replaceStep(model, "dev-live-result", "direct:result");
+            var releaseNote = "First assignment deployed in build 42";
+            var observation = "Reloading retained the selected item";
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:release").setBody(constant("release"))
+                            .setProperty("act.dev-story-reconcile.summary", constant(releaseNote))
                             .setProperty("act.dev-story-reconcile.outcome", constant(release))
                             .setProperty("act.dev-story-reconcile.interrupted", constant(releaseInterrupted));
                     from("direct:check").setBody(constant("check"))
+                            .setProperty("probeInput", header(TackHeaders.PROMPT))
+                            .setProperty("act.dev-live-check.summary", constant(observation))
                             .setProperty("act.dev-live-check.outcome", constant(check))
                             .setProperty("act.dev-live-check.interrupted", constant(checkInterrupted));
-                    from("direct:dev-live-result").setBody(constant("result"));
+                    from("direct:result").setBody(constant("result"))
+                            .setProperty("resultInput", header(TackHeaders.PROMPT));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals(expected, producer.requestBody("direct:dev-reconcile-assignment", "start"));
+                var exchange = producer.request("direct:dev-reconcile-assignment", e -> {
+                    e.setProperty("act.dev-live-check.summary", "obsolete observation");
+                    e.getMessage().setBody("start");
+                });
+                assertFalse(exchange.isFailed());
+                assertEquals(expected, exchange.getMessage().getBody());
+                if (!expected.equals("release")) {
+                    assertTrue(exchange.getProperty("probeInput", String.class).contains(releaseNote));
+                }
+                if (expected.equals("result")) {
+                    var input = exchange.getProperty("resultInput", String.class);
+                    assertTrue(input.contains(releaseNote));
+                    assertTrue(input.contains(observation));
+                    assertFalse(input.contains("obsolete observation"));
+                }
             }
         }
     }
