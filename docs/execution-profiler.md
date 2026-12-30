@@ -1,19 +1,29 @@
 # Execution profiler
 
-Open [Workspace → Profiler](http://localhost:8080/workspace.html#profiler). Local views read the same Micrometer registry as `GET /q/metrics`. No monitoring service is required. The profiler works with existing Tack endpoints and tool profiles.
+Open [Mission](http://localhost:8080/workspace.html) to see live agent runs. Each workspace page has its own URL. The four entity pages combine configuration from `GET /workspace/view` with measurements from `GET /workspace/profile`. Local measurements use the same Micrometer registry as `GET /q/metrics` and require no monitoring service.
+
+| Page | What to inspect |
+| --- | --- |
+| [Mission](http://localhost:8080/workspace.html) | Current run counts, open requests, step, response, thoughts and event timeline. Follow the step ID or an entity link to inspect aggregate measurements. |
+| [Personas](http://localhost:8080/workspace/personas.html) | Execution, sleep, model calls, tokens and tool use across routines. Select a persona for its traits, identities, time by routine and activity timeline. |
+| [Routines](http://localhost:8080/workspace/routines.html) | Step time, usage, failures and budget interruptions. Select a routine for routes, subroutines, lane bindings and the step ranking. |
+| [Inference Lanes](http://localhost:8080/workspace/inference-lanes.html) | Configured parallelism, model calls and replies, tokens, finish reasons and queue time by model and pass. Parallelism is a setting. Queue time measures request to worker claim and excludes model-server scheduling. |
+| [Tools](http://localhost:8080/workspace/tools.html) | Tools, tool profiles and MCP servers. Select a profile for configuration, guidance, policy, latency, rejections and a breakdown by tool. |
+
+The entity pages include configured entries with no observations. A dash means no measurement is available. Entity filters and detail selections are linkable. Following one of these links from Mission selects the relevant identity across runs. Metrics have no mission or run ID.
 
 ## Investigate a slow routine
 
-1. Select a persona and routine. Compare **Execution** and **Sleep**. Execution includes model calls, queue waits, tools and all other route work outside Camel delays. Multiple personas can run at once. Adding their times gives person-time, which can exceed elapsed time.
-2. In **Steps**, sort by total time, input, mean cost or frequency. Open a configured ID. For a decision, inspect the counts and shares of the returned choices. For an act, compare the reported outcome, technical failures, interruptions, tool errors and input consumed per execution.
-3. Follow the linked tools to see which steps use them. **Tool profiles** aggregates tools across servers. A server can appear in multiple profiles. A tool's step association uses the current filters.
-4. In **Timeline**, inspect recent execution and sleep periods. Check the actual routine and work records for the reason a choice was made. A decision called `wait` can take a route that does work. A delay may also occur without a wait decision.
+1. In **Personas**, compare execution and sleep. Execution includes model calls, queue waits, tools and all other route work outside Camel delays. Multiple personas can run at once. Adding their times gives person-time, which can exceed elapsed time.
+2. Select a persona and follow a routine. In **Steps**, sort by total time, input, mean cost or frequency. Open a configured ID. For a decision, inspect the counts and shares of the returned choices. For an act, compare the reported outcome, technical failures, interruptions, tool errors and input consumed per execution.
+3. Follow a linked tool to see its calling steps. A server can appear in multiple profiles. The current persona and routine filters limit the list of calling steps.
+4. Inspect the **Activity timeline** in Personas. Check the actual routine and work records for the reason a choice was made. A decision called `wait` can take a route that does work. A delay may also occur without a wait decision.
 
 A step spans its entire producer invocation, including tool calls and any nested inference. A tool timer covers its native executor. Queue time runs from the job request to a successful worker claim and includes transport. These are nested measurements. Never add them to persona execution time.
 
 ## Scope and accuracy
 
-- **Since startup** covers the local process across all missions, including earlier runs after a workspace reset. **Since opening** subtracts the page's first snapshot. A new process starts a new baseline. Keep one Tack replica. No metric identifies a mission or invocation.
+- **Since startup** covers the local process across all missions, including earlier runs after a workspace reset. **Since opening** subtracts the first local snapshot. Ordinary navigation between the four entity pages keeps that baseline in memory. Reloading the document, reopening an entity page from Mission or restarting the process establishes a new baseline. Keep one Tack replica.
 - The UI reads `GET /workspace/profile?window=process`. A visible local view refreshes every 15 seconds. The timeline retains up to 2,048 completed intervals plus open intervals. The registry keeps aggregate measurements independently. A restart loses local measurements.
 - Run timing begins at AgentRun context restoration and ends during route cleanup. Sleep measures elapsed delay including scheduler latency. The next child processor resumes execution timing. The UI includes live intervals. Prometheus phase timers record each interval at its end. Closed phases can include activity before the observation window. The timeline is local only.
 - Step counts include failed invocations. A technically completed act can report `FAILED`, stop on a budget or defer its memory update. These signals overlap. The UI shows outcome shares among reported results and rates per completed or failed invocation. A missing observation has no implied outcome or confidence. Calls and usage can appear while their step is still running. Compare windows containing whole steps when interpreting averages.
@@ -84,7 +94,7 @@ histogram_quantile(0.95, sum by (profile, server, tool, le) (
 
 ## Verify locally
 
-Run `./mvnw verify` or select `ProfilerTest,ProfiledRoutineTest,ProfileHistoryTest,McpClientFactoryTest,DeliveryHandoffTest` with Maven's `-Dtest`. The suite uses local HTTP and gRPC fixtures. Check the configured workspace on a running instance with the following commands.
+Run `./mvnw verify` or select `ProfilerTest,ProfiledRoutineTest,ProfileHistoryTest,McpClientFactoryTest,DeliveryHandoffTest` with Maven's `-Dtest`. The suite uses local HTTP and gRPC fixtures. With Node.js 22.7 or newer, run `node src/test/smoke/workspace-metrics.test.mjs` to check the browser's aggregation and window calculations. Check the configured workspace on a running instance with the following commands.
 
 ```sh
 curl -fsS http://localhost:8080/workspace/profile | jq '.samples | map(select(.metric == "tack_step_duration_seconds_count"))'

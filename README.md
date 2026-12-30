@@ -11,7 +11,7 @@ Define who your agents are, what they can do, and how they work together using o
 - **Write a Tack application.** Build a one-person planning routine using JDK 21, Kafka, and an OpenAI-compatible model endpoint. [Authoring tutorial](docs/authoring.md#write-your-first-routine)
 - **Run the bundled software team.** Configure the example's services, then submit a mission with only the Director. [CF-IDP example quickstart](docs/contract-first-idp.md)
 
-With Tack running, open the [workspace dashboard](http://localhost:8080/workspace.html) or read the same view from `GET /workspace/view`.
+With Tack running, open [Mission](http://localhost:8080/workspace.html) to follow agent runs. Select a persona, routine, inference lane or tool profile to inspect its configuration and [execution metrics](docs/execution-profiler.md).
 
 ## Framework documentation
 

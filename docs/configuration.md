@@ -84,7 +84,11 @@ Run a single Tack replica with its workers. See [runtime boundaries](architectur
 | `/workspace/view` | GET | Inspect catalogs, missions, AgentRuns, thoughts, and timelines |
 | `/workspace/profile` | GET | Read [execution profiler](execution-profiler.md) measurements and recent local intervals |
 | `/q/metrics` | GET | Scrape the Micrometer Prometheus registry |
-| `/workspace.html` | GET | Open the live workspace dashboard |
+| `/workspace.html` | GET | Open Mission, the default agent run dashboard |
+| `/workspace/personas.html` | GET | Compare persona activity and inspect traits and identities |
+| `/workspace/routines.html` | GET | Inspect routines, steps, decisions and resource use |
+| `/workspace/inference-lanes.html` | GET | Inspect lane configuration and measurements by model and pass |
+| `/workspace/tools.html` | GET | Inspect tool executions, profiles, policies and MCP servers |
 | `/workspace/reset` | POST | Clear runtime state and delete Tack-owned sandboxes |
 
 ### Mission submission
@@ -97,7 +101,7 @@ The optional `requestId` HTTP header sets the mission ID. Tack generates one whe
 
 Set `TACK_WORKSPACE_WRITE_TOKEN` to require `Authorization: Bearer <token>` on `POST /missions` and `POST /workspace/reset`. A missing or incorrect token returns HTTP 401 when this setting is enabled. An unset token leaves the writes open. This setting applies to HTTP writes only. Control network and read access using your deployment's ingress policy.
 
-The workspace dashboard reads the same view as `GET /workspace/view`. The projection includes mission goals, thoughts, and workflow evidence. Restrict access to that view according to the data it carries.
+Mission reads `GET /workspace/view`. The entity pages also read `GET /workspace/profile`. The projection includes mission goals, thoughts, and workflow evidence. Restrict access to those views according to the data they carry.
 
 **Reset is destructive.** Use it on an idle deployment when you intend to discard the current workspace. It purges records from the configured Tack Kafka topics, deletes Tack-owned sandboxes on the configured OpenShell gateway when enabled, and clears in-memory missions, runs, and projections. Backing services retain projects, chat, repositories, and deployed resources. The reset response lists purged topics and deleted sandboxes.
 
