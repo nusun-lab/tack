@@ -209,7 +209,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         and feedback. If review alone is pending, report NOOP. Requested changes are
                         your work on that branch. Otherwise compare one high-risk case in the System
                         suite with the reviewed contract. A Test ticket establishes intent only.
-                        Check the actual assertion and helper. Skip Component diffs and release checks.
+                        Check the actual assertion and helper. A private probe and an API-only scenario
+                        leave a browser regression uncovered. Skip Component diffs and release checks.
                         If covered, cite the assertion and revision and report NOOP. When an assertion
                         needs repair or is unverified, claim the assessment and return SUCCEEDED with
                         Test ID, System, branch or PR, contract locator and the one case for local work.
@@ -619,17 +620,19 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-consider-work")
                 .routeId("qa-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Which independent test contribution is still open?
-                        - explore: try an untested live slice or reproduce a new walkthrough finding.
-                        - defect-retest: a merged fix is ready for its own check, even during UI work.
-                        - foundation: any known contract mismatch, deferred helper change, missing browser
-                          action, invalid-input, multi-user or concurrency case you can implement locally.
-                          A planned reconciliation is unfinished work. A deployment cannot fix test source.
-                        - test-review: a review response or merged suite needs disposition.
-                        - test-engineering: a changed slice permits a partial run or exploratory check.
+                        What can you finish independently of the next deployment?
+                        - defect-retest: an actual fix merged, even during other work.
+                        - test-review: an executed assessment needs closure or a PR needs disposition.
+                        - foundation: an assertion or fixture needs repair, or a useful check
+                          exists only in your sandbox or by hand.
+                          A probe script outside the System is unfinished coverage. Turn the first
+                          observed browser failure into a repeatable black-box regression now,
+                          even while its repair is pending. API assertions cannot exercise controls.
+                        - explore: an untested slice or new walkthrough finding is available.
+                        - test-engineering: run a changed slice or an unexecuted Test.
                         - test-planning: the Epic lacks an assessment or Final.
-                        - wait: only external work remains. Name the missing evidence. Skip completed
-                          investigations and do not repeat an unchanged PR, board or release check.
+                        - wait: only external work remains. Name the missing evidence.
+                          Skip unchanged release, PR and board checks.
                         """))
                 .to("tack:decide?id=qa-capacity&lane=low-pass&choices=defect-retest,explore,foundation,test-review,test-engineering,test-planning,wait")
                 .setHeader(TackHeaders.DECISION, body())

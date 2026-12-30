@@ -657,7 +657,7 @@ class DeliveryHandoffTest {
                 public void configure() {
                     for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-review",
                             "qa-focus-test-planning", "qa-focus-test-engineering", "qa-consider-work",
-                            "po-focus-discovery", "po-focus-experience", "po-consider-work")) {
+                            "po-focus-discovery", "po-focus-experience", "po-documentation-entry", "po-consider-work")) {
                         from("direct:" + name).process(e -> events.add(name));
                     }
                 }
@@ -676,13 +676,15 @@ class DeliveryHandoffTest {
                 var po = producer.request("direct:po-focus-secondary", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
                 po.setProperty("act.po-experience.outcome", "BLOCKED");
                 producer.send("direct:po-focus-secondary", po);
+                po.setProperty("act.po-documentation.outcome", "NOOP");
+                producer.send("direct:po-focus-secondary", po);
                 var assessment = producer.request("direct:qa-focus-secondary",
                         e -> e.setProperty("decision.qa-plan-next.result", "assessment"));
                 assessment.setProperty("act.qa-test-work-select.outcome", "NOOP");
                 producer.send("direct:qa-focus-secondary", assessment);
                 producer.sendBody("direct:qa-focus-secondary", "no assessment");
                 assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-review",
-                        "qa-focus-refresh", "po-focus-discovery", "po-focus-experience", "po-consider-work",
+                        "qa-focus-refresh", "po-focus-discovery", "po-focus-experience", "po-documentation-entry", "po-consider-work",
                         "qa-focus-test-engineering", "qa-consider-work", "qa-consider-work"), events);
             }
         }

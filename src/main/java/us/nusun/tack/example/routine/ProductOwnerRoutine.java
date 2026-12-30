@@ -246,6 +246,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-documentation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Own docs/product.md in the System. Start with the first verified usable slice.
+                        A read-only task can be useful before the next screen works. Use the last
+                        walkthrough and the Epic record. With no verified action, return NOOP.
                         Check main and any open guide PR. Walk a newcomer through a real task with a
                         fictional example, what they should see, a likely mistake and how to recover.
                         Explain how to return and what the product remembers. Use the verified entry point.
@@ -404,6 +406,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         .to("direct:po-focus-discovery")
                     .when(exchangeProperty("act.po-experience.outcome").isNull())
                         .to("direct:po-focus-experience")
+                    .when(exchangeProperty("act.po-documentation.outcome").isNull())
+                        .to("direct:po-documentation-entry")
                     .otherwise()
                         .to("direct:po-consider-work")
                 .end();
@@ -478,6 +482,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-next-increment")
                 .removeProperty("act.po-discovery.outcome")
                 .removeProperty("act.po-experience.outcome")
+                .removeProperty("act.po-documentation.outcome")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In the SAME verified project, check for active or partially filed Epics first.
                         Reuse a matching one. Never start a second active increment. Otherwise create ONE
