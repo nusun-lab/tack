@@ -149,32 +149,33 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        What can this assessment do now? Choose foundation for missing scenarios,
-                        contract checks or repairs in an existing System even before deployment.
-                        Choose execute to check release readiness for an implemented slice or ready
-                        Final. An old environment report is not a current release check.
-                        Choose defer if no Test was identified or the only work is externally blocked.
+                        Which Test did planning identify? Classify the board, ignoring deployment status.
+                        - assessment: an early assessment exists and is still open. Include blocked and
+                          in-review assessments. A missing endpoint does not change the kind of Test.
+                        - final: only Final verification remains and its Stories are done.
+                        - none: neither, or no Epic has a Test yet.
                         """))
-                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=foundation,execute,defer")
+                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=assessment,final,none")
                 .choice()
-                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("foundation"))
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("assessment"))
                         .to("direct:qa-focus-foundation")
-                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("execute"))
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("final"))
                         .to("direct:qa-focus-test-engineering")
                 .end();
 
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find the assigned Test. Requested changes on a QA PR are actionable now.
-                        Read the feedback and current head, return the Test to in-progress and report
-                        the correction needed on that same PR. If only Final verification is pending,
-                        the assessment is done or the reviewer alone owes a decision, report NOOP. Otherwise claim
-                        the assessment for writing tests now and retain the verified System
-                        repository if known. Authoring can look it up when still unknown.
-                        Report the Test ID, existing PR, verified contract locator and one missing slice:
-                        reconcile a changed API, implement a scenario, or improve isolation or assertions.
-                        Deployment gates live verification only. Return NOOP for unchanged coverage.
+                        Check the selected assessment and its System automation. Reuse its exact ID.
+                        If done or only Final remains, report NOOP. For an open QA PR, check its head
+                        and feedback. If review alone is pending, report NOOP. Requested changes are
+                        your work on that branch. Otherwise compare one high-risk case in the System
+                        suite with the reviewed contract. A Test ticket establishes intent only.
+                        Check the actual assertion and helper. Skip Component diffs and release checks.
+                        If covered, cite the assertion and revision and report NOOP. When an assertion
+                        needs repair or is unverified, claim the assessment and return SUCCEEDED with
+                        Test ID, System, branch or PR, contract locator and the one case for local work.
+                        The next activity has a checkout to inspect missing files. Live access is unnecessary.
                         """))
                 .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.ID)
                 .filter(exchangeProperty("act.qa-foundation-context.outcome").isEqualTo("SUCCEEDED"))

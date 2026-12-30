@@ -151,8 +151,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Read the latest messages in this mission's private channel and check its Kaneo Epic.
-                        Report the team's latest System handoff, Epic and independent review request.
+                        Resolve the missing specialty from the current Epic and latest System handoff.
+                        Prefer current assignments over old messages. An open Developer assignment in a
+                        provisioned Component already establishes demand. Reuse it after a declined start.
                         Each fresh receipt supersedes an earlier absence. The Architect's message with
                         the PR and head is sufficient to staff a reviewer. Engineers verify the source.
                         QA's first job is WRITING tests. A nonempty System repository and acceptance
@@ -189,9 +190,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         staff just the roles with work to do. Include exact known project, channel and
                         source references in input.context when available. Omit unknown details.
                         Check the latest run per persona. Select whole-mission routines.
-                        Replace a FAILED teammate with an ordinary request containing only personaId and routineId.
-                        Never set reactivateAfter for failed or active runs. A declined request starts nobody.
-                        Check history again for a newer run before retrying.
+                        For a first start, retry after a decline, or replacement after failure use
+                        personaId, routineId and optional input only. A restart can leave an active project
+                        with no prior runs. Trust the current roster. Never use another role's run ID.
                         To intentionally reactivate a completed role for new work, include its latest completed AgentRun
                         ID in reactivateAfter. Leave it unset for ordinary staffing. For pending Developer or QA
                         PRs, select the Architect's whole-mission routine when no Architect is active. Use the

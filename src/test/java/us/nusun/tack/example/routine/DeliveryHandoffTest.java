@@ -92,8 +92,8 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"foundation,SUCCEEDED,true", "foundation,NOOP,false", "foundation,BLOCKED,false",
-            "execute,SUCCEEDED,false", "defer,SUCCEEDED,false"})
+    @CsvSource({"assessment,SUCCEEDED,true", "assessment,NOOP,false", "assessment,BLOCKED,false",
+            "final,SUCCEEDED,false", "none,SUCCEEDED,false"})
     void planningRechecksTheAssessmentBeforeStartingWork(String decision, String outcome, boolean author)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -108,7 +108,8 @@ class DeliveryHandoffTest {
                 public void configure() {
                     from("direct:plan").setProperty("decision.qa-plan-next.result", constant(decision));
                     from("direct:qa-focus-test-engineering").setProperty("select", constant(true));
-                    from("direct:assessment").setProperty("act.qa-foundation-context.outcome", constant(outcome));
+                    from("direct:assessment").setProperty("checked", constant(true))
+                            .setProperty("act.qa-foundation-context.outcome", constant(outcome));
                     from("direct:qa-author-coverage").setProperty("author", constant(true));
                 }
             });
@@ -117,7 +118,8 @@ class DeliveryHandoffTest {
                 var result = producer.request("direct:qa-after-planning", exchange -> {});
                 assertFalse(result.isFailed());
                 assertEquals(author, result.getProperty("author", false, Boolean.class));
-                assertEquals(decision.equals("execute"), result.getProperty("select", false, Boolean.class));
+                assertEquals(decision.equals("assessment"), result.getProperty("checked", false, Boolean.class));
+                assertEquals(decision.equals("final"), result.getProperty("select", false, Boolean.class));
             }
         }
     }

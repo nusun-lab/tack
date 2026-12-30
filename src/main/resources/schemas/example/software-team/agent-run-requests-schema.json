@@ -16,7 +16,7 @@
             },
             "additionalProperties": false
           },
-          "reactivateAfter": { "type": "string", "description": "Latest completed AgentRun ID when deliberately reactivating a role" }
+          "reactivateAfter": { "type": "string", "description": "Omit for initial staffing or a failed run. Only for deliberate reactivation, use the latest COMPLETED run ID of this exact persona in this mission." }
         },
         "required": ["personaId", "routineId"],
         "additionalProperties": false
