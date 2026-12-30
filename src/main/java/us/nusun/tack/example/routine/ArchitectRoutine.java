@@ -27,8 +27,9 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
     private static final String REVIEW_OWNERSHIP = """
-            You own review and merge, including your own work. An open PR awaiting review
-            is your action now: choose integration and name it. Check prerequisites there.
+            You own integration of every mission PR, including your own. A docs-only PR
+            needs your review and merge even if it raises no architecture question.
+            For any open PR awaiting you, choose integration now. Check prerequisites there.
             An API you authored waits for DEV's verdict on its head. A concrete outstanding
             change request or required external approval can also justify other work.
             QA owns all System test changes, including any listed on your Story.
@@ -784,7 +785,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .delay(120000)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check open PRs in the known System, contract and Component repositories.
-                        Stop at the first reviewable change. Return owner, repo, number and title.
+                        Include documentation and tests. Stop at the first reviewable change.
+                        Return owner, repo, number and title. Leave disposition to integration.
                         On a held contract compare only the current head and Developer verdict.
                         Otherwise check your assigned queue. For a merged Story check the latest
                         feedback on that ticket. Compare the user criterion with actual behavior.
