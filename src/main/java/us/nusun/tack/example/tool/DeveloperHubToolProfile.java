@@ -28,6 +28,12 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String PUBLICATION = "developer-hub-publication";
     private static final String TASK_LOGS = "scaffolder-mcp-extras.get-scaffolder-task-logs";
     private static final String QUERY = "software-catalog-mcp-extras.query-catalog-entities";
+    static final String CATALOG_LOOKUP = """
+            Reuse verified repository coordinates. For a missing map start query-catalog-entities
+            with {"kind":"System","name":"<exact mission System name>","verbose":true}.
+            Follow hasPart by kind and name with verbose=true for SCM annotations. Always include
+            name for Systems, Components and APIs. A kind-only list will be denied.
+            """;
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
     private static final String EXECUTE_TEMPLATE = "scaffolder-mcp-extras.execute-template";

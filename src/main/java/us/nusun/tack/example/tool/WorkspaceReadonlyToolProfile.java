@@ -43,7 +43,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 observations.addTo(developerHub.addNamedCatalogRead(ToolProfile.builder(RELEASE_ID)))
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.deliveryReads())
-                        .promptGuidance(RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
+                        .promptGuidance(DeveloperHubToolProfile.CATALOG_LOOKUP
+                                + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
                 developerOrientation(), developerReview(), teamStatus(STATUS_ID).build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
@@ -57,7 +58,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "get_project", "list_tasks",
                         "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY);
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY
+                        + (DEVELOPER_ID.equals(id) ? DeveloperHubToolProfile.CATALOG_LOOKUP : ""));
     }
 
     private ToolProfile developerOrientation() {
@@ -113,7 +115,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
-                        + RepositoryWritingGuidance.DISCOVERY + TeamChatToolProfile.DISCOVERY
+                        + DeveloperHubToolProfile.CATALOG_LOOKUP + RepositoryWritingGuidance.DISCOVERY
+                        + TeamChatToolProfile.DISCOVERY
                         + (OBSERVATION_ID.equals(id) ? OpenShiftObservationToolProfile.RELEASE : ""));
     }
 }

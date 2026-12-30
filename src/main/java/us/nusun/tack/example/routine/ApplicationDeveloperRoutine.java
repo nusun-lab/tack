@@ -245,8 +245,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         For a pending independent review, look for an OPEN specification PR in the API
                         repository, even without an assigned Story. Record its owner, repo, number, head
                         and parent Epic ID. Leave diff and verdict to review. Skip merged API history.
-                        Reuse the verified repository map. For a missing owner query kind System with
-                        the exact mission System name and verbose=true. Follow hasPart by kind and name.
                         A Component provides or consumes an API. Its annotated repository owns source.
                         Lead with the next action. Stop after identifying actionable work or the one
                         external dependency. Work selection verifies prerequisites and claims the task.
