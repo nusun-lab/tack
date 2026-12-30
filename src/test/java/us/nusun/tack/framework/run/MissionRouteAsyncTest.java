@@ -31,6 +31,75 @@ import static us.nusun.tack.framework.tests.support.AgentRunRouteTestSupport.wai
 
 class MissionRouteAsyncTest {
     @Test
+    void onlyATotallyWithdrawnMissionCanBeRetriedWithTheSameId() throws Exception {
+        var store = FrameworkFixtures.projectionStore();
+        var runs = new AgentRunStore();
+        var attempts = new AtomicInteger();
+        var kafka = new StubKafkaComponent((topic, exchange) -> {
+            // Both initial events fail twice. On resubmission only the last event recovers on retry.
+            if (attempts.incrementAndGet() < 8) throw new IllegalStateException("no acknowledgement");
+        });
+        var request = new MissionRequest("Build", List.of(
+                new AgentRunRequest(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A, Map.of()),
+                new AgentRunRequest(FrameworkFixtures.PERSONA_B, FrameworkFixtures.ROUTINE_A, Map.of())));
+        try (var context = context(FrameworkFixtures.projectionManager(store), FrameworkFixtures.routineCatalog(),
+                runs, kafka, "mission-retry")) {
+            context.start();
+            var producer = context.createProducerTemplate();
+            var failed = producer.requestBodyAndHeader("direct:start-mission", request, "requestId", "retry", Map.class);
+            assertEquals(List.of("failed", "failed"), statuses(failed));
+            assertEquals("failed", failed.get("status"));
+            assertNull(runs.getMission("retry"));
+            assertEquals(0, runs.activeRunCount("retry"));
+            assertEquals("failed", store.get(firstHandle(failed).agentRunId()).status());
+
+            var partial = producer.requestBodyAndHeader("direct:start-mission", request, "requestId", "retry", Map.class);
+            assertEquals("accepted", partial.get("status"));
+            assertEquals(List.of("failed", "accepted"), statuses(partial));
+            assertEquals(1, runs.activeRunCount("retry"));
+            assertEquals(scheduledEvent(kafka, 6), scheduledEvent(kafka, 7));
+            assertFalse(runs.startIfEligible(scheduledEvent(kafka, 0)), "late event from previous admission");
+            assertThrows(Exception.class, () ->
+                    producer.requestBodyAndHeader("direct:start-mission", request, "requestId", "retry"));
+            assertEquals(8, attempts.get());
+        }
+    }
+
+    @Test
+    void workerClaimBeforeLostAcknowledgementKeepsMissionReservedEvenIfExecutionFails() throws Exception {
+        var runs = new AgentRunStore();
+        var request = new MissionRequest("Build", List.of(
+                new AgentRunRequest(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A, Map.of())));
+        var starts = new AtomicInteger();
+        var kafka = new StubKafkaComponent((topic, exchange) -> {
+            var event = exchange.getProperty("scheduledRun", AgentRunScheduled.class);
+            Thread.startVirtualThread(() -> {
+                if (runs.startIfEligible(event)) {
+                    starts.incrementAndGet();
+                    runs.requireRun(event).status(AgentRun.STATUS_FAILED);
+                }
+            }).join();
+            throw new IllegalStateException("ack lost after delivery");
+        });
+        try (var context = context(FrameworkFixtures.projectionManager(FrameworkFixtures.projectionStore()),
+                FrameworkFixtures.routineCatalog(), runs, kafka, "mission-claimed")) {
+            context.start();
+            var producer = context.createProducerTemplate();
+            var response = producer.requestBodyAndHeader("direct:start-mission", request, "requestId", "claimed", Map.class);
+            assertEquals("accepted", response.get("status"));
+            assertEquals("failed", firstHandle(response).status());
+            assertEquals(1, starts.get());
+            assertThrows(Exception.class, () ->
+                    producer.requestBodyAndHeader("direct:start-mission", request, "requestId", "claimed"));
+        }
+    }
+
+    private static List<String> statuses(Map<?, ?> response) {
+        return ((List<?>) response.get("agentRuns")).stream().map(AgentRunHandle.class::cast)
+                .map(AgentRunHandle::status).toList();
+    }
+
+    @Test
     void startMissionAcceptsOneRunWithoutWaitingForLongRoutine() throws Exception {
         ProjectionStore store = FrameworkFixtures.projectionStore();
         AgentRunProjectionManager manager = FrameworkFixtures.projectionManager(store);

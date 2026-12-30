@@ -23,6 +23,7 @@ public class HttpApiRoute extends RouteBuilder {
                 .dataFormatProperty("prettyPrint", "true");
 
         rest("/missions")
+                .skipBindingOnErrorCode(false)
                 .produces("application/json")
                 .consumes("application/json")
                 .post()

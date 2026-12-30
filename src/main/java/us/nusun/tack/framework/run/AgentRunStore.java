@@ -107,9 +107,21 @@ public class AgentRunStore {
             if (!AgentRun.STATUS_ACCEPTED.equals(run.status())) {
                 return null;
             }
-            run.status(AgentRun.STATUS_FAILED);
+            run.failScheduling();
             return run;
         }
+    }
+
+    // An execution can fail before the producer receives its acknowledgement. Only a
+    // withdrawal that won the start lock proves that a fresh submission is safe.
+    synchronized boolean releaseIfUnscheduled(Mission mission, List<AgentRunHandle> handles) {
+        if (missions.get(mission.id()) != mission) return false;
+        for (var handle : handles) {
+            var run = getRun(handle.agentRunId());
+            if (run == null || !run.schedulingFailed()) return false;
+        }
+        handles.forEach(handle -> runs.remove(handle.agentRunId()));
+        return missions.remove(mission.id(), mission);
     }
 
     public void clear() {

@@ -60,7 +60,8 @@ class ApiRouteTest {
                         assertEquals("Build", request.goal());
                         var input = assertInstanceOf(Map.class, request.agentRuns().getFirst().input());
                         assertEquals(List.of(3, "note"), input.get("items"));
-                        exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", "accepted"));
+                        String status = "retry".equals(exchange.getMessage().getHeader("requestId")) ? "failed" : "accepted";
+                        exchange.getMessage().setBody(Map.of("missionId", "mission-1", "status", status));
                     });
                 }
             });
@@ -71,9 +72,13 @@ class ApiRouteTest {
             httpRequest(endpoints.get("/missions"), "POST", 401, "{}", Map.of());
             httpRequest(endpoints.get("/workspace/reset"), "POST", 401, null,
                     Map.of("Authorization", "Bearer incorrect"));
-            assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202, """
+            String submission = """
                     {"goal":"Build","scope":{"target":"operator-approved"},"agentRuns":[{"personaId":"persona-a","routineId":"routine-a","input":{"items":[3,"note"]}}]}
-                    """, authorized)).get("missionId").textValue());
+                    """;
+            assertEquals("mission-1", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 202,
+                    submission, authorized)).get("missionId").textValue());
+            assertEquals("failed", mapper.readTree(httpRequest(endpoints.get("/missions"), "POST", 503, submission,
+                    Map.of("Authorization", "Bearer test-token", "requestId", "retry"))).get("status").textValue());
             assertEquals("OK", mapper.readTree(httpRequest(endpoints.get("/workspace/view"), "GET", 200, null, Map.of()))
                     .get("status").textValue());
             assertEquals("RESET", mapper.readTree(httpRequest(endpoints.get("/workspace/reset"), "POST", 200, null, authorized))

@@ -95,7 +95,9 @@ Run a single Tack replica with its workers. See [runtime boundaries](architectur
 
 Send a nonblank `goal` and a nonempty `agentRuns` array. Each entry requires a registered `personaId` and `routineId`. An optional `subroutineId` selects a declared subroutine, and `input` supplies a JSON object for that run.
 
-The optional `requestId` HTTP header sets the mission ID. Tack generates one when the header is absent or blank. Tack rejects an ID already in use in the current process. A repeated POST never returns the previous response or resumes an existing run. If an HTTP request times out, check the run in `/workspace/view` and inspect admission logs before retrying. A successful submission returns HTTP 202 with the mission ID and accepted AgentRun handles. Any sandbox setup occurs before acceptance.
+The optional `requestId` HTTP header sets the mission ID. Tack generates one when the header is absent or blank. Tack rejects an ID already in use in the current process. A repeated POST never returns the previous response or resumes an existing run. If an HTTP request times out, check the run in `/workspace/view` and inspect admission logs before retrying. Any sandbox setup occurs before acceptance.
+
+HTTP 202 means at least one initial run was published or started. Inspect the individual handles for partial failures. If every initial publication fails and Tack withdraws every run before execution, HTTP 503 returns `status: failed` with the failed handles. Only then can you submit the same ID again to create fresh runs. The failed projections remain visible under the original run IDs.
 
 ### Write access and reset
 

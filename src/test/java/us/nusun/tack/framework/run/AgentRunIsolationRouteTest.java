@@ -101,6 +101,7 @@ class AgentRunIsolationRouteTest {
             var handle = requestStaff(context, producer, mission, List.of(request)).getFirst();
             assertEquals(1, starts.get());
             assertEquals(2, kafka.sentTopics().size());
+            assertEquals("running", handle.status());
             assertEquals("running", runs.getRun(handle.agentRunId()).status());
             assertEquals("running", projections.get(handle.agentRunId()).status());
             assertFalse(runs.startIfEligible(scheduledEvent(kafka, 0)));

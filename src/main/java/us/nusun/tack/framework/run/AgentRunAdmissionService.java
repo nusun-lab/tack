@@ -191,7 +191,8 @@ public class AgentRunAdmissionService {
 
     public Map<String, Object> acceptedMissionResponse(@ExchangeProperty("mission") Mission mission,
                                                        @Body List<AgentRunHandle> handles) {
-        return Map.of("missionId", mission.id(), "status", "accepted", "agentRuns", handles);
+        boolean withdrawn = agentRuns.releaseIfUnscheduled(mission, handles);
+        return Map.of("missionId", mission.id(), "status", withdrawn ? "failed" : "accepted", "agentRuns", handles);
     }
 
     private static AgentRunHandle acceptedHandle(AgentRun run) {

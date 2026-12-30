@@ -20,6 +20,7 @@ public class AgentRun {
     private final String routineId;
     private final String subroutineId;
     private volatile String status;
+    private volatile boolean schedulingFailed;
     private String currentPrimitive;
     private String currentId;
     private StepResult latestStepResult;
@@ -48,6 +49,11 @@ public class AgentRun {
     public String subroutineId() { return subroutineId; }
     public String status() { return status; }
     public void status(String status) { this.status = status; }
+    void failScheduling() {
+        status = STATUS_FAILED;
+        schedulingFailed = true;
+    }
+    boolean schedulingFailed() { return schedulingFailed; }
     public String currentPrimitive() { return currentPrimitive; }
     public void currentPrimitive(String currentPrimitive) { this.currentPrimitive = currentPrimitive; }
     public String currentId() { return currentId; }

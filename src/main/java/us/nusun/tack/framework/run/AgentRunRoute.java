@@ -140,7 +140,7 @@ public class AgentRunRoute extends RouteBuilder {
     public List<AgentRunHandle> publicationResults(@Body List<AgentRunHandle> handles) {
         return handles.stream().map(handle -> {
             AgentRun run = agentRuns.getRun(handle.agentRunId());
-            if (run != null && AgentRun.STATUS_FAILED.equals(run.status())) {
+            if (run != null && !handle.status().equals(run.status())) {
                 return new AgentRunHandle(run.id(), run.missionId(), run.parentAgentRunId(), run.personaId(),
                         run.routineId(), run.subroutineId(), run.status());
             }

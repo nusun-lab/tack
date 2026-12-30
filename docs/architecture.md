@@ -48,7 +48,7 @@ The Kafka consumer unmarshals the event, checks whether the run can start, launc
 
 Admission is serialized per mission ID through sandbox preparation and recording accepted runs. A slow sandbox does not hold the admission lock for unrelated missions. There is no global hard-coded AgentRun concurrency limit. The framework exposes active-run counting and an optional admission capacity property so routines can enforce a mission-specific limit. Accepted, scheduled, and running runs count toward capacity. Routines can also opt into per-mission persona coverage and explicitly reactivate a completed role. Inference lanes control model concurrency. See [child-run authoring](authoring.md#start-additional-agentruns) for both controls.
 
-Lifecycle hardening is future work. AgentRun admission records accepted state and then publishes `AgentRunScheduled`. If publication fails after admission, a run can remain accepted without a scheduled event. The current runtime has no reconciler for that state.
+Admission publishes each `AgentRunScheduled` event with one retry using the original run ID. On publication failure, withdrawal and worker startup compete under the same run lock. Only withdrawal of every initial run releases the mission ID for a new submission. A started run keeps the mission reserved even if execution fails immediately. An acknowledged event still depends on a functioning consumer. There is no background reconciliation.
 
 ## Persona execution environments
 
