@@ -416,13 +416,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Which independent contribution can you finish while delivery proceeds?
-                        - experience: a merge, deployment or changed UI needs a first-hand check.
-                          You can look up the Route here even when no teammate has posted it.
+                        - experience: only this activity can check OpenShift for a pending rollout.
+                          If a merged change awaits an image, verify it yourself. Look up the ready
+                          image and Route, then try the new slice without waiting for a handoff.
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
                         - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
                         - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
                           authority tradeoff, or design a test of the strongest assumption. This needs no deployment.
-                        - wait: these are covered or require a specific external fact. Name the dependency.
+                        - wait: only an external change remains after your own checks. Name it.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
                 .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,refine-epic,discovery,wait")

@@ -39,8 +39,8 @@ final class BrowserGuidance {
             Assert the specific forbidden data is absent, and fail an unreadable or empty capture.
             Use separate launches for isolated devices. After a refresh find controls again in the
             current row. Keep the normal browser journey separate from an HTTP race test.
-            Network idle or a stale success message cannot prove the action. Inspect page
-            HTML or repository for selectors. No mocked responses or direct API
+            Network idle or a stale success message cannot prove the action. Inspect the
+            rendered page for selectors. No mocked responses or direct API
             substitutes. If blocked preserve the browser error and identify the unverified step.
             """;
 }

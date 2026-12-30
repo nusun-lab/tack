@@ -127,8 +127,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         the verified merge, build and URL. Check pods_get for the same ready Pod
                         and digest. If evidence changed or a dependency is still a starter, return
                         BLOCKED with the missing proof. Leave pending work in-review.
-                        Use unique inputs at the deployed Route. For UI use the phone browser,
-                        follow a real control and verify the visible result. Test a provider against
+                        Use unique inputs at the deployed Route. For UI reuse a phone browser
+                        script where possible. Follow one real control and check the resulting
+                        state before moving on. A successful HTTP status with no expected change
+                        is already a failure. Test a provider against
                         its own criteria independently of downstream UI and Final verification.
                         On the first confirmed failure, comment with revision, URL, action, expected
                         and actual behavior. Return your ticket to in-progress with update_task_status,

@@ -649,7 +649,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         - defect-retest: an actual fix merged, even during other work.
                         - test-review: an executed assessment needs closure or a PR needs disposition.
                         - foundation: an assertion or fixture needs repair, or a useful check
-                          exists only in your sandbox or by hand.
+                          exists only in your sandbox or by hand. You can push it and open a System PR here.
                           A probe script outside the System is unfinished coverage. Turn the first
                           observed browser failure into a repeatable black-box regression now,
                           even while its repair is pending. API assertions cannot exercise controls.
