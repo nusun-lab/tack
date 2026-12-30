@@ -158,7 +158,8 @@ final class PrimitivePrompts {
                 Evaluate only the latest act in `summary` (brief evidence), `outcome` (SUCCEEDED, PARTIAL, BLOCKED, NOOP,
                 or FAILED), `durableProgress` (true only for a confirmed change or new executed test result in Changed),
                 and `confidence` (number from 0 to 1). Successful reads, unchanged state and failed writes are false.
-                Act report names a successful tool in Changed: %s. If false, durableProgress is false.
+                Act report names a completed tool invocation in Changed: %s. If false, durableProgress is false.
+                A nonzero command exit may establish a new test result, but does not confirm a successful command.
 
                 Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s

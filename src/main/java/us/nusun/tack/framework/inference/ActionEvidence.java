@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import us.nusun.tack.framework.sandbox.SandboxExecTool;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** Original successful tool results, kept only for the requesting Act. */
+/** Completed tool invocations, including diagnostic command exits, kept only for the requesting Act. */
 public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     public static final String PROPERTY = "llmActionEvidence";
     static final String RAW_MEMORY_PROPERTY = "llmRawActionMemory";
@@ -34,6 +35,16 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
 
     public ActionEvidence {
         results = results.stream().filter(result -> Boolean.FALSE.equals(result.isError())).toList();
+    }
+
+    private static boolean successful(ToolExecutionResultMessage result) {
+        Integer exit = SandboxExecTool.exitCode(result);
+        return exit == null || exit == 0;
+    }
+
+    public List<String> successfulTools() {
+        return results.stream().filter(ActionEvidence::successful).map(ToolExecutionResultMessage::toolName)
+                .filter(Objects::nonNull).distinct().toList();
     }
 
     static ActionEvidence from(List<ChatMessage> messages) {
@@ -54,7 +65,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         }
         Pattern exact = Pattern.compile("(?<![" + LOCATOR_CHARS + "])" + Pattern.quote(value)
                 + "(?![" + LOCATOR_CHARS + "])");
-        return results.stream().filter(result -> result.contents().stream()
+        return results.stream().filter(ActionEvidence::successful).filter(result -> result.contents().stream()
                 .anyMatch(content -> content instanceof TextContent text && exact.matcher(text.text()).find()))
                 .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).findFirst();
     }
@@ -71,7 +82,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         }
         // Check original token boundaries, even where the excerpt cuts through a locator.
         for (var result : results.reversed()) {
-            if (result.toolName() == null) continue;
+            if (result.toolName() == null || !successful(result)) continue;
             for (var content : result.contents()) {
                 if (!(content instanceof TextContent text)) continue;
                 var matches = LOCATOR.matcher(text.text());
@@ -99,7 +110,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         }
         var matches = new LinkedHashMap<String, String>();
         for (var result : results) {
-            if (result.toolName() == null) {
+            if (result.toolName() == null || !successful(result)) {
                 continue;
             }
             for (var content : result.contents()) {
@@ -184,6 +195,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         if (!change.find()) {
             return false;
         }
+        // A completed command can supply a new test result even when the test failed.
         String tool = change.group(1);
         return results.stream().anyMatch(result -> tool.equals(result.toolName()));
     }

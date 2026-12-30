@@ -10,6 +10,7 @@ import dev.langchain4j.model.TokenCountEstimator;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import us.nusun.tack.framework.inference.lane.ToolPassSettings;
 import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.ToolPassTerminatedException;
+import us.nusun.tack.framework.sandbox.SandboxExecTool;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -93,7 +94,9 @@ final class ToolTranscriptCompaction {
     }
 
     private static ToolExecutionResultMessage omittedResult(ToolExecutionResultMessage result) {
-        String outcome = result.isError() == null ? "Tool completed. Outcome unknown."
+        Integer exit = SandboxExecTool.exitCode(result);
+        String outcome = exit != null ? "Sandbox command exitCode=" + exit + "."
+                : result.isError() == null ? "Tool completed. Outcome unknown."
                 : result.isError() ? "Tool returned an error." : "Tool completed without a reported error.";
         return ToolExecutionResultMessage.builder()
                 .id(result.id()).toolName(result.toolName()).isError(result.isError()).attributes(result.attributes())

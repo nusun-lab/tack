@@ -24,10 +24,16 @@ import org.apache.camel.model.TryDefinition;
 import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.Logger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import us.nusun.tack.framework.profiler.ExecutionProfiler;
 import us.nusun.tack.framework.routine.TackComponent;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.sandbox.OpenShellGrpcClient;
+import us.nusun.tack.framework.sandbox.PersonaSandboxManager;
 import us.nusun.tack.framework.tests.support.TestTokenCountEstimator;
+import us.nusun.tack.framework.tool.ToolProfile;
+import us.nusun.tack.framework.tool.ToolProfileRegistry;
 import us.nusun.tack.framework.tool.mcp.McpClientFactory;
 import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 import us.nusun.tack.framework.logging.LogTokens;
@@ -41,6 +47,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,22 +75,81 @@ class LlmRouteFrameworkRouteTest {
         // The prompts fit, but the tool request alone exceeds the transcript budget.
         var factory = FrameworkFixtures.agentFactory("low-pass", model, new McpClientFactory(),
                 new TestTokenCountEstimator(), 5, 4, null);
+        var metrics = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        var result = inspect(factory, metrics, "mission_roster: (none)");
+        assertEquals(2, calls.get());
+        assertEquals(List.of("mission_roster"), result.getProperty("lastSuccessfulTools"));
+        assertEquals(true, result.getProperty("act.inspect.budgetExhausted"));
+        for (String meter : List.of("tack.step.interruptions", "tack.step.exits")) {
+            assertEquals(1, metrics.get(meter).tags("step", "inspect", "reason", "budget").counter().count());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,true", "17,true", "17,false"})
+    void sandboxExitSurvivesCompactionAndInterruptedSynthesis(int exit, boolean profiled) throws Exception {
+        var executions = new AtomicInteger();
+        var shell = new OpenShellGrpcClient(true, 1, 1, 1, "unused") {
+            @Override public SandboxExecResult exec(String sandbox, String command, String workdir) {
+                executions.incrementAndGet();
+                return new SandboxExecResult(exit, "x".repeat(4000), "diagnostic-tail");
+            }
+        };
+        var notice = new AtomicReference<ToolExecutionResultMessage>();
+        var model = new ChatModel() {
+            int round;
+            @Override public ChatResponse doChat(ChatRequest request) {
+                if (++round == 2) {
+                    notice.set((ToolExecutionResultMessage) request.messages().getLast());
+                }
+                // The second proposal exceeds the tool-call limit. Synthesis must see the raw receipt.
+                var message = round <= 2
+                        ? new AiMessage(List.of(ToolExecutionRequest.builder().name("sandbox_exec")
+                                .id("call-" + round).arguments("{\"command\":\"check\",\"workdir\":\"/sandbox\"}").build()))
+                        : new AiMessage("""
+                                {"content":"Command observed","summary":"Retained","outcome":"PARTIAL",
+                                 "durableProgress":false,"confidence":0.8,"identifiers":[],"invalidateIdentifiers":[]}
+                                """);
+                return ChatResponse.builder().aiMessage(message).build();
+            }
+        };
+        var factory = FrameworkFixtures.agentFactory("low-pass", model, new McpClientFactory(),
+                new TestTokenCountEstimator(), 180, 1, null);
+        FrameworkFixtures.set(factory, "sandboxes", new PersonaSandboxManager(shell, null, new LogTokens(false), ""));
+        FrameworkFixtures.set(factory, "toolProfiles", new ToolProfileRegistry(List.of(
+                ToolProfile.builder(FrameworkFixtures.PROFILE_GAMMA).allowTools("sandbox", "sandbox_exec").build())));
+        var metrics = profiled ? new PrometheusMeterRegistry(PrometheusConfig.DEFAULT) : null;
+        var result = inspect(factory, metrics, "diagnostic-tail");
+        assertEquals(1, executions.get());
+        if (profiled) {
+            assertEquals(1, metrics.get("tack.tool.duration").tag("server", "sandbox").timer().count());
+            assertEquals(exit == 0 ? 0 : 1, metrics.find("tack.tool.failures").tag("reason", "nonzero")
+                    .counters().stream().mapToDouble(counter -> counter.count()).sum());
+        }
+        assertEquals("PARTIAL", result.getProperty("act.inspect.outcome"));
+        assertEquals(exit == 0 ? List.of("sandbox_exec") : List.of(), result.getProperty("lastSuccessfulTools"));
+        assertFalse(notice.get().isError(), "the tool invocation itself completed");
+        assertTrue(notice.get().text().contains("Output omitted"));
+        assertTrue(notice.get().text().contains("exitCode=" + exit), notice.get().text());
+    }
+
+    private static Exchange inspect(AgentFactory factory, PrometheusMeterRegistry metrics, String receipt) throws Exception {
         var kafka = new StubKafkaComponent((topic, exchange) -> {
             if (topic.equals("test.llm.requests.low")) {
                 var job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
                 if (job.passType() == LlmPassType.SYNTHESIS) {
-                    assertTrue(job.prompt().contains("mission_roster: (none)"));
+                    assertTrue(job.prompt().contains(receipt));
                 }
                 emitWorkerRequest(exchange.getContext().getComponent("kafka", StubKafkaComponent.class),
                         exchange.getMessage().getBody(String.class), () -> {});
             }
         });
-        var metrics = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
-        try (var context = context(new InFlightReplyManager(), kafka, factory)) {
+        var profiler = metrics == null ? null : new ExecutionProfiler(metrics);
+        try (var context = context(new InFlightReplyManager(), kafka, factory, profiler)) {
             var producer = context.createProducerTemplate();
             context.addService(producer);
             var executor = FrameworkFixtures.primitiveExecutor(FrameworkFixtures.projectionStore(), producer);
-            FrameworkFixtures.set(executor, "profiler", new ExecutionProfiler(metrics));
+            FrameworkFixtures.set(executor, "profiler", profiler);
             context.addComponent("tack", new TackComponent(executor));
             context.addRoutes(new RouteBuilder() {
                 @Override public void configure() {
@@ -100,14 +166,9 @@ class LlmRouteFrameworkRouteTest {
                 seed.getProperties().forEach(exchange::setProperty);
             });
             assertNull(result.getException());
-            assertEquals(2, calls.get());
-            assertEquals(List.of("mission_roster"), result.getProperty("lastSuccessfulTools"));
             assertEquals("Retained", result.getProperty("act.inspect.summary"));
             assertEquals(true, result.getProperty("act.inspect.interrupted"));
-            assertEquals(true, result.getProperty("act.inspect.budgetExhausted"));
-            for (String meter : List.of("tack.step.interruptions", "tack.step.exits")) {
-                assertEquals(1, metrics.get(meter).tags("step", "inspect", "reason", "budget").counter().count());
-            }
+            return result;
         }
     }
 
@@ -485,6 +546,11 @@ class LlmRouteFrameworkRouteTest {
     }
 
     private static DefaultCamelContext context(InFlightReplyManager replies, StubKafkaComponent kafka, AgentFactory agentFactory) throws Exception {
+        return context(replies, kafka, agentFactory, null);
+    }
+
+    private static DefaultCamelContext context(InFlightReplyManager replies, StubKafkaComponent kafka, AgentFactory agentFactory,
+                                               ExecutionProfiler profiler) throws Exception {
         DefaultCamelContext context = TestCamelContexts.quiet();
         context.setAutowiredEnabled(false);
         context.getShutdownStrategy().setTimeout(1);
@@ -502,7 +568,9 @@ class LlmRouteFrameworkRouteTest {
         FrameworkFixtures.set(route, "jobFactory", FrameworkFixtures.jobFactory());
         LlmDeadLetterFactory deadLetters = new LlmDeadLetterFactory();
         FrameworkFixtures.set(route, "deadLetterFactory", deadLetters);
-        FrameworkFixtures.set(route, "routeSupport", FrameworkFixtures.llmRouteSupport(replies, deadLetters, new LogTokens(false)));
+        var support = FrameworkFixtures.llmRouteSupport(replies, deadLetters, new LogTokens(false));
+        FrameworkFixtures.set(support, "profiler", profiler);
+        FrameworkFixtures.set(route, "routeSupport", support);
         context.addRoutes(route);
         return context;
     }

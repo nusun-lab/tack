@@ -233,7 +233,7 @@ public class LlmRouteSupport {
                     || ActionEvidence.from(memory.messages()).results().isEmpty()) {
                 throw new EmptyAgentResponseException(failure);
             }
-            LOG.warnf("LLM action interrupted after successful tool calls: %s", failure);
+            LOG.warnf("LLM action interrupted after completed tool calls: %s", failure);
             return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), failure, null, startedAt, diagnostics);
         }
         return LlmJobResult.succeeded(job, deadLetterFactory.modelId(exchange), rawResponse, rawResponse, startedAt,

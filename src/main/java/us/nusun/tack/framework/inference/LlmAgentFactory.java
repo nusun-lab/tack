@@ -3,6 +3,7 @@ package us.nusun.tack.framework.inference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.http.client.jdk.JdkHttpClient;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
+import dev.langchain4j.service.tool.AiServiceTool;
 import dev.langchain4j.service.tool.ToolService;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.model.TokenCountEstimator;
@@ -174,16 +175,14 @@ public class LlmAgentFactory {
             LlmJobEnvelope job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
             ResponseFormat responseFormat = providerFormat(exchange, invocation, job);
             PassMetrics metrics = PassMetrics.on(exchange);
-            List<Object> customTools = new ArrayList<>();
+            List<AiServiceTool> customTools = new ArrayList<>();
             AgentConfiguration configuration = new AgentConfiguration().withChatModel(lane.model())
                     .withAiServicesCustomizer(builder -> {
-                        if (metrics != null) {
-                            metrics.listen(builder);
-                            if (!customTools.isEmpty()) {
-                                builder.tools(customTools.stream().flatMap(tool -> ToolService.findTools(tool).stream())
-                                        .map(tool -> metrics.instrument(SANDBOX_EXEC_TOOL.equals(tool.name())
-                                                ? SANDBOX_TOOL_SERVER : "framework", tool)).toList());
-                            }
+                        if (metrics != null) metrics.listen(builder);
+                        if (!customTools.isEmpty()) {
+                            builder.tools(metrics == null ? customTools : customTools.stream()
+                                    .map(tool -> metrics.instrument(SANDBOX_EXEC_TOOL.equals(tool.name())
+                                            ? SANDBOX_TOOL_SERVER : "framework", tool)).toList());
                         }
                         AtomicBoolean firstRequest = new AtomicBoolean(true);
                         builder.chatRequestTransformer(request -> {
@@ -240,7 +239,7 @@ public class LlmAgentFactory {
                 String missionId = invocation.missionId();
                 if (!blank(missionId)) {
                     Integer capacityMaximum = invocation.capacityMaximum();
-                    customTools.add(new MissionRosterTool(missionRoster, missionId, capacityMaximum));
+                    customTools.addAll(ToolService.findTools(new MissionRosterTool(missionRoster, missionId, capacityMaximum)));
                 }
                 if (profile.allowsTool(SANDBOX_TOOL_SERVER, SANDBOX_EXEC_TOOL)) {
                     String sandboxName = invocation.sandboxName();
@@ -249,13 +248,10 @@ public class LlmAgentFactory {
                     }
                     var sandboxTool = sandboxes.tool(sandboxName, persona);
                     if (sandboxTool != null) {
-                        customTools.add(sandboxTool);
+                        customTools.add(sandboxTool.asTool());
                         LOG.info("Registered sandbox_exec for profile={} sandbox={} persona={} mission={}", profile.id(), sandboxName,
                                 personaId, missionId);
                     }
-                }
-                if (metrics == null && !customTools.isEmpty()) {
-                    configuration.withCustomTools(customTools);
                 }
             }
             Agent agent = BoundPromptAgent.create(configuration);
