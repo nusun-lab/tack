@@ -133,20 +133,26 @@ class DeliveryHandoffTest {
 
     @ParameterizedTest
     @CsvSource({"assessment,SUCCEEDED,true", "assessment,NOOP,false", "assessment,BLOCKED,false",
-            "final,SUCCEEDED,false", "none,SUCCEEDED,false"})
+            "final,SUCCEEDED,false", "none,SUCCEEDED,false", "retest,SUCCEEDED,false",
+            "retest,NOOP,false", "retest,BLOCKED,false", "retest,PARTIAL,false"})
     void planningRechecksTheAssessmentBeforeStartingWork(String decision, String outcome, boolean author)
             throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(route -> !List.of("qa-after-planning", "qa-focus-foundation")
+                    .filter(route -> !List.of("qa-after-planning", "qa-focus-foundation", "qa-defect-retest")
                             .contains(route.getId())).toList());
             replaceStep(model, "qa-after-planning", "direct:plan");
             replaceStep(model, "qa-focus-foundation", "direct:assessment");
+            replaceStep(model, "qa-defect-retest", "direct:fix-check");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:plan").setProperty("decision.qa-plan-next.result", constant(decision));
+                    from("direct:qa-focus-defect-retest").to("direct:qa-defect-retest");
+                    from("direct:fix-check").setProperty("fixCheck", constant(true))
+                            .setProperty("act.qa-defect-retest-context.outcome", constant(outcome));
+                    from("direct:qa-reproduce-defect").setProperty("retest", constant(true));
                     from("direct:qa-focus-test-engineering").setProperty("select", constant(true));
                     from("direct:assessment").setProperty("checked", constant(true))
                             .setProperty("act.qa-foundation-context.outcome", constant(outcome));
@@ -160,6 +166,9 @@ class DeliveryHandoffTest {
                 assertEquals(author, result.getProperty("author", false, Boolean.class));
                 assertEquals(decision.equals("assessment"), result.getProperty("checked", false, Boolean.class));
                 assertEquals(decision.equals("final"), result.getProperty("select", false, Boolean.class));
+                assertEquals(decision.equals("retest"), result.getProperty("fixCheck", false, Boolean.class));
+                assertEquals(decision.equals("retest") && outcome.equals("SUCCEEDED"),
+                        result.getProperty("retest", false, Boolean.class));
             }
         }
     }

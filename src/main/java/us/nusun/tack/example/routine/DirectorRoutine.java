@@ -226,7 +226,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Resolve a concrete cross-role issue or missing responsibility once. Keep technical
                         handoffs with the team. PM assigns engineering work. ARCH can implement an
                         independent client against the published API while DEV builds the provider
-                        and still owns integration. Leave sequencing to PM. A review request belongs
+                        and still owns integration. A read-only activity is normal. Verify any claimed
+                        access denial in the engineer's implementation activity before escalating.
+                        Leave sequencing to PM. A review request belongs
                         with the engineers. Do not act as a relay for routine approvals.
                         Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker

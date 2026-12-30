@@ -146,8 +146,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           needs a small integration adjustment. Own all merges. For your API PR require DEV's
                           independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
                           outranks new architecture implementation.
-                        - implementation: an assigned architecture Story or Defect is actionable in its verified owning
-                          repository. DEV owns normal provider work. You can build an independently assigned
+                        - implementation: an assigned Story or Defect is actionable in its verified owning
+                          repository. This activity provides checkout, editing and PR submission even
+                          when your current review or planning tools are read-only. Build an assigned
                           consumer against its published contract while DEV implements the provider. QA owns System tests. Do not create extra API
                           endpoints to expose a contract already in the Registry for test discovery.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.

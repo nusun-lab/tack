@@ -93,7 +93,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               engineer finishes or submits for review. When DEV builds a service and a client
                               Component consumes its published API, assign the client to ARCH now. Local fixtures
                               enable parallel development. Only live verification needs a deployed implementation.
-                              Otherwise resolve a real dependency or route new review evidence.
+                              Otherwise resolve a real dependency or route new review evidence once.
+                              Pending deployment proof belongs to engineering and QA. After that
+                              handoff, look for parallel work or choose secondary.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
                               the PR is integrated before finishing. Other work may proceed independently.
@@ -281,7 +283,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Assign its first ready Story to ARCH against the published API. ARCH retains
                         integration authority. Follow repository review requirements. This needs no
                         Director ruling. Otherwise give the ready Story to the available engineer.
-                        Respect existing assignments and review load. Verify both fields. The named
+                        Respect existing assignments and review load. Both engineers have source
+                        writes during implementation. Require an actual failed write there before
+                        moving claimed work for lack of access. A read-only review is normal. The named
                         engineer claims the work. A missing live owner is a staffing signal for Director.
                         Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.
                         Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
@@ -291,8 +295,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
                         a bad edge. Identify obsolete Stories and the reason for retirement in planning.
                         Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
-                        A defect records what failed on the tested revision. After a merge, leave the
-                        current deployment unknown until the engineer or QA verifies the replacement.
+                        The engineer or QA verifies the deployment. Once a merge handoff is recorded,
+                        missing deployment proof needs no PM action. Skip further SCM reads and comments
+                        about that revision. Return NOOP if nothing else changed.
                         A merged Developer Story belongs to DEV for build verification and closure. A missing
                         optional host review comment after merge requires no follow-up.
                         A failed service package belongs to the implementation owner. Send the failed build

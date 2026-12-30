@@ -69,7 +69,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             Choose exactly one highest-value QA focus. After acceptance, check the current
                             project for a new Epic. Give each new Epic its own assessment and Final.
                             An executed Test without an open required PR needs your closure now, before secondary work.
-                            - defect-retest: an in-progress defect has merged-fix evidence and needs QA retest.
+                            - defect-retest: a Defect has a merged fix. Retest independently of other
+                              Stories, even if the ticket still says in-review or names the engineer.
                             - defect-feedback: an implemented revision has reproducible product-failure evidence.
                               A starter's expected example responses are never grounds for a Defect.
                               Confirm a discrepancy in delivered behavior first. A planned Story or an in-flight
@@ -116,6 +117,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Check one missing project, assignment or review fact in the known project.
                         For a pending PR look up its current state. A merge hands the Test and revision
                         to test-engineering for release checks. A request for changes goes to foundation.
+                        If only a planned Final remains, check the Epic's open Defects for a merged fix
+                        or a new UI slice for early assessment. Verify task titles and labels by ID.
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
@@ -125,8 +128,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Plan Tests only. Find the active or ready Epic, its acceptance criteria and
-                        existing child Tests. If the assessment and Final already cover it, return their
-                        IDs, status and next missing check immediately. Reuse partially filed work.
+                        existing child Tests and open Defects. Preserve each ID with its title, label
+                        and status. Check in-review and in-progress Defects for a fix handoff.
+                        If covered, return the next missing check or merged-fix candidate immediately.
                         Treat a suspected problem as a case to exercise. Leave investigation, execution
                         and filing Defects to their respective activities.
                         Default to two QA-owned Tests per Epic, independent of Story count. Create only
@@ -149,14 +153,17 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Which Test did planning identify? Classify the board, ignoring deployment status.
+                        Which work did planning identify? Classify the board, ignoring deployment status.
+                        - retest: a Defect has a reported merge to verify, even while Final is planned.
                         - assessment: an early assessment exists and is still open. Include blocked and
                           in-review assessments. A missing endpoint does not change the kind of Test.
                         - final: only Final verification remains and its Stories are done.
                         - none: neither, or no Epic has a Test yet.
                         """))
-                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=assessment,final,none")
+                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=retest,assessment,final,none")
                 .choice()
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("retest"))
+                        .to("direct:qa-focus-defect-retest")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("assessment"))
                         .to("direct:qa-focus-foundation")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("final"))
@@ -466,18 +473,26 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-defect-retest")
                 .setProperty("decision.qa-defect-fixed.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Select one in-progress Defect whose fix is verified merged and whose retest is actionable. Read the Epic
-                        via subtask and the originating Test via related. Check the reproduction, exact fix PR or commit, and
-                        integration of any previously opened required QA PR. Wait for changed evidence if that PR is still open.
+                        Select one in-review or in-progress Defect. Read its Epic via subtask and the
+                        originating Test via related. Verify the reproduction and the actual PR merge
+                        in the base repository. Return SUCCEEDED with the Defect and Test IDs, affected
+                        service, merge commit and original failed cases. A closed Test is still a valid
+                        source. If unverified or a required regression PR is still open, return BLOCKED
+                        with the missing prerequisite. If no candidate remains return NOOP.
                         """))
-                .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Retest the original failure on the verified merged revision using the same system runtime path as
-                        Test execution.
-                        Check readiness first. Record a failed or unavailable retest and route a runtime
-                        blocker to Architect. A passing component check counts only if it directly reproduces and exercises
-                        the original failure and required acceptance. Add missing regression coverage and await integration
-                        of any required QA PR before closing. Preserve exact execution evidence.
+                .to("tack:act?id=qa-defect-retest-context&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID)
+                .filter(exchangeProperty("act.qa-defect-retest-context.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:qa-reproduce-defect")
+                .end();
+
+        from("direct:qa-reproduce-defect")
+                .routeId("qa-reproduce-defect")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify the affected service's release receipt from the build and ready Pod.
+                        Retest the original failure through its live System path. Ignore unrelated
+                        Stories and Final readiness. A pending rollout leaves the retest unexecuted.
+                        Capture observed results and the tested revision. Add missing System regression
+                        coverage and await integration of any required QA PR before closing.
                         """))
                 .to("tack:act?id=qa-defect-retest-execution&toolProfile=" + QualitySourceControlWriteToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
@@ -491,6 +506,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Update the selected defect and its originating test with the retest evidence. DEFECT FIXED:
                         ${exchangeProperty.decision.qa-defect-fixed.result}
                         Act only on a selected Defect and verified originating Test.
+                        If the release is pending, leave status unchanged and report only new evidence.
                         If yes, return a previously executed Final verification to to-do for a full rerun
                         after the repair. Close the Defect as done and close other Tests only when their integrated automation and
                         required behavior evidence are complete. If no, keep the Defect in-progress and move its Test to
@@ -570,16 +586,18 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Which independent test contribution is still open?
+                        - defect-retest: a merged fix is ready for its own check, even during UI work.
                         - foundation: any known contract mismatch, deferred helper change, missing browser
                           action, invalid-input, multi-user or concurrency case you can implement locally.
                           A planned reconciliation is unfinished work. A deployment cannot fix test source.
                         - test-review: a review response or merged suite needs disposition.
                         - test-engineering: a changed slice permits a partial run or exploratory check.
-                        - test-planning: the Epic lacks an assessment or a separately planned Final.
+                        - test-planning: the Epic lacks an assessment or Final, or a new UI arrived
+                          after an API-only assessment.
                         - wait: only external work remains. Name the missing evidence. Skip completed
                           investigations and do not repeat an unchanged PR, board or release check.
                         """))
-                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=foundation,test-review,test-engineering,test-planning,wait")
+                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=defect-retest,foundation,test-review,test-engineering,test-planning,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:qa-focus-${exchangeProperty.decision.qa-capacity.result}");
 
