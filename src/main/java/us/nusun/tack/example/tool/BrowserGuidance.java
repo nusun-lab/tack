@@ -3,6 +3,12 @@ package us.nusun.tack.example.tool;
 final class BrowserGuidance {
     private BrowserGuidance() {}
 
+    static final String COVERAGE = """
+            Which control served by the product did the user operate? A form injected by a
+            test, a scripted POST or a direct API call proves only endpoint behavior. Separate
+            fixture setup from the user journey. Record any missing or disabled required control.
+            """;
+
     static final String VISIT = """
             For a browser journey use sandbox_exec and a headless browser against the live HTTPS Route.
             Reuse /sandbox/ui or create it. If missing dependencies, run this there as one command:

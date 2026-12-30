@@ -13,7 +13,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private static final String SYSTEM_SUITE = """
+    private static final String SYSTEM_SUITE = BrowserGuidance.COVERAGE + """
             Check the System checkout with git ls-files tests/ docs/testing.md. If no suite exists,
             start a small executable check in tests/ with configurable URLs, isolated fixtures,
             assertions, a documented command and locked dependencies when needed. Include a
@@ -26,7 +26,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             step bindings offline. Avoid node_modules searches. Leave browser runs to execution.
             """;
 
-    private static final String SYSTEM_CHECKS = """
+    private static final String SYSTEM_CHECKS = BrowserGuidance.COVERAGE + """
             Execute actual product cases from the System's tests/ directory. The starter demo
             proves only the harness. For an interactive browser check use Playwright in the
             System checkout with separate contexts per user. Derive selectors from served HTML.
