@@ -83,7 +83,9 @@ When the early assessment is done and unfinished Stories still block Final verif
 
 QA plans a **Final verification** Test for each Epic while implementation is underway. After planning, an open assessment leads to a check of the actual System assertions against the contract. A Test ticket alone cannot establish coverage. A ready Final proceeds to release verification. Turn a source concern into a test case. Before filing a Defect compare the deployed response and resulting state with the pinned contract. A rejected operation can be correct behavior. Record PASS or FAIL, file confirmed defects and repeat verification after repair. Execute Final verification after required Stories are done and deployed. A blocked check remains open. Only current passing evidence supports acceptance.
 
-PO acceptance opens the product review. The routine requires successful Epic, relation and comment tools before asking the PO to judge closure. These calls establish that the tools ran. PO must still verify actual content and the final Epic state.
+QA checks the release before testing, including when retesting a merged fix. During execution QA can recheck the named Pod, use the System checkout and comment on the selected Test. A tool-budget interruption allows one attempt to recover saved results. Only an uninterrupted result reported as successful or partial moves directly to Test review. Review checks the recorded evidence and integrated automation before changing status.
+
+PO acceptance opens the product review. After an acceptance activity reports `SUCCEEDED` or `NOOP`, the PO judges closure from the recorded Epic, child states, acceptance comment, documentation and outstanding work. The decision depends on the quality of that evidence. The routine does not infer acceptance from tool calls.
 
 QA retests use the same release check and execution profile as other System checks. A pending rollout or interrupted execution yields no retest verdict. Missing regression coverage returns to System test authoring.
 
@@ -133,7 +135,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM sets up or recovers the project and private channel |
 | `team-onboarding` | PM checks newly admitted teammates against the channel, adds missing members and shares the project link |
-| `product-experience` | PO sandbox and Kaneo observations without status changes |
+| `product-experience` | PO verifies the release in OpenShift, uses the product in a sandbox and comments in Kaneo without changing status |
 | `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
@@ -148,7 +150,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `source-control-write` | DEV publication of a validated Component commit and its PR |
 | `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
 | `quality-test-authoring` | Offline verification, System PR submission and Test handoff |
-| `quality-test-execution` | QA source and runtime tools, with comments and status updates for executed Tests |
+| `quality-test-execution` | QA sandbox, named Pod check, Test reads and evidence comments. Source review and Test status changes have separate activities. |
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
 | `integration` | ARCH review and merge under SCM permissions, with OpenShift resource reads to check client targets |

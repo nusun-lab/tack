@@ -218,9 +218,13 @@ class DeliveryToolProfileTest {
             assertTrue(profile.allowsTool("kaneo", "create_task_comment"));
             assertTrue(profile.allowsTool("kaneo", "get_task"));
             assertTrue(profile.allowsTool("kaneo", "list_task_comments"));
-            assertTrue(profile.allowsTool("kaneo", "update_task_status"));
-            assertTrue(profile.allowsTool("gitea", "get_file_contents"));
         }
+        assertTrue(author.allowsTool("kaneo", "update_task_status"));
+        assertTrue(author.allowsTool("gitea", "get_file_contents"));
+        assertFalse(execute.allowsTool("kaneo", "update_task_status"));
+        assertFalse(execute.allowsTool("gitea", "get_file_contents"));
+        assertFalse(execute.allowsTool("openshift", "resources_list"));
+        assertFalse(execute.allowsTool("openshift", "resources_get"));
         var edit = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_EDIT_ID.equals(p.id()))
                 .findFirst().orElseThrow();
         assertTrue(edit.allowsTool("sandbox", "sandbox_exec"));

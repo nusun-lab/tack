@@ -854,32 +854,65 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true,guide,true", "PARTIAL,true,share,true", "BLOCKED,true,share,false",
-            "PARTIAL,false,stop,true", "BLOCKED,false,stop,false", "NOOP,false,stop,false"})
-    void walkthroughAndTestHandoffsFollowTheRecordedOutcome(
-            String outcome, boolean progress, String followup, boolean review) throws Exception {
+    @CsvSource({"SUCCEEDED,true,guide", "PARTIAL,true,share", "BLOCKED,true,share",
+            "PARTIAL,false,stop", "BLOCKED,false,stop", "NOOP,false,stop"})
+    void walkthroughHandoffsFollowTheRecordedOutcome(
+            String outcome, boolean progress, String followup) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ProductOwnerRoutine());
-            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !List.of("po-focus-experience", "qa-test-behavior").contains(r.getId())).toList());
+                    .filter(r -> !"po-focus-experience".equals(r.getId())).toList());
             replaceStep(model, "po-focus-experience", "direct:use");
-            replaceStep(model, "qa-test-behavior", "direct:test");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:use").setProperty("act.po-experience.outcome", constant(outcome))
                             .setProperty("act.po-experience.durableProgress", constant(progress));
-                    from("direct:test").setProperty("act.qa-test-engineering-step.outcome", constant(outcome));
                     from("direct:po-documentation-entry").setBody(constant("guide"));
                     from("direct:po-product-awareness").setBody(constant("share"));
-                    from("direct:qa-focus-test-review").setBody(constant(true));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
                 assertEquals(followup, producer.requestBody("direct:po-focus-experience", "stop"));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SUCCEEDED,1,true", "PARTIAL,1,true", "BLOCKED,1,false", "NOOP,1,false",
+            "interrupted,1,false", "budget SUCCEEDED,2,true", "budget PARTIAL,2,true",
+            "budget BLOCKED,2,false", "budget budget,2,false", "budget interrupted,2,false"})
+    void assessmentRecoversOnceAndReviewsOnlyUninterruptedResults(
+            String attempts, int expectedCount, boolean review) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !List.of("qa-test-behavior", "qa-execution-pass").contains(r.getId())).toList());
+            replaceStep(model, "qa-execution-pass", "direct:test");
+            var results = new java.util.ArrayDeque<>(List.of(attempts.split(" ")));
+            var prompts = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:test").process(e -> {
+                        prompts.add(e.getMessage().getHeader(TackHeaders.PROMPT, String.class));
+                        String result = results.remove();
+                        boolean exhausted = result.equals("budget");
+                        boolean interrupted = exhausted || result.equals("interrupted");
+                        String step = "act.qa-test-engineering-step.";
+                        e.setProperty(step + "budgetExhausted", exhausted);
+                        e.setProperty(step + "interrupted", interrupted);
+                        e.setProperty(step + "outcome", interrupted ? "PARTIAL" : result);
+                    });
+                    from("direct:qa-focus-test-review").setBody(constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
                 assertEquals(review, producer.requestBody("direct:qa-test-behavior", false));
+                assertEquals(expectedCount, prompts.size());
+                assertEquals(expectedCount, prompts.stream().distinct().count());
             }
         }
     }

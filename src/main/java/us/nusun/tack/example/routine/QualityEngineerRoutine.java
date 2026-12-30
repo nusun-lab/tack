@@ -434,54 +434,49 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-test-behavior")
                 .routeId("qa-test-behavior")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Execute the selected assessment now. Run the integrated System suite against each
-                        applicable changed deployment. For Final verification require all implementation
-                        Stories done and deployed, and run the full integrated suite and browser journey.
-                        For early checks report exactly which slice or starter was exercised. Probe one
-                        plausible failure outside the scripted path, including confusing UX or recovery.
-                        Start with the actual Route and unique inputs.
-                        Reuse the release receipt just verified. Recover missing fields only, from the exact
-                        Pod, tekton.dev/v1 TaskRun, Maven pin or published contract. Check the current image
-                        if a rollout intervened. Do not repeat repository discovery or inspect application
-                        source before a check fails. Read UI selectors from the served page for browser work.
-                        Use product features in the System suite and retain the results for recovery.
-                        Execute before further investigation. Save calls for recording evidence and status.
-                        Apply only the checks below that belong to this Test.
-                        For a single-service Test use only its own service. Exercise both real services for
-                        cross-component tests. Use the Route access and concurrency guidance in your tools.
-                        Record exact Registry versions from the relevant Maven pins for cross-service results. Capture actual requests, state before
-                        and after invalid operations, and any status mismatch. Verify delayed actions cannot mutate
-                        a replacement or later state. Send competing requests concurrently where applicable.
-                        For stateful operations use unique inputs, read back the resulting data, and verify rejected
-                        writes leave prior state unchanged. Compare actual status, response Content-Type and body
-                        with the pinned contract for each status. Record the exact media type. If the request schema
-                        sets additionalProperties to false, try a valid request with one extra field and verify its
-                        rejection. For JSON writes include malformed syntax and a second trailing object. Test
-                        URL-sensitive identifiers when allowed. Report any contract mismatch even on a working happy path.
-                        A ready older image leaves that revision pending. When ready, run the documented checks or exercise
-                        the acceptance criteria directly with curl in OpenShell, keeping certificate verification enabled.
-                        Comment on each selected Test while the output is in view. Copy the published API version,
-                        implementation clone COMMIT, running image digest, time,
-                        Route, request method and path, HTTP status, and expected and actual results for each case. Compare
-                        affected and unaffected state for isolation checks. Record any unavailable checks and their prerequisite.
-
-                        For a local System, follow its documented runtime, record its revision and checks, and stop any
-                        runtime you start. Keep local results separate from deployed evidence.
-
-                        Cite integrated automation. A required rerun script still in /sandbox is missing
-                        from System tests. Preserve it and use foundation to publish it. Leave missing coverage
-                        open and name the gap for the separate authoring activity. No PRs in this pass.
-                        Before closure compare the saved comment with the native results. Each Git SHA has
-                        40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
-                        Record PASS or FAIL separately from status. A completed assessment can find failures.
-                        Name every unexecuted case and any missing automation. Hand new failures to
-                        defect-feedback. Leave status and closure to test-review. Rerun Final after repair
-                        before recommending acceptance. The Product Owner owns acceptance.
+                        Execute the selected Test on the just-verified release. Start with its
+                        product checks in the System checkout. Use the published version and
+                        release receipts already supplied. If the Pod changed, stop for a new
+                        receipt. Leave source diagnosis to the engineer.
+                        For early assessment exercise the changed slice and one plausible mistake
+                        or recovery path. For Final require all Stories done and deployed and run
+                        the full integrated suite and browser journey. Local probes can reproduce a
+                        defect but cannot establish that automation is integrated.
+                        Follow actual UI controls on a phone viewport. Confirm the intended choice
+                        is enabled and selected before submit. Verify the same user's resulting
+                        state after reload and in any independent session required by this Test.
+                        For API checks match status, media type, body and side effects to the pinned
+                        operation. Include malformed and trailing JSON, extra fields on closed schemas
+                        and URL-sensitive IDs where relevant. Check state after rejected or stale
+                        writes and concurrent requests. Exercise each required service.
+                        Save results and record them on the Test while in view. Reuse an existing
+                        matching comment. Include the tested System revision, API version, commit
+                        and image per service, time, Route, method, path, status and expected vs
+                        actual results. Verify the saved identifiers. For local checks report only
+                        their actual runtime and stop what you start.
+                        Separate PASS or FAIL from completion. Name uncovered cases, unintegrated
+                        automation and any new failure. Leave status to review, defect handling
+                        to defect-feedback and System edits to foundation.
                         """))
-                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID)
-                .filter(exchangeProperty("act.qa-test-engineering-step.outcome").in("SUCCEEDED", "PARTIAL"))
+                .to("direct:qa-execution-pass")
+                .filter(exchangeProperty("act.qa-test-engineering-step.budgetExhausted").isEqualTo(true))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Recover this Test's results from the previous observations, saved reports
+                            and latest Test comment. Keep the same revision and inputs. Do not repeat
+                            writes or rerun completed checks. Record any missing evidence once with
+                            release identifiers, expected and actual behavior, and outstanding cases.
+                            If results cannot be recovered, report BLOCKED. Leave status to review.
+                            """))
+                    .to("direct:qa-execution-pass")
+                .end()
+                .filter(and(exchangeProperty("act.qa-test-engineering-step.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.qa-test-engineering-step.outcome").in("SUCCEEDED", "PARTIAL")))
                     .to("direct:qa-focus-test-review")
                 .end();
+
+        from("direct:qa-execution-pass")
+                .routeId("qa-execution-pass")
+                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")

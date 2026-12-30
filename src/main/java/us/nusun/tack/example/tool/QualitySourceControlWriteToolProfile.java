@@ -77,17 +77,17 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.contributionTools())
-                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE)),
-                testRecords(observations.addTo(ToolProfile.builder(TEST_EXECUTION_ID))
+                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE))
+                        .allowTool(KaneoMcpServer.ID, "update_task_status")
+                        .build(),
+                testRecords(observations.addPodRead(ToolProfile.builder(TEST_EXECUTION_ID)))
                         .allowTool("sandbox", "sandbox_exec")
-                        .mcpServer(scm.definition())
-                        .allowTool(scm.id(), "get_file_contents")
-                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + SYSTEM_CHECKS)));
+                        .promptGuidance(SYSTEM_CHECKS)
+                        .build());
     }
 
-    private ToolProfile testRecords(ToolProfile.Builder builder) {
+    private ToolProfile.Builder testRecords(ToolProfile.Builder builder) {
         return builder.mcpServer(kaneo.definition())
-                .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments", "create_task_comment", "update_task_status")
-                .build();
+                .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments", "create_task_comment");
     }
 }
