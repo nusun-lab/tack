@@ -122,7 +122,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         ticket, title and status. A verified merge goes to defect-retest.
                         For a pending PR look up its current state. A merge hands the Test and revision
                         to test-engineering for release checks. A request for changes goes to foundation.
-                        If only a planned Final remains, check for a new UI slice for early assessment.
+                        If only a planned Final remains, check the latest Epic comments for a new UI
+                        or a PO walkthrough failure. Take it to an early assessment via test-planning.
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
@@ -545,6 +546,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-awareness")
                 .routeId("qa-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        You own Test readiness. A request to try a slice early can start an assessment
+                        without changing Final's prerequisites. Verify the required children in Kaneo.
                         Use the current-mission shared channel for ordinary team coordination. Send/reply once only when QA
                         evidence, new defect, retest result, acceptance ambiguity, testability issue, or validation
                         limitation will help PO, PM, Architect, or Developer act sooner. QA reports evidence; it does not

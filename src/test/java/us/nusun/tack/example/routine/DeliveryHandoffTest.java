@@ -774,9 +774,10 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,true,true", "PARTIAL,false,true", "BLOCKED,false,false", "NOOP,false,false"})
-    void completedWalkthroughPromptsGuideAndRecordedResultsPromptTestReview(
-            String outcome, boolean guide, boolean review) throws Exception {
+    @CsvSource({"SUCCEEDED,true,guide,true", "PARTIAL,true,stop,true", "BLOCKED,true,share,false",
+            "BLOCKED,false,stop,false", "NOOP,false,stop,false"})
+    void walkthroughAndTestHandoffsFollowTheRecordedOutcome(
+            String outcome, boolean progress, String followup, boolean review) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ProductOwnerRoutine());
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
@@ -787,15 +788,17 @@ class DeliveryHandoffTest {
             replaceStep(model, "qa-test-behavior", "direct:test");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:use").setProperty("act.po-experience.outcome", constant(outcome));
+                    from("direct:use").setProperty("act.po-experience.outcome", constant(outcome))
+                            .setProperty("act.po-experience.durableProgress", constant(progress));
                     from("direct:test").setProperty("act.qa-test-engineering-step.outcome", constant(outcome));
-                    from("direct:po-documentation-entry").setBody(constant(true));
+                    from("direct:po-documentation-entry").setBody(constant("guide"));
+                    from("direct:po-product-awareness").setBody(constant("share"));
                     from("direct:qa-focus-test-review").setBody(constant(true));
                 }
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals(guide, producer.requestBody("direct:po-focus-experience", false));
+                assertEquals(followup, producer.requestBody("direct:po-focus-experience", "stop"));
                 assertEquals(review, producer.requestBody("direct:qa-test-behavior", false));
             }
         }

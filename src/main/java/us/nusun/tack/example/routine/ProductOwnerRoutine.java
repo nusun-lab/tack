@@ -14,6 +14,7 @@ import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
+import static org.apache.camel.builder.PredicateBuilder.and;
 
 @ApplicationScoped
 public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider {
@@ -274,8 +275,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         acceptance gap from a future opportunity. Reuse unchanged findings without reposting.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
-                .filter(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))
-                    .to("direct:po-documentation-entry")
+                .choice()
+                    .when(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))
+                        .to("direct:po-documentation-entry")
+                    .when(and(exchangeProperty("act.po-experience.outcome").isEqualTo("BLOCKED"),
+                            exchangeProperty("act.po-experience.durableProgress").isEqualTo(true)))
+                        .to("direct:po-product-awareness")
                 .end();
 
         from("direct:po-focus-acceptance")
@@ -362,6 +367,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-product-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use the current-mission shared channel. At an investment decision tell Director and PM why to proceed or rest.
+                        For a newly recorded walkthrough failure, point QA to the Epic and ask for
+                        early reproduction. Skip unchanged findings or a rollout still in progress.
                         Relay product decisions only from the Epic. If a new question changes behavior,
                         bring it back to qa-feedback before answering. For a verified new Epic give the
                         ticket, outcome and first question for PM, QA and ARCH.

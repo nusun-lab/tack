@@ -17,8 +17,9 @@ public class TeamChatToolProfile implements ToolProfileProvider {
             Invalid channel_id or channel not found? Copy the exact 26-character id from list_my_channels
             for this team and mission. Never guess, insert or delete characters. If that exact ID fails,
             stop chat reads for this activity and use Kaneo or SCM. Retain any denied list_teams result.
-            For get_channel_messages choose pagination OR since. Use root_id only with a verified
-            parent post in the same channel. Use exact channel name lookup when available.
+            For get_channel_messages choose pagination OR since. To reply to a thread use its
+            original top-level post ID as root_id. A reply's own ID is invalid. Omit root_id for
+            a new topic. Use exact channel name lookup when available.
             """;
 
     private final MattermostMcpServer mattermost;
@@ -46,7 +47,10 @@ public class TeamChatToolProfile implements ToolProfileProvider {
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(DISCOVERY + """
-                        Read the relevant exchange. Use chat for concise awareness or questions and link durable evidence.
+                        Use at most three short sentences in post_message. Lead with the change or question,
+                        name the next owner and action if needed, and give one relevant ticket or PR link.
+                        Keep verification lists, identifiers, status recaps and internal reasoning out of chat.
+                        The act report format applies only to your final response after the tool returns.
                         """)
                 .build());
     }
