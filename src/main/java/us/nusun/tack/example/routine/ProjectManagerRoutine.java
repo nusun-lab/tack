@@ -252,15 +252,36 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         queues, dependency promotions, integration changes, and concrete blockers/handoffs.
                         """))
                 .to("tack:thought-enter?name=pm-active-flow-focus&maxTokens=500")
-                .to("direct:pm-flow")
-                .filter(exchangeProperty("act.pm-flow.outcome").isNotEqualTo("NOOP"))
-                    .to("direct:pm-awareness")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the selected Story's actual readiness before assignment. For behavior, query
+                        the exact System with verbose=true. Follow hasPart to a Component providing or
+                        consuming the required API. Read its annotated repository descriptor on main.
+                        Report ticket, kind, System, owner/repo and API relationship. An API publication
+                        alone leaves provisioning with ARCH. If missing, name the gap and stop.
+                        """))
+                .to("tack:act?id=pm-readiness&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Readiness: ${exchangeProperty.act.pm-readiness.summary}
+                        Choose assign for behavior in a verified Component or for a concrete independent
+                        investigation. Choose provision for a missing Component (including kind API only).
+                        Otherwise defer for the unresolved prerequisite.
+                        """))
+                .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
+                .choice()
+                    .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("assign"))
+                        .to("direct:pm-flow")
+                        .filter(exchangeProperty("act.pm-flow.outcome").isNotEqualTo("NOOP"))
+                            .to("direct:pm-awareness")
+                        .end().endChoice()
+                    .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
+                        .to("direct:pm-awareness")
                 .end()
                 .to("tack:thought-exit?name=pm-active-flow-focus");
 
         from("direct:pm-flow")
                 .routeId("pm-flow")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Verified target: ${exchangeProperty.act.pm-readiness.summary}
                         Resolve one Story, dependency, handoff or engineer queue gap. Read its verified
                         locator and relevant Epic child relations. Stop after that intervention. Skip a board-wide audit.
                         Promote only a planned Story. Leave Defect status to its owners. If a rejected
@@ -268,21 +289,15 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         invites another engineer to claim it. A closed PR cannot reverse a disposition.
                         Keep the first usable journey ahead of secondary work. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
-                        Read the Story again after assignment. Check that it is still planned and ready.
+                        After assignment verify the owner and to-do status.
                         An engineer may already have claimed it. Never move claimed work back to to-do.
                         Never claim or close another role's work, even with PASS evidence. Leave all Test edits
                         and status changes to QA. If QA is executing the remaining Tests, wait. Report missing
                         Story coverage for the planning activity. No extra tasks for platform prerequisites.
                         The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
-                        For each ready Component, promote its existing planned Story instead of creating a
-                        replacement. A ready to-do Epic is sufficient even before activation. For behavior work,
-                        query kind System with name equal to the mission's verified System name and verbose=true
-                        and follow its hasPart Component relation. Match the contract to providesApis for a server
-                        or consumesApis for a client. Record the owning Component's annotated implementation repository.
-                        An API catalog entry and its Maven POM identify the contract
-                        repository. A repository with catalog-info.yaml kind: API cannot own provider code.
-                        If the Component is absent, ask ARCH once for Component provisioning and leave it planned.
+                        Promote the existing planned Story to to-do once dependencies are met. Include the
+                        verified Component owner/repo on the ticket. Leave planned work unassigned until then.
                         You own assignment. DEV and ARCH are both engineers. When DEV is implementing
                         a provider, prioritize the independent client over queuing more work for DEV.
                         Assign its first ready Story to ARCH against the published API. ARCH retains

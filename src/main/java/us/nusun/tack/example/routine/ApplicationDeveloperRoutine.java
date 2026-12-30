@@ -182,6 +182,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        First resolve a review handoff with the PR and Epic. An open authored PR without
+                        a verdict on its current head is actionable now. Stop discovery and return it.
                         Reuse the mission project and your Kaneo ID. If missing, resolve them with search
                         and whoami. Check your assigned tasks, including in-review Stories and Defects.
                         A merged PR or concrete feedback goes to reconciliation for verification and status.
@@ -194,7 +196,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         with the user action and observed result. Leave diagnosis to investigation.
                         A reported problem on the current build does not imply a pending rollout.
                         """))
-                .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
+                .to("tack:act?id=dev-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
 
         from("direct:dev-focus-review")
                 .routeId("dev-focus-review")
@@ -339,44 +341,41 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         """))
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Select and claim only. The next activity has sandbox and source writes. Leave Git
-                        operations and access checks there. Use the verified mission project and whoami ID.
-                        Start with a known repair. If you reproduced a failure on your own merged
-                        Story, verify that ticket, its assignment and merged PR. If still in-review
-                        with no open repair PR, return it to in-progress and select it for repair.
-                        Otherwise list assigned in-progress and to-do tasks.
-                        Prioritize a verified Defect. Read the latest PO disposition first, including
-                        on resumed work. Assignment alone is not validation. If untriaged or contradicted
-                        by the pinned contract, request a PO decision once and select other work.
-                        Prefer in-progress over to-do within each kind.
-                        Skip pending builds, open PRs awaiting review, and Defects awaiting QA.
-                        Prioritize the first working end-to-end journey. Complete the selected slice before
-                        expanding scope. Product guides and architecture pages belong to PO and ARCH in System.
-                        Read the selected task and its parent Epic. Report the ticket and title together with the parent outcome,
-                        concrete task acceptance criteria, the owning Component and its repository, and validation
-                        target. If the Component for behavior work is unverified, return to orientation before claiming it.
-                        Verify incoming prerequisites
-                        are done. The first assigned executable Story is actionable under a to-do or in-progress Epic.
-                        For a topology investigation require an explicit technical question and affected items.
-                        Before claiming source work read catalog-info.yaml on main using get_file_contents.
-                        Compare spec.system against this mission's System independently of the Story text.
-                        Require kind: Component providing the API for a server or consuming it for a client.
-                        If absent, kind: API, wrong System or
-                        unknown: leave it unclaimed, return the mismatch and check outstanding contract reviews.
-                        Otherwise claim the assigned to-do task using update_task_status with in-progress.
-                        Check the owning repository for an in-progress task's PR. No PR is normal while coding.
-                        Resume that checkout unless blocked. A PR awaiting someone else's action frees you for other work.
+                        Select one assignment for verification. Use your existing project and whoami ID.
+                        Read assigned in-progress and to-do work only. Planned work belongs to PM even when
+                        assigned. Prefer a reproduced repair, then a PO-validated Defect, then a Story.
+                        Read the ticket, parent Epic and blocking relations. Skip pending prerequisites,
+                        open PRs awaiting review and items awaiting deployment or QA. Preserve an explicit
+                        investigation question separately. For a repair of your merged work, verify the
+                        failed criterion and absence of an open repair PR.
+                        For behavior use the owning Component's source annotation. Read catalog-info.yaml on
+                        main. Return ticket ID, status, criterion, owner/repo, kind, System and matching
+                        providesApis or consumesApis. Stop at the descriptor. A kind API holds the contract.
+                        If no Component exists, return the missing prerequisite now. No checkout or design.
                         """))
-                .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify the selected in-progress assignment, regardless of the tools used to select it.
-                        - source: an assigned Story or validated Defect has criteria and a verified owning Component.
-                          Include tests, refactoring and repairs. The next activity supplies checkout and source writes.
-                        - investigation: the assignment specifically asks for a technical finding without code changes.
-                        - none: no actionable assignment, unresolved ownership, or a PR waiting only for integration.
-                        A selection tool cannot establish checkout access. Leave that check to source.
+                .to("tack:act?id=dev-work-selection&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Selection: ${exchangeProperty.act.dev-work-selection.summary}
+                        none: planned, blocked, no assignment, pending review, or behavior without a
+                        verified kind Component. A kind API or System always disqualifies a code target.
+                        source: actionable implementation in a verified Component of this System.
+                        investigation: assigned technical finding only, without code changes.
                         """))
                 .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,none")
+                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Claim just this selection: ${exchangeProperty.act.dev-work-selection.summary}
+                            Recheck live assignment and status. For behavior, verify the selected repo's main
+                            descriptor says kind Component for this System. Stop on API, System or mismatch.
+                            Move your to-do ticket or verified in-review repair to in-progress once.
+                            Confirm in-progress and report the ticket, acceptance target and owner/repo.
+                            Already in progress is ready. Return SUCCEEDED only for a confirmed claim.
+                            """))
+                    .to("tack:act?id=dev-claim&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.ID)
+                    .filter(exchangeProperty("act.dev-claim.outcome").isNotEqualTo("SUCCEEDED"))
+                        .setProperty("decision.developer-work-kind.result", constant("none"))
+                    .end()
+                .end()
                 .to("tack:thought-exit?name=dev-selection");
 
         from("direct:dev-implementation-loop")
