@@ -18,8 +18,6 @@ import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
 
 import java.util.List;
 
-import static org.apache.camel.builder.PredicateBuilder.and;
-
 @ApplicationScoped
 public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
@@ -73,10 +71,6 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
                     .to("direct:director-check-progress")
-                    .filter(and(exchangeProperty("act.director-orientation.outcome").isNotNull(),
-                            exchangeProperty("act.director-milestone.outcome").isNull()))
-                        .to("direct:director-focus-milestone")
-                    .end()
                     .setHeader("directorRoster", method("missionRosterService",
                             "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                     .setHeader(TackHeaders.PROMPT, simple("""
@@ -128,6 +122,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                     .when(exchange -> initialStaffingOpen(exchange.getProperty("agentRun", AgentRun.class).missionId()))
                         .setProperty("directorStaffingChecked", constant(true))
                         .to("direct:director-orientation")
+                        .setProperty("directorStaffingReason", exchangeProperty("act.director-orientation.summary"))
                         .to("direct:director-focus-staffing")
                     .otherwise()
                         .removeProperty("directorStaffingChecked")
@@ -157,7 +152,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Resolve the missing specialty from the current Epic and latest System handoff.
+                        Resolve each uncovered specialty independently. Check latest channel handoffs and
+                        the current Epic once. Summarize each ready role with exact owner/repo, PR number,
+                        head and Epic ID as applicable. This summary goes straight to staffing.
                         Prefer current assignments over old messages. An open Developer assignment in a
                         provisioned Component already establishes demand. Reuse it after a declined start.
                         Each fresh receipt supersedes an earlier absence. The Architect's message with
@@ -169,7 +166,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Planned, unassigned Stories and an empty API draft are not executable.
                         Report the evidence or the missing prerequisite for each uncovered role and stop.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -182,20 +179,18 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
                         ${header.directorRoster}
 
-                        Recent staffing rationale, when available:
+                        Latest staffing evidence (supersedes older absences and placeholders):
                         ${exchangeProperty.directorStaffingReason}
 
                         With no teammates start the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
-                        Decide QA independently of DEV. An Epic with scenarios plus a System repository
-                        means start QA now to author tests, even before API design. Add DEV on an
-                        authored contract PR needing independent review or an executable assignment.
-                        Planned, unassigned Stories alone do not need a Developer yet.
-                        For a deployed product with unfinished verification and open implementation
-                        work, start both missing roles immediately. For narrower requests
-                        staff just the roles with work to do. input.context persists for the entire run.
-                        Include stable project, channel, ticket and repository locators only. Leave
-                        status, diagnoses, staffing and future assignments to current evidence.
+                        Include EVERY ready specialist in this same list. An authored contract PR
+                        needs DEV for independent review, even while main is empty. An existing
+                        Component with an executable assignment also needs DEV. An Epic with scenarios
+                        plus a System repo needs QA. When both qualify, return both starts now.
+                        For input.context copy stable locators only: exact owner/repo#PR, System
+                        owner/repo, Kaneo project and Epic IDs, channel ID. Omit instructions, diagnoses,
+                        team rosters, progress and assignments. This context persists for the whole run.
                         Check the latest run per persona. Select whole-mission routines.
                         For a first start, retry after a decline, or replacement after failure use
                         personaId, routineId and optional input only. A restart can leave an active project
@@ -263,7 +258,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         from passing checks. If nothing changed or the channel is absent, skip the post.
                         Retain the last milestone for deduplication.
                         """))
-                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=director-milestone&lane=low-pass&toolProfile=" + TeamChatToolProfile.ID);
 
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")
@@ -277,6 +272,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-focus-wait")
                 .routeId("director-focus-wait")
-                .delay(120000);
+                .choice()
+                    .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
+                        .delay(30000).endChoice()
+                    .otherwise()
+                        .delay(120000)
+                .end();
     }
 }

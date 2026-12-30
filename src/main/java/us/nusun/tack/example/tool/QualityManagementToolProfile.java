@@ -15,10 +15,12 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
+    private final DeveloperHubToolProfile developerHub;
 
     @Inject
     public QualityManagementToolProfile(
-            KaneoMcpServer kaneo, ScmMcpServer scm) {
+            KaneoMcpServer kaneo, ScmMcpServer scm, DeveloperHubToolProfile developerHub) {
+        this.developerHub = developerHub;
         this.kaneo = kaneo;
         this.scm = scm;
     }
@@ -27,13 +29,15 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 tasks(PLANNING).build(),
-                ToolProfile.builder(CLAIM)
+                developerHub.addNamedCatalogRead(ToolProfile.builder(CLAIM))
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
                                 "get_task_relations", "list_task_comments", "list_tasks", "update_task_status")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
                         .promptGuidance(KaneoWorkGuidance.TASKS + """
+                                Resolve the exact source URL from the System catalog entity by name with
+                                verbose=true if the owner/repo is unknown or rejected. Never guess paths.
                                 List open PRs in the System base repository once. For a match read
                                 the PR by number. An empty open list settles the review check.
                                 Looking up local branches remotely cannot confirm unpublished work.
