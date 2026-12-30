@@ -64,7 +64,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Retain a short accepted history by ticket. Keep the current Epic distinct from past increments.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=950")
-                .to("direct:po-focus-refresh")
+                .to("direct:po-focus-create-epic")
                 .setProperty("productReviewComplete", constant("no"))
                 .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
@@ -167,7 +167,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-create-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified Kaneo project or make one scoped project search using the current Mission ID.
-                        If the project is absent, outline the most valuable acceptance criteria and return setup pending.
+                        If absent, return setup pending for project-setup. You own the first Epic.
+                        PM creates the project and decomposes your Epic into Stories afterwards.
                         Check the project for an existing Epic, including partially filed work. If found, return
                         its exact locator and current decision for refinement or acceptance. Keep prospective
                         outcomes in its outlook. Otherwise create the first Epic for the core journey. Define observable
@@ -442,8 +443,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-project-setup")
                 .routeId("po-focus-project-setup")
-                .delay(60000)
-                .to("direct:po-focus-refresh");
+                .delay(20000)
+                .to("direct:po-focus-create-epic");
 
         from("direct:po-focus-secondary")
                 .routeId("po-focus-secondary")

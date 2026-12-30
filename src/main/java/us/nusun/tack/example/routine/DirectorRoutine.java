@@ -155,6 +155,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Check one current Epic and the latest handoffs in this mission channel.
                         Use Kaneo search only to resolve the project. Repositories come from SCM or the
                         Architect's channel posts. For a known API repo check list_pull_requests once.
+                        An empty list means pending. Do not guess branches, PRs or repository names.
                         DEV ready: authored API PR needing independent review (including while main
                         is empty), or assigned work on an existing Component.
                         QA ready: System repo plus acceptance criteria in an Epic description. Quinn
@@ -162,7 +163,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Report each role ready or pending with exact owner/repo, PR, head, Epic and
                         channel ID. Stop there. This summary goes straight to staffing.
                         """))
-                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
