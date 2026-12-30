@@ -47,9 +47,9 @@ public final class RepositoryWritingGuidance {
 
     static final String CLIENT_TARGET = """
             When a Component calls a peer, compare its effective runtime URL with the provider.
-            Read src/main/resources/application.properties at the relevant revision and check any
-            deployment override. A generated openapi.client.<client>.host can default to the API
-            name. Use resources_list with apiVersion v1, kind Service and the development namespace.
+            Read src/main/resources/application.properties and check deployment overrides.
+            A generated openapi.client.<client>.host can default to the API name.
+            Use resources_list with apiVersion v1, kind Service in the verified namespace.
             Compare the actual Service metadata.name and spec.ports[].port to the host and port.
             A test fixture overrides that URL and can pass despite an unreachable runtime target.
             A mismatch belongs in the client configuration. Keep the provider and contract intact.
@@ -70,13 +70,18 @@ public final class RepositoryWritingGuidance {
             log=$(mktemp); mvn -B -ntp clean verify >"$log" 2>&1; rc=$?; tail -60 "$log"; exit "$rc"
             Maven clean deletes target/ including any log there. After a timeout check
             ps -C java -o pid,etime,comm and the checkout's reports before retrying.
-            Avoid overlapping builds, sleeps and pgrep loops that match their own shell.
+            For local servers record the PID from $! at launch and stop that process only.
+            Pattern kills can terminate the sandbox shell itself. Use OpenShift tools for cluster
+            reads. The sandbox does not supply a logged-in oc session.
 
             In a Camel consumer, generated direct: routes call a peer. Supply your own HTTP entry points.
             Keep only validated contract parameters. For example, removeHeaders("*", "itemId", "Accept")
             retains those two headers. Extra arguments are exceptions. Forwarding CamelHttpPath can
             double the path. removeHeaders("*") wipes even temporary headers. Use exchange properties
             to save values across it. Check the fixture's received request before changing the client.
+            Test the actual consumer entry point with an HTTP fixture. Camel can deliver a stream.
+            Read JSON as bytes or text through Camel type conversion before parsing. Assert visible
+            content and state, since a fallback page can also return HTTP 200.
             For isolated Quarkus tests start a JDK HttpServer on 127.0.0.1:0 in a QuarkusTestResourceLifecycleManager.
             Return the client host property with the fixture URL from start(), stop the server in stop(),
             and register via @QuarkusTestResource. Assert the received path, parameters and response.

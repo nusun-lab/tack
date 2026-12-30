@@ -72,8 +72,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - defect-triage: decide an untriaged Defect even if someone started work on it.
-                            - experience: try a newly usable slice yourself, including a changed UI or repair.
-                              One working operation is enough. Final QA and unfinished Stories can wait.
+                            - experience: a client or service change merged since your last visit. Check what
+                              is actually live, even when the URL is unknown or a later Story is unfinished.
                             - documentation: a verified user action or recovery path lacks a current System guide.
                             - acceptance: required children finished, or verify a reported acceptance.
                               Check for newer work first. The next investment review follows acceptance.
@@ -226,6 +226,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Keep a well-developed next outcome and short, distinct alternatives. Replace weak ideas.
                         If a gap violates the current promise, flag it for refinement now. Do not activate
                         future work, invent feedback or repeat an unchanged proposal. Retain the next check.
+                        Leave Route and browser checks to experience. Discovery cannot decide those tools are missing.
                         """))
                 .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
 
@@ -255,14 +256,17 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Test the smallest implemented slice now. This activity supplies OpenShift reads
+                        and a browser through sandbox_exec. Discard access assumptions from planning.
                         Use the deployed product as a first-time user, then return as someone who relies on it.
                         What makes the second visit valuable? What takes too many steps, risks a mistake,
                         or requires a workaround outside the product? Try a realistic interruption and a
                         second device when relevant. Distinguish observed friction from a hypothesis.
-                        Find the exact Route in
-                        the Story or Test receipts under the Epic. If absent discover Routes via OpenShift
-                        in the verified System development namespace. A missing receipt need not prevent
-                        exploration. If no implemented page is live yet, return the specific blocker at once.
+                        If no Component exists yet, report NOOP. Otherwise find the Route in the Epic's
+                        Story or Test receipts, or list Routes in the verified development namespace.
+                        Check the implemented entry path. An empty screen, misleading error or unusable
+                        control is a result worth recording even when the HTTP status is 200. For a starter
+                        or pending rollout record the precise dependency and return without claiming a visit.
                         Use unique fictional inputs. Try a
                         primary journey and recovery from a mistake. For UI work, inspect rendered labels,
                         feedback and usability on a phone-sized viewport. Record the Route, revision,
@@ -394,6 +398,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .choice()
                     .when(exchangeProperty("act.po-discovery.outcome").isNull())
                         .to("direct:po-focus-discovery")
+                    .when(exchangeProperty("act.po-experience.outcome").isNull())
+                        .to("direct:po-focus-experience")
                     .otherwise()
                         .to("direct:po-consider-work")
                 .end();
@@ -402,7 +408,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Which independent contribution can you finish while delivery proceeds?
-                        - experience: an untried slice is available. Check the actual Route yourself.
+                        - experience: a merge, deployment or changed UI needs a first-hand check.
+                          You can look up the Route here even when no teammate has posted it.
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
                         - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
                         - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
@@ -466,6 +473,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-next-increment")
                 .routeId("po-next-increment")
                 .removeProperty("act.po-discovery.outcome")
+                .removeProperty("act.po-experience.outcome")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In the SAME verified project, check for active or partially filed Epics first.
                         Reuse a matching one. Never start a second active increment. Otherwise create ONE

@@ -3,6 +3,8 @@ package us.nusun.tack.example.routine;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.model.Model;
+import org.apache.camel.model.ProcessorDefinitionHelper;
+import org.apache.camel.model.ToDefinition;
 import us.nusun.tack.framework.routine.TackComponent;
 import us.nusun.tack.framework.routine.TackHeaders;
 import us.nusun.tack.framework.routine.ThoughtStack;
@@ -24,6 +26,44 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeliveryHandoffTest {
+    @ParameterizedTest
+    @CsvSource({"source,edit", "investigation,investigate", "none,skip"})
+    void developerClassifiesOnceThenUsesTheMatchingCapability(String kind, String expected) throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            var keep = List.of("dev-implementation-focus", "dev-work-selection", "dev-implementation-loop");
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
+            for (var route : model.getRouteDefinitions()) {
+                for (var to : ProcessorDefinitionHelper.filterTypeInOutputs(route.getOutputs(), ToDefinition.class)) {
+                    String uri = to.getUri();
+                    if (uri.contains("id=developer-work-kind&")) to.setUri("direct:classify");
+                    else if (uri.contains("id=dev-topology-investigation&")) to.setUri("direct:investigate");
+                    else if (uri.startsWith("tack:")) to.setUri("direct:other-step");
+                }
+            }
+            var events = new java.util.ArrayList<String>();
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:classify").process(e -> events.add("classify"))
+                            .setProperty("decision.developer-work-kind.result", constant(kind));
+                    from("direct:investigate").process(e -> events.add("investigate"));
+                    from("direct:dev-code").process(e -> events.add("edit"));
+                    for (String name : List.of("dev-after-edit", "dev-work-closeout-no-source", "other-step")) {
+                        from("direct:" + name).process(e -> {});
+                    }
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                var result = producer.request("direct:dev-implementation-focus", e ->
+                        e.setProperty("decision.developer-work-kind.result", "source"));
+                assertFalse(result.isFailed(), () -> String.valueOf(result.getException()));
+                assertEquals(expected.equals("skip") ? List.of("classify") : List.of("classify", expected), events);
+            }
+        }
+    }
+
     @Test
     void onlyAnInterruptedContractUsesTheRecoveryLaneAndStillChecksForReview() throws Exception {
         try (var context = new DefaultCamelContext()) {
@@ -575,14 +615,15 @@ class DeliveryHandoffTest {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             context.addRoutes(new ProductOwnerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-focus-secondary");
+            var keep = List.of("dev-check-handoffs", "qa-wait-review", "po-focus-secondary", "qa-focus-secondary");
             model.removeRouteDefinitions(model.getRouteDefinitions().stream().filter(r -> !keep.contains(r.getId())).toList());
 
             var events = new java.util.ArrayList<String>();
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     for (String name : List.of("dev-reconcile-assignment", "qa-focus-refresh", "qa-focus-test-review",
-                            "qa-focus-test-planning", "po-focus-discovery", "po-consider-work")) {
+                            "qa-focus-test-planning", "qa-focus-test-engineering", "qa-consider-work",
+                            "po-focus-discovery", "po-focus-experience", "po-consider-work")) {
                         from("direct:" + name).process(e -> events.add(name));
                     }
                 }
@@ -598,9 +639,17 @@ class DeliveryHandoffTest {
                         e -> e.setProperty("act.qa-submit-coverage.outcome", "SUCCEEDED"));
                 producer.send("direct:qa-wait-review", qa);
                 producer.sendBody("direct:po-focus-secondary", "initial");
-                producer.request("direct:po-focus-secondary", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
+                var po = producer.request("direct:po-focus-secondary", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
+                po.setProperty("act.po-experience.outcome", "BLOCKED");
+                producer.send("direct:po-focus-secondary", po);
+                var assessment = producer.request("direct:qa-focus-secondary",
+                        e -> e.setProperty("decision.qa-plan-next.result", "assessment"));
+                assessment.setProperty("act.qa-test-work-select.outcome", "NOOP");
+                producer.send("direct:qa-focus-secondary", assessment);
+                producer.sendBody("direct:qa-focus-secondary", "no assessment");
                 assertEquals(List.of("qa-focus-refresh", "dev-reconcile-assignment", "qa-focus-test-review",
-                        "qa-focus-refresh", "po-focus-discovery", "po-consider-work"), events);
+                        "qa-focus-refresh", "po-focus-discovery", "po-focus-experience", "po-consider-work",
+                        "qa-focus-test-engineering", "qa-consider-work", "qa-consider-work"), events);
             }
         }
     }

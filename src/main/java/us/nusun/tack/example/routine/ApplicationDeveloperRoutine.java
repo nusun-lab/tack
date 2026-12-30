@@ -253,9 +253,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
-                .setProperty("decision.developer-has-work.result", constant("no"))
                 .to("direct:dev-work-selection")
-                .filter(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
+                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                     .to("direct:dev-implementation-loop")
                     .to("direct:dev-work-closeout-no-source")
                 .end();
@@ -266,10 +265,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("direct:dev-project-basics-check")
                 .choice()
                     .when(exchangeProperty("decision.developer-has-project-basics.result").isEqualTo("yes"))
-                        .setProperty("decision.developer-has-work.result", constant("no"))
                         .to("direct:dev-work-selection")
                         .choice()
-                            .when(exchangeProperty("decision.developer-has-work.result").isNotEqualTo("yes"))
+                            .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("none"))
                                 .to("direct:dev-no-work-closeout")
                         .end()
                     .endChoice()
@@ -342,10 +340,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             for each. Keep branch/PR, Kaneo state, technical question, feedback and blockers as relevant.
                             """))
                     .to("tack:thought-enter?name=dev-cycle&maxTokens=300")
-                    .setProperty("decision.developer-has-work.result", constant("no"))
                     .to("direct:dev-work-selection")
                     .choice()
-                        .when(exchangeProperty("decision.developer-has-work.result").isEqualTo("yes"))
+                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                             .to("direct:dev-implementation-loop")
                             .to("direct:dev-work-closeout-no-source")
                         .otherwise()
@@ -371,13 +368,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-work-selection")
                 .routeId("dev-work-selection")
+                .setProperty("decision.developer-work-kind.result", constant("none"))
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Selected ticket and exact title, parent Epic outcome, concrete acceptance criteria, and verified
                         task, Epic, assignee and repository locators. Keep the criteria paired with this ticket at graduation.
                         """))
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the verified mission project and your whoami user ID. List assigned in-progress and to-do tasks.
+                        Select and claim only. The next activity has sandbox and source writes. Leave Git
+                        operations and access checks there. Use the verified mission project and whoami ID.
+                        List assigned in-progress and to-do tasks.
                         Prioritize a verified Defect. Read the latest PO disposition first, including
                         on resumed work. Assignment alone is not validation. If untriaged or contradicted
                         by the pinned contract, request a PO decision once and select other work.
@@ -402,13 +402,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         """))
                 .to("tack:act?id=dev-work-selection&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one assigned actionable Story or PO-validated Defect selected in-progress? Answer no when
-                        behavior work lacks a verified kind: Component repo, including an API repo. Answer yes for
-                        active normal implementation/recovery or explicit topology investigation. An open PR waiting only
-                        on integration is not actionable implementation, but it does not make another assigned to-do
-                        ineligible.
+                        Classify the selected in-progress assignment, regardless of the tools used to select it.
+                        - source: an assigned Story or validated Defect has criteria and a verified owning Component.
+                          Include tests, refactoring and repairs. The next activity supplies checkout and source writes.
+                        - investigation: the assignment specifically asks for a technical finding without code changes.
+                        - none: no actionable assignment, unresolved ownership, or a PR waiting only for integration.
+                        A selection tool cannot establish checkout access. Leave that check to source.
                         """))
-                .to("tack:decide?id=developer-has-work&lane=low-pass")
+                .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,none")
                 .to("tack:thought-exit?name=dev-selection");
 
         from("direct:dev-implementation-loop")
@@ -421,7 +422,6 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .setProperty("developerImplementationCycle",
                             simple("${exchangeProperty.developerImplementationCycle}++", Integer.class))
                     .setProperty("devImplementationStepProgress", constant(false))
-                    .setProperty("decision.developer-work-kind.result", constant("blocked"))
                     .setProperty("act.dev-delivery-step.interrupted", constant(false))
                     .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                             Selected ticket/title and parent outcome, concrete criteria and per-criterion validation,
@@ -430,96 +430,70 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             A later successful build supersedes earlier retrieval or wrapper errors.
                             """))
                     .to("tack:thought-enter?name=dev-implementation&maxTokens=950")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose how to advance the assigned Story or Defect from the verified task context.
-                            - source: a behavior change with concrete acceptance criteria and a verified owning Component
-                              repository.
-                            - investigation: the task explicitly asks for evidence on an exact technical sequencing or
-                              integration question and identifies the affected work.
-                            - blocked: the task context is missing or conflicting, including an unknown source owner or
-                              an implementation task aimed at the contract repository.
-                            """))
-                    .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,blocked")
                     .choice()
-                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
-                            .choice()
-                                .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("investigation"))
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                            Investigate only source/docs/affected Kaneo work needed to answer the exact topology question.
-                                            Trace referenced dependencies and source boundaries. Do not change source merely to create
-                                            progress. Stop when requested facts are established or
-                                            remaining uncertainty is clearly product-owned.
-                                            """))
-                                    .to("tack:act?id=dev-topology-investigation&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                            Update only the selected topology investigation. Add one concise evidence comment containing
-                                            affected work IDs, observed source/contract facts,
-                                            evidence-backed dependency/sequencing recommendation, and residual product question if any.
-                                            Keep unresolved investigation work in-progress. A Story whose sole evidence objective is
-                                            fulfilled can be done without a PR. PM owns changes to downstream dependencies.
-                                            """))
-                                    .to("tack:act?id=dev-topology-finding-update&toolProfile=" + EngineeringWorkToolProfile.ID)
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-topology-finding-update.durableProgress").isEqualTo(true))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                    .end().endChoice()
-                                .otherwise()
-                                    .setHeader(TackHeaders.PROMPT, constant("""
-                                        Advance only the selected ticket. Verify its criteria with get_task,
-                                        the checkout origin and kind: Component on main. Confirm the System
-                                        and API relationships. On mismatch return the gap to PM without writes.
-                                        Reuse the task branch, inspect status and preserve unfinished edits.
-                                        Start with one failing behavior test or the smallest handler. Write
-                                        it before further exploration. Use the generated README and pinned
-                                        contract for the affected operations. Diagnose the first real test
-                                        failure from its report, correct it and rerun in this checkout.
-                                        Stop after the focused edit and test cycle. Report checkout, branch,
-                                        HEAD, status, changed behavior, check, gaps and precise next action.
-                                        Leave full verification, commit and packaging for the next activities.
-                                        """))
-                                    .to("direct:dev-code")
-                                    .to("direct:dev-after-edit")
-                                    .choice()
-                                        .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
-                                            .setProperty("devImplementationStepProgress", constant(false))
-                                        .when(or(exchangeProperty("act.dev-validation-step.durableProgress").isEqualTo(true),
-                                                exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
-                                                exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                    .end()
-                                    .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
-                                            exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true),
-                                            exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
-                                        .setHeader(TackHeaders.PROMPT, constant("""
-                                                Leave closed, archived or reassigned tasks unchanged. For current work
-                                                record exact owner/repo/PR, head, criteria demonstrated and gaps.
-                                                Move it to in-review when the open PR matches its task scope and has relevant validation.
-                                                Record a mismatch with the PR, required behavior and actual diff. Keep the Story in-progress
-                                                and surface it to Architect and PM. After integration, close a Story only with evidence for
-                                                every acceptance criterion. Cite access failures only from the source pass's actual rejection.
-                                                QA owns Defect retest and closure.
-                                                """))
-                                        .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
-                                        .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
-                                            .setProperty("devImplementationMadeProgress", constant(true))
-                                            .setProperty("devImplementationStepProgress", constant(true))
-                                        .end()
-                                    .end()
-                            .end().endChoice()
-                        .otherwise()
+                        .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("investigation"))
                             .setHeader(TackHeaders.PROMPT, constant("""
-                                    Do not touch source. Keep selected child in-progress and add one concise evidence
-                                    comment naming the observed gap and its owner. Architect owns any missing or incorrect main
-                                    baseline. PM owns missing or malformed delivery context. Untested source permission and missing
-                                    Mattermost confirmation are not blockers. Do not encode a named BLOCKED workflow state.
+                                    Investigate only source/docs/affected Kaneo work needed to answer the exact topology question.
+                                    Trace referenced dependencies and source boundaries. Do not change source merely to create
+                                    progress. Stop when requested facts are established or
+                                    remaining uncertainty is clearly product-owned.
                                     """))
-                            .to("tack:act?id=dev-invalid-context-blocked&toolProfile=" + EngineeringWorkToolProfile.ID)
+                            .to("tack:act?id=dev-topology-investigation&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                            .setHeader(TackHeaders.PROMPT, constant("""
+                                    Update only the selected topology investigation. Add one concise evidence comment containing
+                                    affected work IDs, observed source/contract facts,
+                                    evidence-backed dependency/sequencing recommendation, and residual product question if any.
+                                    Keep unresolved investigation work in-progress. A Story whose sole evidence objective is
+                                    fulfilled can be done without a PR. PM owns changes to downstream dependencies.
+                                    """))
+                            .to("tack:act?id=dev-topology-finding-update&toolProfile=" + EngineeringWorkToolProfile.ID)
                             .choice()
-                                .when(exchangeProperty("act.dev-invalid-context-blocked.durableProgress").isEqualTo(true))
+                                .when(exchangeProperty("act.dev-topology-finding-update.durableProgress").isEqualTo(true))
                                     .setProperty("devImplementationMadeProgress", constant(true))
                                     .setProperty("devImplementationStepProgress", constant(true))
+                            .end().endChoice()
+                        .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("source"))
+                            .setHeader(TackHeaders.PROMPT, constant("""
+                                Advance only the selected ticket. Verify its criteria with get_task,
+                                the checkout origin and kind: Component on main. Confirm the System
+                                and API relationships. On mismatch return the gap to PM without writes.
+                                Reuse the task branch, inspect status and preserve unfinished edits.
+                                Start with one failing behavior test or the smallest handler. Write
+                                it before further exploration. Use the generated README and pinned
+                                contract for the affected operations. Diagnose the first real test
+                                failure from its report, correct it and rerun in this checkout.
+                                Stop after the focused edit and test cycle. Report checkout, branch,
+                                HEAD, status, changed behavior, check, gaps and precise next action.
+                                Leave full verification, commit and packaging for the next activities.
+                                """))
+                            .to("direct:dev-code")
+                            .to("direct:dev-after-edit")
+                            .choice()
+                                .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
+                                    .setProperty("devImplementationStepProgress", constant(false))
+                                .when(or(exchangeProperty("act.dev-validation-step.durableProgress").isEqualTo(true),
+                                        exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
+                                        exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
+                                    .setProperty("devImplementationMadeProgress", constant(true))
+                                    .setProperty("devImplementationStepProgress", constant(true))
+                            .end()
+                            .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                                    exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true),
+                                    exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
+                                .setHeader(TackHeaders.PROMPT, constant("""
+                                        Leave closed, archived or reassigned tasks unchanged. For current work
+                                        record exact owner/repo/PR, head, criteria demonstrated and gaps.
+                                        Move it to in-review when the open PR matches its task scope and has relevant validation.
+                                        Record a mismatch with the PR, required behavior and actual diff. Keep the Story in-progress
+                                        and surface it to Architect and PM. After integration, close a Story only with evidence for
+                                        every acceptance criterion. Cite access failures only from the source pass's actual rejection.
+                                        QA owns Defect retest and closure.
+                                        """))
+                                .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
+                                .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
+                                    .setProperty("devImplementationMadeProgress", constant(true))
+                                    .setProperty("devImplementationStepProgress", constant(true))
+                                .end()
                             .end()
                     .end()
                     .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))

@@ -15,8 +15,8 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     public static final String SERVER = "openshift";
 
     static final String RELEASE = """
-            Scope every OpenShift read to the development namespace. Resolve it from the System
-            and Domain namespaceSuffix (often <system>-dev). Avoid cluster-wide or Namespace lists.
+            Resolve the exact namespace from the System and Domain namespaceSuffix before a read.
+            A stage name like development is not a namespace locator. Avoid cluster-wide or Namespace lists.
             Use route.openshift.io/v1 Route
             (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
             Keep one receipt per Component. Select its PipelineRun by repository and merged revision.

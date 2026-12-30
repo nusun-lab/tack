@@ -225,8 +225,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Stories are done and deployed, promote planned Final to to-do now. Check all
                         statuses. A merged assessment PR with current integrated evidence needs test-review.
                         Only missing execution or a relevant change warrants returning to in-progress.
-                        Find assigned Tests with in-progress or to-do filters. Select ONE Test. Name its exact
-                        ticket and ONLY its required components. Skip integration-only waits. Once selected,
+                        Check the known assessment by ID even in-review. A pending System test PR
+                        prevents closure, but you can still exercise delivered behavior independently.
+                        Keep the PR state intact. Select ONE Test. Name its exact ticket and ONLY its
+                        required components. Skip integration-only waits after execution. Once selected,
                         avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
                         owning repository and done prerequisites before claiming to-do. A ready Epic permits early test
                         authoring. For an in-progress Test with confirmed parent and scope, return it immediately.
@@ -235,9 +237,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose the next step for the selected in-progress Test and Epic.
+                        Choose the next step for the selected Test and Epic.
                         - revise: your automation PR needs a correction. Fix it before checking deployment.
-                        - release: check the deployment for behavioral execution or new automation.
+                        - release: check the deployment for behavioral execution, including an
+                          unexecuted assessment whose automation is in review.
                         - none: no actionable Test was selected.
                         """))
                 .to("tack:decide?id=qa-next-test-step&lane=low-pass&choices=revise,release,none")
@@ -271,7 +274,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For Final verification confirm all required Stories are done before checking the
                         deployments. If any is open, report pending immediately and leave Final planned.
                         Return the selected Test ID, early or Final, and one release receipt per required
-                        service using tool guidance. Recheck the ready Pod and Route. Reuse verified
+                        service using tool guidance. Resolve implementation PRs in the base repository.
+                        Check the merge commit even if an earlier handoff named a superseded author head.
+                        Discover missing URLs from Routes. Recheck the ready Pod and Route. Reuse verified
                         PR, clone COMMIT, IMAGE_DIGEST and Registry pin for the same image. Look up
                         missing or changed fields once. Ignore unrelated services and open work.
                         A starter permits preparation. A required merged change on an older image
@@ -553,8 +558,18 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-secondary")
                 .routeId("qa-focus-secondary")
+                .choice()
+                    .when(and(exchangeProperty("decision.qa-plan-next.result").isEqualTo("assessment"),
+                            exchangeProperty("act.qa-test-work-select.outcome").isNull()))
+                        .to("direct:qa-focus-test-engineering")
+                    .otherwise()
+                        .to("direct:qa-consider-work")
+                .end();
+
+        from("direct:qa-consider-work")
+                .routeId("qa-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Set aside live verification. Which independent test contribution is still open?
+                        Which independent test contribution is still open?
                         - foundation: any known contract mismatch, deferred helper change, missing browser
                           action, invalid-input, multi-user or concurrency case you can implement locally.
                           A planned reconciliation is unfinished work. A deployment cannot fix test source.
