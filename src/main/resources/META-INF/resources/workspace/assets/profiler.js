@@ -1,5 +1,5 @@
 import {arr, esc, ansiToCss, navigation, entityLink, pageUrl, readWorkspace, detailAttrs} from './workspace.js';
-import {personaInfo, routineInfo, laneInfo, profileInfo, serverInfo} from './inventory.js';
+import {personaInfo, routineInfo, profileInfo, pageInventory} from './inventory.js';
 import {ratio, key, snapshot, aggregate, quantile} from './profile-data.js';
 
 const root = document.getElementById('profiler');
@@ -197,8 +197,7 @@ function laneCard(lane) {
     ${config ? `<span class="pill">Parallelism · ${esc(config.parallelism)}</span>` : ''}</div>
     ${passes.length ? cards([['Model calls',num(lane.calls)],['Replies',num(lane.responses)],...tokenCards([lane]),
       ['Claims',num(lane.jobs)],['Mean queue',time(lane.claimTime)],['Queue total',time(lane.queued)]]) : none}
-    ${breakdown}${passes.length ? distribution('Model finishes',lane.reasons,true) : ''}
-    ${config ? laneInfo(config) : ''}</section>`;
+    ${breakdown}${passes.length ? distribution('Model finishes',lane.reasons,true) : ''}</section>`;
 }
 
 function lanesPage() {
@@ -217,7 +216,7 @@ function toolsPage() {
   const links=[['tools','Tools'],['profiles','Tool profiles'],['servers','MCP servers']].map(([id,name])=>
     `<a ${group===id?'aria-current="page"':''} href="${esc(pageUrl('tools',{...scope(),show:id}))}">${name}</a>`).join('');
   const tabs=`<div class="pf-tabs">${links}</div>`;
-  if (group==='servers') return totals+tabs+`<div class="grid">${serverInfo(arr(inventory.toolProfiles))}</div>`;
+  if (group==='servers') return totals+tabs;
   if (group==='profiles') return totals+tabs+section('Tool profiles',table('profiles',configured('toolProfiles',list),'Profile','seconds'));
   const profileDetail = config ? `<details ${detailAttrs('profile:'+profile)}><summary>Profile configuration · ${esc(profile)}</summary>${profileInfo(config)}</details>` : '';
   const breakdown = params.has('tool') ? (selected ? detail('tools',selected) : none) :
@@ -244,7 +243,7 @@ function filters() {
 
 const pages = {personas:personasPage, routines:routinesPage, 'inference-lanes':lanesPage, tools:toolsPage};
 
-function render(keepPosition=false) {
+function render(keepPosition=false, reloadInventory=false) {
   const title = document.title.split(' · ')[0];
   const state = remote() ? 'Monitoring · estimated increases' : windowId==='session' && baseline ?
     'Local changes since '+clock(baseline.at) : 'Local process · all runs';
@@ -260,7 +259,7 @@ function render(keepPosition=false) {
   const unmetered=sum(page==='inference-lanes'?rows.lanes:rows.people,'unmetered');
   const warning=unmetered && page!=='tools' ? `${num(unmetered)} missing usage fields. Token totals are partial.` : '';
   root.setAttribute('aria-label',title);
-  root.innerHTML = `<div class="page-head">
+  $('metrics').innerHTML = `<div class="page-head">
     <div><h1>${esc(title)}</h1><div id="pf-state" class="muted" role="status">${esc(state)}${current.at?' · '+clock(current.at):''}</div></div>
     <div class="row">${filters()}<select id="pf-window" aria-label="Observation window">
       ${windows.map(([id,label])=>`<option value="${id}" ${windowId===id?'selected':''}>${label}</option>`).join('')}
@@ -268,6 +267,10 @@ function render(keepPosition=false) {
     </div>
     ${[inventoryError,metricError,warning].filter(Boolean).map(msg=>`<p role="alert" class="pf-bad">${esc(msg)}</p>`).join('')}
     <div id="pf-view">${pages[page]()}</div>`;
+  // Leave expanded definitions and keyboard focus intact during metric updates.
+  if (!keepPosition || reloadInventory) {
+    $('inventory').innerHTML = inventoryError ? '' : pageInventory(page, inventory, params);
+  }
   for (const el of root.querySelectorAll('.pf-scroll')) {
     const pos=previous.get(el.querySelector('table').ariaLabel);
     if (pos) el.scrollTo(...pos);
@@ -307,7 +310,7 @@ async function refresh(reloadInventory=false,requested=windowId) {
     current=stats.value;
     if (!remote() && (!baseline || restarted)) baseline=current;
   }
-  render(true);
+  render(true, reloadInventory);
   if (restarted) refresh(true);
 }
 

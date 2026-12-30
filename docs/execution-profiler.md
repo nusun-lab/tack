@@ -10,7 +10,9 @@ Open [Mission](http://localhost:8080/workspace.html) to see live agent runs. Eac
 | [Inference Lanes](http://localhost:8080/workspace/inference-lanes.html) | Configured parallelism, model calls and replies, tokens, finish reasons and queue time by model and pass. Parallelism is a setting. Queue time measures request to worker claim and excludes model-server scheduling. |
 | [Tools](http://localhost:8080/workspace/tools.html) | Tools, tool profiles and MCP servers. Select a profile for configuration, guidance, policy, latency, rejections and a breakdown by tool. |
 
-The entity pages include configured entries with no observations. A dash means no measurement is available. Entity filters and detail selections are linkable. Following one of these links from Mission selects the relevant identity across runs. Metrics have no mission or run ID.
+Below the measurements, **Inventory** lists configured entries even if they have no activity in the selected window. Tools lists each MCP server once and shows guidance and access policies for each profile. When you select a persona, routine or profile, its configuration moves alongside its metrics and the remaining entries stay below.
+
+A dash means no measurement is available. Entity filters and detail selections are linkable. Following one of these links from Mission selects the relevant identity across runs. Metrics have no mission or run ID.
 
 ## Investigate a slow routine
 

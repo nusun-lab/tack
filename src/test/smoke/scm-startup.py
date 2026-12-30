@@ -24,6 +24,7 @@ def check_workspace(port):
         html = page.read_text()
         assert 'src="/workspace/assets/profiler.js"' in html, page
         assert 'href="/workspace/assets/profiler.css"' in html, page
+        assert 0 <= html.find('id="pf-metrics"') < html.find('id="pf-inventory"'), page
 
 
 def check(provider, port):

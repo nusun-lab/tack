@@ -1,5 +1,35 @@
 import { arr, obj, esc, detailAttrs, ansiToCss, entityLink } from './workspace.js';
 
+// A selected definition already has a card alongside its measurements.
+function inventoryGroup(label, entries, render, selected) {
+  const rest = entries.filter(entry => entry.id !== selected);
+  const other = rest.length !== entries.length;
+  if (other && !rest.length) return '';
+  const cards = rest.map(entry => render(entry)).join('');
+  return `<section>
+    <div class="pf-head"><h2>Inventory · ${other ? 'Other ' : ''}${label} (${rest.length})</h2></div>
+    <div class="grid">${cards || `<div class="empty">No ${label} configured.</div>`}</div>
+  </section>`;
+}
+
+export function pageInventory(page, view, params) {
+  switch (page) {
+    case 'personas':
+      return inventoryGroup('personas', arr(view.personas), personaInfo, params.get('persona'));
+    case 'routines':
+      return inventoryGroup('routines', arr(view.routines), routineInfo, params.get('routine'));
+    case 'inference-lanes':
+      return inventoryGroup('inference lanes', arr(view.inferenceLanes), laneInfo);
+    case 'tools': {
+      const profiles = arr(view.toolProfiles);
+      const servers = [...mcpServers(profiles)].map(([id, connection]) => ({id, connection}));
+      const selected = ['profiles', 'servers'].includes(params.get('show')) ? null : params.get('profile');
+      return inventoryGroup('MCP servers', servers, serverInfo) +
+        inventoryGroup('tool profiles', profiles, profileInfo, selected);
+    }
+  }
+}
+
 export function personaInfo(p) {
   return `<article class="card">
     <div class="inventory-title"><h3><span class="persona-dot" style="background:${ansiToCss(p.color)}"></span> ${esc(p.name)}</h3><code>${esc(p.id)}</code></div>
@@ -33,11 +63,13 @@ export function routineInfo(r,persona) {
   </article>`;
 }
 
-export function laneInfo(l) {
-  return `<details data-global-detail ${detailAttrs(`lane:${l.id}`)}><summary>Lane configuration</summary>
+function laneInfo(l) {
+  return `<article class="card">
+    <div class="inventory-title"><h3>${esc(l.id)}</h3><span class="pill">Parallelism · ${esc(l.parallelism)}</span></div>
     <dl class="kv"><dt>Model</dt><dd>${esc(l.model || "(global fallback)")}</dd><dt>Partition key</dt><dd>${esc(l.partitionKeyStrategy)}</dd><dt>Request topic</dt><dd class="mono">${esc(l.requestTopic)}</dd><dt>Reply topic</dt><dd class="mono">${esc(l.responseTopic)}</dd><dt>Endpoint</dt><dd>${esc(l.endpoint || '(global fallback)')}</dd><dt>API key config</dt><dd class="mono">${esc(l.apiKeyConfigKey)}</dd><dt>API key env</dt><dd class="mono">${esc(l.apiKeyEnvVariable)}</dd></dl>
-  </details>`;
+  </article>`;
 }
+
 function mcpServers(profiles) {
   const servers = new Map();
   for (const profile of profiles) {
@@ -48,11 +80,11 @@ function mcpServers(profiles) {
   return servers;
 }
 
-export function serverInfo(profiles) {
-  return [...mcpServers(profiles)].map(([id, server]) => `<article class="card">
+function serverInfo({id, connection: server}) {
+  return `<article class="card">
     <div class="inventory-title"><h3>${esc(id)}</h3><span class="label mono">${esc(server.transportType || '')}</span></div>
     <dl class="kv"><dt>URL</dt><dd>${esc(server.url || '(not configured)')}</dd><dt>Auth header</dt><dd class="mono">${esc(server.authHeaderName || '')}</dd><dt>Extra headers</dt><dd>${arr(server.extraHeaderNames).map(key => `<span class="label mono">${esc(key)}</span>`).join(' ') || '<span class="muted">none</span>'}</dd></dl>
-  </article>`).join('') || '<div class="empty">No MCP server definitions declared.</div>';
+  </article>`;
 }
 
 export function profileInfo(p) {

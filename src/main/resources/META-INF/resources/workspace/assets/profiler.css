@@ -5,10 +5,13 @@
 #profiler select { min-width:0; max-width:100%; padding:.47rem; border:1px solid var(--line); border-radius:7px; background:#171719; color:var(--ink); }
 #pf-view { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
 #pf-view .row { gap:.7rem; }
+#pf-inventory > section { margin-top:1rem; }
+#pf-inventory .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr)); align-items:start; }
+#pf-inventory .policy-summary { flex-wrap:wrap; }
 .pf-head, #profiler .inventory-title { display:flex; justify-content:space-between; gap:.7rem; align-items:center; flex-wrap:wrap; margin-bottom:.8rem; }
 #profiler .card, #profiler details { overflow-wrap:anywhere; }
 #profiler details > :last-child:not(summary) { margin-top:.75rem; }
-#profiler details + details, #profiler .lane details { margin-top:.65rem; }
+#profiler details + details { margin-top:.65rem; }
 #profiler .card p { line-height:1.5; }
 .pf-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid var(--line); }
 .pf-tabs a { text-decoration:none; font-weight:600; color:var(--muted); padding:.6rem .9rem; border-bottom:2px solid transparent; }
