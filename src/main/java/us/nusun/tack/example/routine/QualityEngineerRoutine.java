@@ -136,8 +136,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         ticket, title and status. A verified merge goes to defect-retest.
                         For a pending PR look up its current state. A merge hands the Test and revision
                         to test-engineering for release checks. A request for changes goes to foundation.
-                        If only a planned Final remains, check the latest Epic comments for a new UI
-                        or a PO walkthrough failure. Take it to explore.
+                        Check the latest Epic handoff for an unverified product failure or newly
+                        delivered interaction. Take it to explore, even with an open automation PR.
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
@@ -149,6 +149,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Plan Tests only. Find the active or ready Epic, its acceptance criteria and
                         existing child Tests and open Defects. Preserve each ID with its title, label
                         and status. Check in-review and in-progress Defects for a fix handoff.
+                        Check the latest Epic comments for a reported failure on a delivered slice.
+                        Carry its action, actual result and revision forward if QA has not checked
+                        it on this build. A passing check on an older release does not settle it.
                         If covered, return the next missing check or merged-fix candidate immediately.
                         Treat a suspected problem as a case to exercise. Leave investigation, execution
                         and filing Defects to their respective activities.
@@ -171,21 +174,23 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify the Test records. Which state is present?
+                        Choose the first applicable next action from current evidence.
                         - retest: a Defect has a reported merge to verify.
-                        - assessment: ANY non-Final Test remains open, including in-progress,
+                        - explore: a reported product failure still needs reproduction on the
+                          current release. Do this before unrelated test maintenance.
+                        - assessment: a non-Final Test remains open, including in-progress,
                           blocked and in-review. Name that Test, even if earlier Tests are done.
-                        - gated: ALL non-Final assessments are done and Final still needs Stories.
+                        - explore also when all assessments are done and Final still needs Stories.
                         - final: only Final verification remains and all required Stories are done.
                         - none: there is no active Epic with Test records.
                         """))
-                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=retest,assessment,gated,final,none")
+                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=retest,explore,assessment,final,none")
                 .choice()
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("retest"))
                         .to("direct:qa-focus-defect-retest")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("assessment"))
                         .to("direct:qa-focus-foundation")
-                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("gated"))
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("explore"))
                         .to("direct:qa-focus-explore")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("final"))
                         .to("direct:qa-focus-test-engineering")
@@ -195,16 +200,17 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-explore")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one early assessment for the new user interaction or PO finding. Check
-                        the active Epic, latest comments and child Tests. Reuse the assessment covering
-                        this journey, including a partially created one. Preserve completed results.
-                        If only an API assessment and planned Final exist for an untested browser
+                        the active Epic, latest comments and child Tests. Before creating work,
+                        return NOOP if already exercised on this revision, no new risk exists
+                        or the journey is only planned. Preserve completed results. Reuse the
+                        open assessment covering this journey, including a partially created one.
+                        If no open assessment covers the reported risk or untested browser
                         journey, create one QA-owned Test for that interaction, label it test and
                         link it as a child of the Epic. Keep Final separate and unchanged.
                         Verify the Test, owner and Epic link. Claim the early Test in-progress.
                         Return SUCCEEDED with its ID, the live slice, owning services and the exact
                         action and expected result. The next activity finds the Route and runs it.
-                        If already exercised on this revision, no new risk exists or the journey
-                        is only planned, return NOOP. If the Test cannot be verified, return BLOCKED.
+                        If the Test cannot be verified, return BLOCKED.
                         Skip status commentary and release checks.
                         """))
                 .to("tack:act?id=qa-exploration-select&toolProfile=" + QualityManagementToolProfile.PLANNING)
@@ -491,8 +497,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         product checks in the System checkout. Use the published version and
                         release receipts already supplied. If the Pod changed, stop for a new
                         receipt. Leave source diagnosis to the engineer.
-                        For early assessment run the relevant scenario first. Save output to a file.
-                        For a fresh report reproduce just the interaction and its postcondition.
+                        For a fresh report first reproduce just the interaction and its postcondition.
+                        Otherwise run the relevant scenario first. Save output to a file.
                         Stop at a demonstrated mismatch and record it immediately, even if more
                         cases remain. If the required regression is missing and there is no fresh
                         report, name the missing case for foundation and stop. Do not rebuild the
