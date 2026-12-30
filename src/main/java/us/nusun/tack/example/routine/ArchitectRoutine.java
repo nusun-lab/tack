@@ -196,10 +196,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         to integration immediately. It resolves the SHA and checks the diff, status,
                         reviews, comments, target and mergeability. Do not pre-review here.
                         Your assignment queue alone cannot establish whether a team PR needs integration.
-                        Retain each catalog ref paired with its exact SCM owner/repo. For list_pull_requests
-                        copy the repository segment from the last working PR URL or source annotation.
-                        A Component name can omit a suffix present in the repository. Discard a failed
-                        alias once the correct name works. For an unchanged hold check only its prerequisite.
+                        Retain each catalog ref paired with the complete source URL from its annotation.
+                        For list_pull_requests copy the repository segment verbatim, including repeated
+                        suffixes. Discard a failed alias. For an unchanged hold check only its prerequisite.
                         When no PR needs review, find your assignments with whoami and assigneeId.
                         For your own in-review work report the exact user criterion, last observed result,
                         and what you have personally verified on this build. Keep pending QA automation

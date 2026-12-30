@@ -63,9 +63,9 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         + (DEVELOPER_ID.equals(id) ? DeveloperHubToolProfile.CATALOG_LOOKUP : ""));
     }
 
-    // The initial orientation owns discovery. On wake, use the identities already established.
+    // Recover a missing source URL by name without reopening project discovery.
     private ToolProfile engineeringUpdates() {
-        return ToolProfile.builder(UPDATES_ID)
+        return developerHub.addNamedCatalogRead(ToolProfile.builder(UPDATES_ID))
                 .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID, "whoami", "list_tasks", "get_task", "list_task_comments")
                 .mcpServer(scm.definition())
@@ -73,9 +73,10 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .mcpServer(mattermost.definition())
                 .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread")
                 .promptGuidance("""
-                        Use list_tasks with projectId and your assigneeId. Use the exact owner and bare
-                        repo from the working PR URL. Component names can differ from repository names.
-                        If an identifier is missing or fails, return the discovery gap immediately.
+                        Use list_tasks with projectId and your assigneeId. Copy the exact owner and
+                        repo from a working PR or source URL. If missing or rejected, look up only
+                        that catalog entity by kind and name with verbose=true. Retain the full
+                        source URL and copy even repeated suffixes verbatim. Never guess aliases.
                         For a pending question read the latest five posts in the known channel once.
                         A prior chat report cannot establish PR status, release readiness or staffing.
                         """)

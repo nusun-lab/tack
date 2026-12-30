@@ -109,7 +109,12 @@ class DeliveryToolProfileTest {
             assertFalse(updates.allowsTool("mattermost", "list_teams"));
             assertFalse(updates.allowsTool("openshift", "pods_get"));
             assertFalse(updates.allowsTool("gitea", "pull_request_write"));
-            assertFalse(updates.allowsTool("developer-hub", "software-catalog-mcp-extras.query-catalog-entities"));
+            var catalog = "software-catalog-mcp-extras.query-catalog-entities";
+            assertTrue(updates.allowsTool("developer-hub", catalog));
+            assertNotNull(updates.argumentRejection("developer-hub", catalog, "{\"kind\":\"Component\"}"));
+            assertNull(updates.argumentRejection("developer-hub", catalog,
+                    "{\"kind\":\"Component\",\"name\":\"sample\",\"verbose\":true}"));
+            assertFalse(updates.allowsTool("developer-hub", "techdocs-mcp-extras.retrieve-techdocs-content"));
             for (var role : java.util.List.of("architect", "dev")) {
                 var wait = model.getRouteDefinition(role + "-focus-wait");
                 var step = assertInstanceOf(ToDefinition.class, wait.getOutputs().getLast());

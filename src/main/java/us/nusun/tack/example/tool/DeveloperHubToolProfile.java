@@ -33,6 +33,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
             with {"kind":"System","name":"<exact mission System name>","verbose":true}.
             Follow hasPart by kind and name with verbose=true for SCM annotations. Always include
             name for Systems, Components and APIs. A kind-only list will be denied.
+            Keep the complete source URL as the verified locator. An owner/repo fragment
+            extracted from that URL is useful for SCM arguments only.
             """;
     private static final String TECHDOCS = "techdocs-mcp-extras.retrieve-techdocs-content";
     private static final String TEMPLATE_METADATA = "scaffolder-mcp-extras.fetch-template-metadata";
