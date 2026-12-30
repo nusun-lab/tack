@@ -10,6 +10,7 @@ import java.util.List;
 @ApplicationScoped
 public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-coordination";
+    public static final String ONBOARDING_ID = "team-onboarding";
 
     private final KaneoMcpServer kaneo;
     private final MattermostMcpServer mattermost;
@@ -31,28 +32,30 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "whoami",
                         "list_workspaces",
                         "list_workspace_members",
-                        "list_projects",
+                        "search",
                         "get_project",
+                        "list_tasks",
                         "create_project",
                         "update_project",
                         "list_project_columns")
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
+                        "list_my_channels",
                         "get_channel",
                         "get_channel_by_name",
-                        "create_channel",
-                        "get_channel_members",
-                        "add_user_to_channel",
-                        "get_channel_messages",
-                        "get_thread",
-                        "post_message",
-                        "update_message",
-                        "get_user",
-                        "get_user_by_username")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + TeamChatToolProfile.DISCOVERY + """
-                        Use private mission resources and default columns. Check inherited workspace access and reconcile
-                        channel membership with active AgentRuns.
+                        "create_channel")
+                .promptGuidance(KaneoWorkGuidance.PROJECT + TeamChatToolProfile.DISCOVERY)
+                .build(), ToolProfile.builder(ONBOARDING_ID)
+                .mcpServer(kaneo.definition())
+                .mcpServer(mattermost.definition())
+                .allowTools(KaneoMcpServer.ID, "get_project", "list_workspace_members")
+                .allowTools(MattermostMcpServer.ID, "get_channel", "get_channel_members", "add_user_to_channel",
+                        "get_channel_messages", "post_message", "get_user_by_username", "search_users")
+                .promptGuidance("""
+                        Use the verified private channel. Resolve exact usernames without the @ prefix.
+                        Use a focused user search only if the exact lookup fails. Check Kaneo workspace
+                        access if a teammate reports a problem.
                         """)
                 .build());
     }

@@ -4,30 +4,50 @@ final class KaneoWorkGuidance {
     private KaneoWorkGuidance() {}
 
     static final String PROJECT = """
-            Keep verified locators in thought. Refresh only what the act needs. Match the mission anchor in Tack Software Team.
-            Recover missing or rejected scope via list_workspaces or list_projects.
+            Reuse the verified project locator. If the Tack Software Team workspace ID is unknown, use list_workspaces.
+            For project discovery use search with workspaceId (required), type=projects, and the exact Mission ID as q.
+            Verify that mission ID in the project description.
+            A similar project title alone does not establish a match. If no project matches, report setup pending.
             """;
 
     static final String TASKS = """
-            Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
-            (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
+            Keep workspaceId, projectId and actual task IDs separately. Never pass a ticket as taskId.
+            Stay inside the verified mission project. Scope every list_tasks by projectId and task search by
+            workspaceId AND projectId. Never search other projects for work, even for failures. Empty is valid.
+            Before a write verify the target task belongs to this project. Discard unrelated workspace hits.
+            Copy opaque IDs verbatim from successful results. After Task not found discard the bad ID,
+            resolve the ticket in this project and retain the corrected ID. Never retry the failed spelling.
+            Known taskId: get_task. Known ticket: get_task_by_ticket_id with exact projectId and
+            PROJECTSLUG-number from the task. Keep the ticket and title paired with the task ID.
+            Use only observed tickets. Never guess the next number or use a memory reference.
             For a known title or subject, use search with both exact workspaceId (required at runtime) and
             projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues
             and attached labels for classification.
             Read linked IDs and status without descriptions via get_task_relations.
-            Count with filtered list_tasks, limit=1 and pagination.total. For queues filter by assigneeId, status
-            and priority as needed. Stop after enough candidates from small pages.
+            list_task_comments can return oldest first. Check createdAt and user, later replies
+            and current state before acting on a request or attributing it to a teammate.
+            Count with filtered list_tasks, limit=1 and pagination.total. For a person's queue, start with assigneeId
+            and a small page. Inspect returned statuses. For more focused reads use the exact status slug, for example
+            to-do, in-progress, or in-review. Alternate spellings can silently return an empty list.
             Only attached list labels establish classification. Page tasks and related metadata independently.
             Omitted results, partial pages and empty sibling columns leave other evidence unknown. Narrow the next read.
             Use whoami for self and configured email for teammate lookup where granted.
             """;
 
-    static final String LIFECYCLE = """
+    static final String DEFECT_HANDOFF = """
+            Use the existing repair Story or Defect if one is open. Otherwise a reported failure
+            on delivered work goes to QA, even if earlier notes say otherwise. QA verifies and
+            files the Defect. PO triages the ticket. PM assigns the repair. Never ask PO to file.
+            """;
+
+    static final String LIFECYCLE = DEFECT_HANDOFF + """
             Use planned, to-do, in-progress, in-review and done. In-review is for Stories, Tests and Defects
-            awaiting source integration. Gitea owns merge state. PM prepares and assigns work. Engineers claim and
+            awaiting source integration. SCM owns merge state. PM prepares and assigns work. Engineers claim and
             reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
             with evidence for the actual behavior. PO owns Epic activation and acceptance. Only done satisfies
             prerequisites. Archive abandoned work with a reason. Use dedicated status and assignment tools.
+            QA closes an executed assessment once its required automation is integrated, independent of
+            PASS/FAIL and without waiting for Epic acceptance. A failed outcome still requires disposition.
             Relations point from Epic to child (subtask) or prerequisite to dependent (blocks).
             """;
 
