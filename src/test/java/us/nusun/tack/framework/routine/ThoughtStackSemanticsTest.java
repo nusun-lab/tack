@@ -65,11 +65,11 @@ class ThoughtStackSemanticsTest {
                 .toolName("list").isError(false).text("AbQ-39").build()));
         var proposal = List.of(candidate("item", "AbQ-39"));
         var first = stack.synthesize(stack.leaf(), new ActSynthesisResult("See [1]", "", "", false,
-                0, proposal, null), evidence, Instant.now());
+                0.0, proposal, null), evidence, Instant.now());
         assertEquals("See [?]", first.content());
         assertEquals(1, first.identifiers().getFirst().reference());
         var last = stack.synthesize(first, new ActSynthesisResult("Still [1]", "", "", false,
-                0, proposal, List.of(1)), evidence, Instant.now());
+                0.0, proposal, List.of(1)), evidence, Instant.now());
         assertTrue(last.identifiers().isEmpty());
         assertEquals("Still [?]", last.content());
     }
@@ -125,7 +125,7 @@ class ThoughtStackSemanticsTest {
         var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("t3")
                 .toolName("submit").isError(false).text(receipt).build()));
         var answer = answer(List.of(candidate("submission", receipt)));
-        stack.synthesize(parent, new ActSynthesisResult("Need [1] and [2]", "", "", false, 0,
+        stack.synthesize(parent, new ActSynthesisResult("Need [1] and [2]", "", "", false, 0.0,
                 answer.identifiers(), null), evidence, Instant.now());
         assertEquals(parent.identifiers(), stack.leaf().identifiers());
         stack.push(frame("submission", 100));
@@ -254,7 +254,7 @@ class ThoughtStackSemanticsTest {
                 List.of(task.reference(), 999), List.of(original.reference(), branch.reference()), Instant.now());
         assertEquals(List.of(child, original, task), stack.leaf().identifiers());
         assertEquals(1, stack.frames().size());
-        stack.synthesize(stack.leaf(), new ActSynthesisResult("updated", "", "", false, 0,
+        stack.synthesize(stack.leaf(), new ActSynthesisResult("updated", "", "", false, 0.0,
                 null, List.of(original.reference(), 999)), ActionEvidence.EMPTY, Instant.now());
         assertEquals(List.of(child, task), stack.leaf().identifiers());
     }
@@ -328,7 +328,7 @@ class ThoughtStackSemanticsTest {
     }
 
     private static ActSynthesisResult answer(List<ActSynthesisResult.IdentifierCandidate> entries) {
-        return new ActSynthesisResult("new memory", "", "", false, 0, entries, null);
+        return new ActSynthesisResult("new memory", "", "", false, 0.0, entries, null);
     }
 
     private static void capture(ThoughtStack stack, List<ActSynthesisResult.IdentifierCandidate> entries) {

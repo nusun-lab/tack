@@ -7,7 +7,7 @@ record ActSynthesisResult(
         String summary,
         String outcome,
         boolean durableProgress,
-        double confidence,
+        Double confidence,
         List<IdentifierCandidate> identifiers,
         List<Integer> invalidateIdentifiers
 ) {

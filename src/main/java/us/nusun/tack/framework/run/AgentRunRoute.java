@@ -12,6 +12,7 @@ import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
 import org.apache.camel.model.dataformat.JsonLibrary;
+import us.nusun.tack.framework.profiler.RunTimeline;
 import us.nusun.tack.framework.routine.RoutineCatalog;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 
@@ -26,9 +27,11 @@ public class AgentRunRoute extends RouteBuilder {
     @Inject AgentRunStore agentRuns;
     @Inject AgentRunAdmissionService admissions;
     @Inject ObjectMapper mapper;
+    @Inject RunTimeline timeline;
 
     @Override
     public void configure() {
+        if (timeline != null) getContext().addLifecycleStrategy(timeline);
         errorHandler(noErrorHandler());
 
         from("direct:start-agent-run")
@@ -104,6 +107,10 @@ public class AgentRunRoute extends RouteBuilder {
                     .bean(this, "completeAgentRun")
                 .doCatch(Exception.class)
                     .bean(this, "failAgentRun")
+                .doFinally()
+                    .process(exchange -> {
+                        if (timeline != null) timeline.finish(exchange.getProperty("agentRun", AgentRun.class));
+                    })
                 .end();
     }
 
@@ -140,5 +147,6 @@ public class AgentRunRoute extends RouteBuilder {
         exchange.setProperty("agentRunRouteUri", routine.routeUri(run.subroutineId()));
         exchange.getMessage().setBody(Objects.requireNonNullElse(run.input(), Map.of()));
         projections.record(exchange, "AGENT_RUN_STARTED");
+        if (timeline != null) timeline.start(run);
     }
 }
