@@ -181,8 +181,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         needing review or integration use pull_request_read once. Give owner, repo, number,
                         head and any hold to integration. It reviews the diff and has the merge tools.
                         Your assignment queue alone cannot establish whether a team PR needs integration.
-                        Preserve System, API and Component refs, repositories and publication IDs. Reuse that
-                        map. Refresh only changing evidence. For an unchanged hold check the missing prerequisite.
+                        Retain each catalog ref paired with its exact SCM owner/repo. For list_pull_requests
+                        copy the repository segment from the last working PR URL or source annotation.
+                        A Component name can omit a suffix present in the repository. Discard a failed
+                        alias once the correct name works. For an unchanged hold check only its prerequisite.
                         Check unresolved assigned work or new escalations when actionable. For a provisioning
                         gap identify the next draft, authored review, wiring, publication or Component.
                         Before declaring an API review pending, read list_task_comments on the known Epic

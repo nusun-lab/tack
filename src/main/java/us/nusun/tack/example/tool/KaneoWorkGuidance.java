@@ -17,8 +17,9 @@ final class KaneoWorkGuidance {
             Before a write verify the target task belongs to this project. Discard unrelated workspace hits.
             Copy opaque IDs verbatim from successful results. After Task not found discard the bad ID,
             resolve the ticket in this project and retain the corrected ID. Never retry the failed spelling.
-            Known taskId: get_task. Known number: get_task_by_ticket_id with exact projectId and slug-based ticket
-            (BLUEBIRD-14 for bluebird). Use these tickets in new artifacts.
+            Known taskId: get_task. Known ticket: get_task_by_ticket_id with exact projectId and
+            PROJECTSLUG-number from the task. Keep the ticket and title paired with the task ID.
+            Bracketed memory references are not ticket numbers.
             For a known title or subject, use search with both exact workspaceId (required at runtime) and
             projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues
             and attached labels for classification.

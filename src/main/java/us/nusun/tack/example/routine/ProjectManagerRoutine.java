@@ -79,7 +79,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             Current active team
                             ${header.pmRoster}
 
-                            Choose the highest-value focus for the current mission.
+                            Choose by what PM can actually change. For active-flow name one specific
+                            unassigned, wrongly assigned or newly unblocked Story. Check whether an available
+                            engineer can take an independent unclaimed Story from a busy engineer's queue.
+                            After a merge handoff, waiting for deployment evidence is owned by engineering
+                            and QA. Prefer secondary over repeating the same handoff.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
                             - onboarding: an active teammate's channel membership is unverified, missing, or denied.
                               Compare the current roster with the last verified members. Prioritize this when a teammate
@@ -89,13 +93,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: anticipate the next handoff. Ready independent work before an
-                              engineer finishes or submits for review. When DEV builds a service and a client
+                            - active-flow: ready independent work before an engineer finishes.
+                              When DEV builds a service and a client
                               Component consumes its published API, assign the client to ARCH now. Local fixtures
                               enable parallel development. Only live verification needs a deployed implementation.
                               Otherwise resolve a real dependency or route new review evidence once.
-                              Pending deployment proof belongs to engineering and QA. After that
-                              handoff, look for parallel work or choose secondary.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
                               the PR is integrated before finishing. Other work may proceed independently.

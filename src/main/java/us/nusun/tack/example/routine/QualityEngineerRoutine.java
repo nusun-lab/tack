@@ -114,11 +114,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-refresh")
                 .routeId("qa-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check one missing project, assignment or review fact in the known project.
+                        Refresh one mutable fact. First check the least recently checked open Defect by its
+                        task ID, even if last seen awaiting triage or assigned to engineering. Read
+                        the latest handoff for an in-review fix and check its PR. Return the current
+                        ticket, title and status. A verified merge goes to defect-retest.
                         For a pending PR look up its current state. A merge hands the Test and revision
                         to test-engineering for release checks. A request for changes goes to foundation.
-                        If only a planned Final remains, check the Epic's open Defects for a merged fix
-                        or a new UI slice for early assessment. Verify task titles and labels by ID.
+                        If only a planned Final remains, check for a new UI slice for early assessment.
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
