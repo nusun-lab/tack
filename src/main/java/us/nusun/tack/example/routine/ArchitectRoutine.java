@@ -114,7 +114,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         Choose reconcile to check a reported mismatch with your own merged Story's criteria.
                         Test work may delay closure, never the engineering check. Skip unchanged holds.
-                        Choose exactly one highest-value Architect focus.
+                        Choose exactly one highest-value Architect focus. Each focus grants its own tools.
+                        Only a failed operation in the owning focus establishes an access problem.
+                        A missing Component is your provisioning responsibility even without an assigned Story.
                         Treat comments as historical requests. If a release receipt or merged wiring
                         already proves a Component exists, skip provisioning unless newer catalog
                         evidence contradicts it. A failed check after merge
@@ -125,15 +127,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
                         Work in order for each API you provision:
                         0. Only a System exists? Choose platform to scaffold an API repository first.
-                        1. Generated API repo + open System API wiring = draft. Choose contract now to author
-                           specification.yaml. The initial commit is a placeholder even if visible in the catalog.
-                        2. Await DEV's independent Epic verdict on your current API head. REQUEST CHANGES
-                           means contract. Missing or outdated verdict means review other PRs, design or choose secondary.
-                           Only APPROVE on this head allows integration of the API then its System wiring.
-                        3. Choose publication after each new API wiring merge or when a required pin is missing.
-                           A docs, test or implementation merge alone needs no API publication check.
-                        4. With verified Registry pins supply each missing Component, including client-only.
-                        Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
+                        1. Check for an authored PR first. Main can still be empty throughout review.
+                           Only a draft without an authored PR needs initial contract work.
+                        2. Keep the reviewed head stable while awaiting DEV's independent Epic verdict.
+                           Change it for REQUEST CHANGES or a real contract defect. For a missing verdict
+                           continue independent work. APPROVE on this head enables integration of API then wiring.
+                        3. Merged API wiring with no verified Registry pin requires publication now.
+                           Triggered is pending. Publication supplies cluster and Registry access.
+                        4. With verified pins choose provider to scaffold the missing Component. It supplies
+                           Scaffolder access. Continue with the next dependency-ready Component after wiring.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
                         or extract services only for demonstrated needs. Preserve required deployment boundaries.
                         - design: publish the design in the System. Correct stale architecture guidance
@@ -143,8 +145,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           needs its own draft, even a consumer of an existing provider.
                         - task: reconcile an existing Scaffolder task by ID, including generated wiring.
                         - refresh: a missing or contradicted repository map needs catalog discovery.
-                        - contract: author or correct one existing draft with PO decisions. Empty paths need authoring
-                          even when a generated System wiring PR is open. Keep that PR pending until API merge.
+                        - contract: author a new specification or address concrete review feedback.
+                          Keep System API wiring pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
                         - provider: submit one missing Component after verifying publication of every API it serves or
                           calls. A client-only Component needs only its dependencies. A UI Story alone does not
@@ -342,6 +344,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate ONE target API in this mission's activated System before authoring.
+                        Check open authored PRs before inspecting the default branch. For an open PR
+                        report its head and review status. A placeholder on main is expected until merge.
                         Verify the API's catalog descriptor with get_file_contents on the generated repository.
                         Match the System, API and source owner. Report the exact repository, ref, draft path
                         and open wiring PR or existing wiring. An existing published API can be extended.
@@ -356,7 +360,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose observe for a newly submitted API task with a verified task ID.
                         Choose author only for the verified API repository with a matching descriptor,
                         System, branch, and draft path and a required specification change.
-                        Choose hold for an uncertain owner, pending provisioning or no change.
+                        Choose hold for an open authored PR unless a specific correction is required.
+                        Also hold for an uncertain owner, pending provisioning or no change.
                         """))
                 .to("tack:decide?id=architect-target&lane=low-pass&choices=observe,author,hold")
                 .to("direct:architect-after-target");
@@ -427,6 +432,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
+                .to("direct:architect-check-publication")
+                .filter(exchangeProperty("decision.architect-publication-next.result").isEqualTo("pending"))
+                    .delay(30000)
+                    .to("direct:architect-check-publication")
+                .end()
+                .filter(exchangeProperty("decision.architect-publication-next.result").isEqualTo("provision"))
+                    .to("direct:architect-focus-provider")
+                .end();
+
+        from("direct:architect-check-publication")
+                .routeId("architect-check-publication")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read-only verification. Check the API PR first. An open authored PR ends this
                         check immediately. Report its head and missing review or integration. An empty
@@ -448,7 +464,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Return each exact API ref, repository, PR, clone COMMIT, published version and comparison
                         together. For each missing backend list OWN and consumed pins separately. Stop there.
                         """))
-                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Publication result: ${exchangeProperty.act.architect-publication.summary}
+                        Choose provision for one missing Component with every required contract verified
+                        against its published version. Choose pending for a triggered or running publication.
+                        Otherwise choose other and preserve the exact unresolved prerequisite.
+                        """))
+                .to("tack:decide?id=architect-publication-next&choices=provision,pending,other");
 
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
@@ -621,9 +644,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
-                // A PR write can be a comment, docs or tests. Only the next focus knows
-                // whether a reviewed API and its wiring are both on the default branch.
-                .to("direct:architect-review");
+                .to("direct:architect-review")
+                .filter(exchangeProperty("decision.architect-merge-followup.result").isEqualTo("publication"))
+                    .to("direct:architect-focus-publication")
+                .end();
 
         from("direct:architect-review")
                 .routeId("architect-review")
@@ -641,7 +665,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
-                .setProperty("decision.architect-needs-conflict-recovery.result", constant("no"))
+                .removeProperty("decision.architect-merge-followup.result")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         First match the target to the exact System named in the mission. Check the
                         catalog-info.yaml name for a System, spec.system for a Component or API, or the
@@ -700,15 +724,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-integration-batch&toolProfile=" + IntegrationToolProfile.ID)
                 .filter(exchangeProperty("act.architect-integration-batch.outcome").isNotEqualTo("NOOP"))
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Did the batch leave a current PR with a concrete source-level conflict or small integration patch
-                            that Architect can safely repair without a product/QA judgment? Answer yes only when the batch
-                            preserved an exact owner/repo/PR locator and concrete recovery evidence.
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Integration result: ${exchangeProperty.act.architect-integration-batch.summary}
+                            publication: reviewed contract and its System API wiring have merged.
+                            A triggered build still requires verification. The next activity supplies those tools.
+                            recover: a specific PR needs safe source conflict repair without product or QA judgment.
+                            other: anything else, including a docs, tests or implementation merge alone.
                             """))
-                    .to("tack:decide?id=architect-needs-conflict-recovery")
+                    .to("tack:decide?id=architect-merge-followup&choices=publication,recover,other")
                 .end()
                 .choice()
-                    .when(exchangeProperty("decision.architect-needs-conflict-recovery.result").isEqualTo("yes"))
+                    .when(exchangeProperty("decision.architect-merge-followup.result").isEqualTo("recover"))
                         .setHeader(TackHeaders.PROMPT, constant("""
                                 Recover only the exact preserved PR against its current intended base. Resolve the concrete
                                 conflict/integration incompatibility, preserve product behavior, rerun relevant validation,
@@ -784,7 +810,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-wait")
                 .delay(120000)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check open PRs in the known System, contract and Component repositories.
+                        First resume any pending publication in publication focus. For a contract under review,
+                        read its current PR head and list_task_comments on its Epic for DEV's verdict.
+                        Return matching approval for integration immediately. Otherwise
+                        check open PRs in the known System, contract and Component repositories.
                         Include documentation and tests. Stop at the first reviewable change.
                         Return owner, repo, number and title. Leave disposition to integration.
                         On a held contract compare only the current head and Developer verdict.
