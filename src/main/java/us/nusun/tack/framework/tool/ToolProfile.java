@@ -43,6 +43,10 @@ public record ToolProfile(
 
     public record ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied,
                                boolean allowAll, Map<String, Function<String, String>> argumentGuards) {
+        public ServerPolicy(McpServerDefinition connection, Set<String> allowed, Set<String> denied, boolean allowAll) {
+            this(connection, allowed, denied, allowAll, Map.of());
+        }
+
         public ServerPolicy {
             allowed = Set.copyOf(allowed);
             denied = Set.copyOf(denied);

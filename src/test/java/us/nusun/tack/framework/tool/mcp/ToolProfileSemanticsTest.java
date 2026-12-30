@@ -23,6 +23,7 @@ import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +37,18 @@ class ToolProfileSemanticsTest {
 
     private static List<ToolSpecification> tools(ToolProvider policy) {
         return policy.provideTools(DISCOVERY).aiServiceTools().stream().map(tool -> tool.toolSpecification()).toList();
+    }
+
+    @Test
+    void legacyServerPolicyPreservesAccessWithoutArgumentGuards() {
+        var policy = new ToolProfile.ServerPolicy(null, Set.of("read"), Set.of("write"), false);
+        var profile = new ToolProfile("legacy", Map.of("server", policy), "");
+        assertTrue(profile.allowsTool("server", "read"));
+        assertFalse(profile.allowsTool("server", "write"));
+        assertNull(profile.argumentRejection("server", "read", "{}"));
+        var guarded = new ToolProfile.ServerPolicy(null, Set.of(), Set.of(), true, Map.of("read", args -> "denied"));
+        assertEquals("denied", new ToolProfile("guarded", Map.of("server", guarded), "")
+                .argumentRejection("server", "read", "{}"));
     }
 
     @Test
