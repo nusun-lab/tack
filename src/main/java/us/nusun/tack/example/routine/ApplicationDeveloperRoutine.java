@@ -183,7 +183,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the review handoff first. Look up its open API PR and parent Epic once.
+                        Check the Architect's review request on the Epic first. Look up the open API
+                        PR by owner and repo. Discard System wiring PRs, even if named in your handoff.
                         Return owner/repo, number, head and Epic ID for an outstanding review immediately.
                         Leave the diff, full file and verdict to review. A verdict on this head stands.
                         Otherwise resolve your project and whoami once, then list assigned work including
@@ -198,8 +199,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-focus-review")
                 .setHeader(TackHeaders.DECISION, body())
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Independently review one open API specification PR. First read the PR in its base
-                        repository. If closed or merged, stop without posting. System wiring is separate.
+                        Independently review one open API specification PR. Read the Epic comments for
+                        the Architect's request. Confirm this PR changes specification.yaml in the API
+                        repo. A System PR adding API wiring is never a contract. If closed, merged or
+                        only wiring, stop without posting. Return the outstanding API request if present.
                         Read the parent Epic and list_task_comments on the Epic itself. An existing verdict
                         for this head stands. Do not renew it after a restart. A new head needs fresh review.
                         Read the diff, specification.yaml at head and Spectral receipt. Verify the validated
@@ -208,7 +211,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         statuses and media types with the Epic. Check dependent operation IDs, every
                         actor's journey and refresh, private data boundaries and stale-operation hazards.
                         Recheck that the PR is open at the same head before commenting. On the verified Epic
-                        record owner/repo#PR, full SHA, findings and APPROVE or REQUEST CHANGES once.
+                        record owner/repo#PR, full SHA, material findings and APPROVE or REQUEST CHANGES
+                        once. Be concise. Give specific fixes for blockers. Skip a recap of the contract.
                         Confirm the comment. The Architect owns integration. Preserve native host requirements.
                         """))
                 .to("tack:act?id=dev-contract-review&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID);

@@ -130,6 +130,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         1. Check for an authored PR first. Main can still be empty throughout review.
                            Only a draft without an authored PR needs initial contract work.
                         2. Keep the reviewed head stable while awaiting DEV's independent Epic verdict.
+                           Choose feedback to recheck a pending verdict when independent work is exhausted.
                            Change it for REQUEST CHANGES or a real contract defect. For a missing verdict
                            continue independent work. APPROVE on this head enables integration of API then wiring.
                         3. Merged API wiring with no verified Registry pin requires publication now.
@@ -143,6 +144,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           Track your design PR through integration before finishing.
                         - platform: create the missing System and activate it in the Domain.
                         - task: reconcile a System or Component task by ID, including its generated wiring.
+                        - feedback: recheck a pending Developer verdict on an authored API PR.
                         - refresh: a missing or contradicted repository map needs catalog discovery.
                         - contract: create or recover an API draft, author it or address concrete feedback.
                           Use one API per service boundary. Group operations for the same responsibility.
@@ -177,7 +179,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,"
+                        + "platform,task,contract,feedback,publication,provider,repository-architecture,reconcile,integration,"
                         + "implementation,design,coordination,refresh,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
@@ -395,15 +397,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         resource identity or version atomically, including stale retries after replacement.
                         Define all browser-facing operations the product needs. Prefer simple JSON and explicit
                         error bodies. Author specification.yaml on a Git branch with unique operationIds, required
-                        requests, responses and valid examples. Omit servers until a serving Route is known.
+                        requests, responses and valid examples. Check each stated invariant against
+                        each operation, including required inputs, error cases and examples.
+                        Omit servers until a serving Route is known.
                         An EventListener or webhook URL receives build events and cannot serve this API.
                         Use sandbox_exec for git and validation.
                         %s
                         Read git rev-parse HEAD and label lint output with the real head after commit. Push the
                         branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
-                        warning counts and head copied from output. Re-read the PR and correct mismatches before
-                        requesting DEV review on the Epic. If DEV is deferred, announce the exact
-                        reviewable PR and Epic to the Director for staffing. Preserve the exact PR and head. Stop before integration.
+                        warning counts and head copied from output. Re-read the PR and correct mismatches.
+                        Request independent Developer review once per head in a Kaneo comment on the Epic.
+                        Include API repository, PR URL, full SHA and lint result. If DEV is deferred, share
+                        that request in the channel for staffing. Stop before integration.
                         """.formatted(contractPreflight)))
                 .choice()
                     .when(exchangeProperty("act.architect-contract.interrupted").isEqualTo(true))
@@ -422,19 +427,29 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-after-contract")
                 .routeId("architect-after-contract")
                 .filter(exchangeProperty("act.architect-contract.outcome").isEqualTo("SUCCEEDED"))
-                    .to("direct:architect-contract-feedback")
+                    .to("direct:architect-focus-feedback")
                 .end();
 
-        from("direct:architect-contract-feedback")
+        from("direct:architect-focus-feedback")
                 .routeId("architect-contract-feedback")
+                .delay(30000)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the Developer's independent review before selecting more work. Read the open API
-                        PR head and list_task_comments on its Kaneo Epic once. Report the exact head, reviewer,
-                        comment ID and verdict. REQUEST CHANGES goes back to contract. No matching verdict
-                        means leave both PRs pending while you review independent work or document the design.
-                        Only an explicit Developer APPROVE for the current head makes this API eligible.
+                        Check one pending contract review. Read the current API PR head, then
+                        list_task_comments once on its Epic. Match the Developer's verdict by repository,
+                        PR and full SHA. Ignore other repos with the same PR number and superseded heads.
+                        Return the head, comment, verdict and specific findings. Stop on a missing verdict.
                         """))
-                .to("tack:act?id=architect-contract-feedback&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=architect-contract-feedback&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.VERDICT_ID)
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Latest check: ${exchangeProperty.act.architect-contract-feedback.summary}
+                        Integrate for explicit Developer APPROVE on the current API head.
+                        Return to focus for contract changes or other work in every other case.
+                        """))
+                .to("tack:decide?id=architect-verdict&lane=low-pass&choices=integrate,other")
+                .filter(exchangeProperty("decision.architect-verdict.result").isEqualTo("integrate"))
+                    .setHeader(TackHeaders.DECISION, body())
+                    .to("direct:architect-focus-integration")
+                .end();
 
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
@@ -807,16 +822,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs a concrete answer.
-                        - wait: only external dependencies remain. Name one and what will change.
+                        - feedback: awaiting a verdict on your API PR. This checks the current head and Epic.
+                        - wait: only other external dependencies remain. Name one and what will change.
                         Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
                         """))
-                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,wait")
+                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,feedback,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .delay(120000)
+                .delay(45000)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         First resume any pending publication in publication focus. For a contract under review,
                         read its current PR head and list_task_comments on its Epic for DEV's verdict.
@@ -832,6 +848,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         reconciliation. For outstanding provisioning return the pending task, wiring
                         or publication reference. Skip deployment history and unchanged chat.
                         """))
-                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+                .to("tack:act?id=architect-refresh&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
     }
 }

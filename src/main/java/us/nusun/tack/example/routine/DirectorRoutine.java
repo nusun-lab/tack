@@ -152,18 +152,16 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Check one current Epic and the latest handoffs in this mission channel.
-                        Use Kaneo search only to resolve the project. Repositories come from SCM or the
-                        Architect's channel posts. For a known API repo check list_pull_requests once.
-                        An empty list means pending. Do not guess branches, PRs or repository names.
-                        DEV ready: authored API PR needing independent review (including while main
-                        is empty), or assigned work on an existing Component.
-                        QA ready: System repo plus acceptance criteria in an Epic description. Quinn
-                        writes the scenarios and tests herself. Ignore Story count and endpoint status.
-                        Report each role ready or pending with exact owner/repo, PR, head, Epic and
-                        channel ID. Stop there. This summary goes straight to staffing.
+                        Resolve the mission project once, then check list_tasks for the current Epic.
+                        Read list_task_comments on that Epic and recent handoffs in this channel.
+                        DEV ready: Architect requests independent review with an authored API PR URL
+                        and head, or a Component assignment is ready. System wiring for an API is
+                        a separate change and never a review request. Leave PR inspection to DEV.
+                        QA ready: a verified System repo and an Epic with acceptance criteria.
+                        Return each readiness and the exact Epic ID, System repo and any authored
+                        API review request. Keep an unannounced PR pending. Skip roster checks.
                         """))
-                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STAFFING_ID);
+                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
@@ -182,7 +180,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         With no teammates start the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
                         Include EVERY ready specialist in this same list. An authored contract PR
-                        needs DEV for independent review, even while main is empty. An existing
+                        needs DEV for independent review. A System PR adding an API is wiring only.
+                        Never pass a System PR as review context. An existing
                         Component with an executable assignment also needs DEV. An Epic with scenarios
                         plus a System repo needs QA. When both qualify, return both starts now.
                         For input.context copy stable locators only: exact owner/repo#PR, System

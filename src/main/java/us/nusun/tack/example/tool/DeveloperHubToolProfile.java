@@ -70,6 +70,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                         .build(),
                 scm.allowNormalMerges(delivery(TASK).allowTool(SERVER, TASK_LOGS), mapper).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
+                        .allowTool(KaneoMcpServer.ID, "create_task_comment")
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                                 Author on a branch of the generated API repository. A missing target belongs
                                 to contract discovery. Never create a substitute repository via shell or SCM API.

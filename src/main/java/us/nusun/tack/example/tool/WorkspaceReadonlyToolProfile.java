@@ -11,7 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
-    public static final String STAFFING_ID = "team-staffing";
+    public static final String VERDICT_ID = "contract-verdict";
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String RELEASE_ID = "release-observation";
@@ -49,7 +49,9 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                                 + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
                 developerOrientation(), developerReview(), engineeringUpdates(), teamStatus(STATUS_ID).build(),
-                teamStatus(STAFFING_ID).mcpServer(scm.definition()).allowTool(scm.id(), "list_pull_requests").build(),
+                ToolProfile.builder(VERDICT_ID)
+                        .mcpServer(scm.definition()).allowTool(scm.id(), "pull_request_read")
+                        .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
@@ -98,7 +100,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
                         "list_task_comments", "create_task_comment")
-                .allowTools(scm.id(), "pull_request_read", "get_file_contents")
+                .allowTools(scm.id(), "list_pull_requests", "pull_request_read", "get_file_contents")
                 .promptGuidance("""
                         Verify the Epic's project and read comments on that Epic before reviewing.
                         Read a proposed file from the PR's head repository at the exact head SHA.
