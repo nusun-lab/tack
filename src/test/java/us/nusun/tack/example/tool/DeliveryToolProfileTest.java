@@ -234,6 +234,7 @@ class DeliveryToolProfileTest {
         assertFalse(edit.allowsTool("openshift", "pods_get"));
         assertFalse(author.allowsTool("openshift", "pods_get"));
         assertTrue(execute.allowsTool("openshift", "pods_get"));
+        assertTrue(execute.allowsTool("openshift", "pods_list_in_namespace"));
         assertFalse(execute.allowsTool("gitea", "pull_request_write"));
         assertTrue(author.allowsTool("gitea", "pull_request_write"));
     }
@@ -303,6 +304,7 @@ class DeliveryToolProfileTest {
         assertTrue(claim.allowsTool("kaneo", "update_task_status"));
         assertTrue(claim.allowsTool("kaneo", "create_task_comment"));
         assertTrue(live.allowsTool("openshift", "pods_get"));
+        assertTrue(live.allowsTool("openshift", "pods_list_in_namespace"));
         assertFalse(live.allowsTool("openshift", "resources_list"));
         assertFalse(live.allowsTool("gitea", "get_file_contents"));
         assertFalse(live.allowsTool("kaneo", "list_tasks"));

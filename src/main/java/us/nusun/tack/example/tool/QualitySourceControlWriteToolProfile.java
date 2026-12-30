@@ -80,9 +80,9 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE))
                         .allowTool(KaneoMcpServer.ID, "update_task_status")
                         .build(),
-                testRecords(observations.addPodRead(ToolProfile.builder(TEST_EXECUTION_ID)))
+                testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)))
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(SYSTEM_CHECKS)
+                        .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + SYSTEM_CHECKS)
                         .build());
     }
 

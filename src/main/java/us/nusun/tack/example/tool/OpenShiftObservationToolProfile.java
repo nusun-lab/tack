@@ -14,7 +14,13 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     public static final String ID = "openshift-observation";
     public static final String SERVER = "openshift";
 
-    static final String RELEASE = """
+    static final String POD_CHECK = """
+            Use the OpenShift tools with the verified namespace. Recover a missing or stale Pod
+            name once with pods_list_in_namespace. Match the ready imageID to the build digest.
+            If evidence is missing, report it. Never guess names or search the sandbox for credentials.
+            """;
+
+    static final String RELEASE = POD_CHECK + """
             Resolve the exact namespace from the System and Domain namespaceSuffix before a read.
             A stage name like development is not a namespace locator. Avoid cluster-wide or Namespace lists.
             Use route.openshift.io/v1 Route
@@ -45,11 +51,11 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
     }
 
     public ToolProfile.Builder addTo(ToolProfile.Builder profile) {
-        return addResourceReads(profile).allowTools(SERVER, "pods_get", "pods_list_in_namespace");
+        return addPodReads(addResourceReads(profile));
     }
 
-    ToolProfile.Builder addPodRead(ToolProfile.Builder profile) {
-        return profile.mcpServer(server).allowTool(SERVER, "pods_get");
+    ToolProfile.Builder addPodReads(ToolProfile.Builder profile) {
+        return profile.mcpServer(server).allowTools(SERVER, "pods_get", "pods_list_in_namespace");
     }
 
     ToolProfile.Builder addResourceReads(ToolProfile.Builder profile) {

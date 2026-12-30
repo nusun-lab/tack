@@ -30,11 +30,11 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(work(ID).build(),
                 observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search").build(),
-                observer.addPodRead(ToolProfile.builder(LIVE))
+                observer.addPodReads(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())
                         .allowTool(KaneoMcpServer.ID, "get_task")
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(BrowserGuidance.JOURNEY)
+                        .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + BrowserGuidance.JOURNEY)
                         .build());
     }
 

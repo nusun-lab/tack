@@ -150,7 +150,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `source-control-write` | DEV publication of a validated Component commit and its PR |
 | `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
 | `quality-test-authoring` | Offline verification, System PR submission and Test handoff |
-| `quality-test-execution` | QA sandbox, named Pod check, Test reads and evidence comments. Source review and Test status changes have separate activities. |
+| `quality-test-execution` | QA sandbox, Pod checks in the build namespace, Test reads and evidence comments. Source review and Test status changes have separate activities. |
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
 | `integration` | ARCH review and merge under SCM permissions, with OpenShift resource reads to check client targets |
