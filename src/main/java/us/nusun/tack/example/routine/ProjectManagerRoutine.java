@@ -135,6 +135,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Current team contacts:
                         ${header.pmRoster}
 
+                        Refresh the current Epic first. An empty board at kickoff expires as soon as
+                        PO starts work. Read list_tasks once with the project ID, including planned tasks.
+                        If the first active Epic lacks Stories return its ID for planning immediately.
                         Check the first unassigned Story for an available engineer before revisiting
                         work that already has an owner. Reuse the verified
                         project, channel, owner IDs and repository map. Compare the active contacts with
@@ -148,7 +151,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Leave Test status to QA. Stop when the relevant dependency is unchanged.
                         """ + engineeringIdentities))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=pm-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:pm-focus-bootstrap")
                 .routeId("pm-focus-bootstrap")
@@ -329,7 +332,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Select the latest unaccepted, ready PO Epic. Reuse the SAME System on later increments.
+                        Select the first unserved active PO Epic in product priority order. Reuse the SAME System on later increments.
                         Decompose one existing PO Epic into engineering Stories. Preserve exact Epic and Story IDs,
                         PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
                         """))
@@ -395,7 +398,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         and handoff messages never gate Kaneo lifecycle or SCM integration. Missing channel access is
                         onboarding work, not a reason to use a DM. Avoid generic status.
                         """))
-                .to("tack:act?id=pm-awareness&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=pm-awareness&lane=low-pass&toolProfile=" + TeamChatToolProfile.ID);
 
         from("direct:pm-focus-complete")
                 .routeId("pm-focus-complete")
@@ -414,6 +417,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         .to("direct:pm-focus-planning")
                     .when(exchangeProperty("act.pm-project-basics.outcome").isNull())
                         .to("direct:pm-focus-documentation")
+                        .to("direct:pm-focus-refresh")
                     .otherwise()
                         .to("direct:pm-consider-work")
                 .end();

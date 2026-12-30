@@ -152,21 +152,17 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-orientation")
                 .routeId("director-orientation")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Resolve each uncovered specialty independently. Check latest channel handoffs and
-                        the current Epic once. Summarize each ready role with exact owner/repo, PR number,
-                        head and Epic ID as applicable. This summary goes straight to staffing.
-                        Prefer current assignments over old messages. An open Developer assignment in a
-                        provisioned Component already establishes demand. Reuse it after a declined start.
-                        Each fresh receipt supersedes an earlier absence. The Architect's message with
-                        the PR and head is sufficient to staff a reviewer. Engineers verify the source.
-                        QA's first job is WRITING tests. A nonempty System repository and acceptance
-                        scenarios in the Epic are sufficient, even with zero Stories and no endpoints.
-                        DEV's first job can be independent review. Look for an authored contract PR
-                        in the API repository or assigned work with a usable Component repository.
-                        Planned, unassigned Stories and an empty API draft are not executable.
-                        Report the evidence or the missing prerequisite for each uncovered role and stop.
+                        Check one current Epic and the latest handoffs in this mission channel.
+                        Use Kaneo search only to resolve the project. Repositories come from SCM or the
+                        Architect's channel posts. For a known API repo check list_pull_requests once.
+                        DEV ready: authored API PR needing independent review (including while main
+                        is empty), or assigned work on an existing Component.
+                        QA ready: System repo plus acceptance criteria in an Epic description. Quinn
+                        writes the scenarios and tests herself. Ignore Story count and endpoint status.
+                        Report each role ready or pending with exact owner/repo, PR, head, Epic and
+                        channel ID. Stop there. This summary goes straight to staffing.
                         """))
-                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=director-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
