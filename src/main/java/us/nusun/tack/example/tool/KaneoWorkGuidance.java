@@ -34,7 +34,13 @@ final class KaneoWorkGuidance {
             Use whoami for self and configured email for teammate lookup where granted.
             """;
 
-    static final String LIFECYCLE = """
+    static final String DEFECT_HANDOFF = """
+            Use the existing repair Story or Defect if one is open. Otherwise a reported failure
+            on delivered work goes to QA, even if earlier notes say otherwise. QA verifies and
+            files the Defect. PO triages the ticket. PM assigns the repair. Never ask PO to file.
+            """;
+
+    static final String LIFECYCLE = DEFECT_HANDOFF + """
             Use planned, to-do, in-progress, in-review and done. In-review is for Stories, Tests and Defects
             awaiting source integration. SCM owns merge state. PM prepares and assigns work. Engineers claim and
             reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
