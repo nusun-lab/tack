@@ -97,7 +97,15 @@ histogram_quantile(0.95, sum by (profile, server, tool, le) (
 
 ## Verify locally
 
-Run `./mvnw verify` or select `ProfilerTest,ProfiledRoutineTest,ProfileHistoryTest,McpClientFactoryTest` with Maven's `-Dtest`. The suite uses local HTTP and gRPC fixtures. With Node.js 22.7 or newer, run `node src/test/smoke/workspace-metrics.test.mjs` to check the browser's aggregation and window calculations. To check the packaged Workspace assets and cache headers independently, build with `./mvnw clean verify -Pframework-only` and run `python3 src/test/smoke/workspace-assets.py`. Check the configured workspace on a running instance with the following commands.
+Run `./mvnw clean verify -Pframework-only` to run the framework tests and the packaged Workspace checks.
+Failsafe starts the Quarkus JAR on loopback with the write token unset, empty, whitespace-only and configured.
+It verifies both read endpoints, the served assets, cache headers and profiler links without external services.
+For focused unit tests, use `./mvnw -Dtest=ProfilerTest,ProfiledRoutineTest,ProfileHistoryTest,McpClientFactoryTest test`.
+
+Run `node src/test/smoke/workspace-metrics.test.mjs` with Node.js 22.7 or newer to check the browser's aggregation
+and window calculations. The test uses the built-in Node.js test runner and needs no package installation.
+
+Check the configured Workspace on a running instance with the following commands.
 
 ```sh
 curl -fsS http://localhost:8080/workspace/profile | jq '.samples | map(select(.metric == "tack_step_duration_seconds_count"))'
