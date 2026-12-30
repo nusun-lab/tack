@@ -159,13 +159,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check your assigned queue by project and assigneeId, including in-review.
                         Check for open specification PRs in known API repos. Return the first
-                        assignment or review with its exact locator. If neither, check for one
-                        unresolved technical question or reported failure. Give the interaction,
+                        assignment or review with its exact locator. If neither, check the latest
+                        team questions for an unexplained user failure. Give the interaction,
                         actual result, affected Component and any verified diagnosis. Leave priority,
                         ownership and investigation to the next activity. Skip ticket speculation,
                         merged history and deployment forecasts. Name any missing project or repo.
                         """))
-                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
 
         // Reconcile a fresh package once. Subsequent checks depend on observable assignment state.
         from("direct:dev-check-handoffs")

@@ -14,6 +14,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String RELEASE_ID = "release-observation";
+    public static final String UPDATES_ID = "engineering-updates";
     public static final String DEVELOPER_ID = "developer-orientation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -46,9 +47,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         .promptGuidance(DeveloperHubToolProfile.CATALOG_LOOKUP
                                 + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
-                developerOrientation(), developerReview(), teamStatus(STATUS_ID).build(),
-                teamStatus(PLANNING_ID).allowTool(KaneoMcpServer.ID, "whoami")
-                        .mcpServer(scm.definition())
+                developerOrientation(), developerReview(), engineeringUpdates(), teamStatus(STATUS_ID).build(),
+                teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
 
@@ -61,6 +61,25 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY
                         + (DEVELOPER_ID.equals(id) ? DeveloperHubToolProfile.CATALOG_LOOKUP : ""));
+    }
+
+    // The initial orientation owns discovery. On wake, use the identities already established.
+    private ToolProfile engineeringUpdates() {
+        return ToolProfile.builder(UPDATES_ID)
+                .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "whoami", "list_tasks", "get_task", "list_task_comments")
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
+                .mcpServer(mattermost.definition())
+                .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread")
+                .promptGuidance("""
+                        Use list_tasks with projectId and your assigneeId. Use the exact owner and bare
+                        repo from the working PR URL. Component names can differ from repository names.
+                        If an identifier is missing or fails, return the discovery gap immediately.
+                        For a pending question read the latest five posts in the known channel once.
+                        A prior chat report cannot establish PR status, release readiness or staffing.
+                        """)
+                .build();
     }
 
     private ToolProfile developerOrientation() {

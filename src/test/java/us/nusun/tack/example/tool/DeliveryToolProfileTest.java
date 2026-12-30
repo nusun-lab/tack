@@ -84,10 +84,6 @@ class DeliveryToolProfileTest {
             assertFalse(staffing.allowsTool("kaneo", "update_task_status"));
             var planning = profiles.stream()
                     .filter(p -> WorkspaceReadonlyToolProfile.PLANNING_ID.equals(p.id())).findFirst().orElseThrow();
-            assertTrue(planning.allowsTool("kaneo", "whoami"));
-            assertTrue(planning.allowsTool("kaneo", "list_tasks"));
-            assertFalse(planning.allowsTool("openshift", "pods_get"));
-            assertFalse(planning.allowsTool("developer-hub", "software-catalog-mcp-extras.query-catalog-entities"));
             assertTrue(planning.allowsTool(provider.id(), "list_pull_requests"));
             assertTrue(planning.allowsTool(provider.id(), "pull_request_read"));
             assertFalse(planning.allowsTool(provider.id(), "pull_request_write"));
@@ -102,11 +98,22 @@ class DeliveryToolProfileTest {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
             context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
-            var planning = WorkspaceReadonlyToolProfile.PLANNING_ID;
+            var updates = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles()
+                    .stream().filter(p -> WorkspaceReadonlyToolProfile.UPDATES_ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(updates.allowsTool("kaneo", "whoami"));
+            assertTrue(updates.allowsTool("kaneo", "list_tasks"));
+            assertTrue(updates.allowsTool("kaneo", "list_task_comments"));
+            assertTrue(updates.allowsTool("mattermost", "get_channel_messages"));
+            assertTrue(updates.allowsTool("gitea", "list_pull_requests"));
+            assertFalse(updates.allowsTool("kaneo", "search"));
+            assertFalse(updates.allowsTool("mattermost", "list_teams"));
+            assertFalse(updates.allowsTool("openshift", "pods_get"));
+            assertFalse(updates.allowsTool("gitea", "pull_request_write"));
+            assertFalse(updates.allowsTool("developer-hub", "software-catalog-mcp-extras.query-catalog-entities"));
             for (var role : java.util.List.of("architect", "dev")) {
                 var wait = model.getRouteDefinition(role + "-focus-wait");
                 var step = assertInstanceOf(ToDefinition.class, wait.getOutputs().getLast());
-                assertEquals("tack:act?id=" + role + "-refresh&toolProfile=" + planning, step.getUri());
+                assertEquals("tack:act?id=" + role + "-refresh&toolProfile=" + updates.id(), step.getUri());
                 var refresh = model.getRouteDefinition(role + "-focus-refresh");
                 assertEquals("direct:" + role + "-orientation",
                         assertInstanceOf(ToDefinition.class, refresh.getOutputs().getLast()).getUri());

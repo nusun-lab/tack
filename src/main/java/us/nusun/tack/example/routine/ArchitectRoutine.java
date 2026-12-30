@@ -787,13 +787,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Check open PRs in the known System, contract and Component repositories.
                         Stop at the first reviewable change. Return owner, repo, number and title.
                         On a held contract compare only the current head and Developer verdict.
-                        Otherwise check your assigned work by project and assigneeId. For a merged
-                        Story report its user criterion, latest observed behavior and what remains
-                        unverified by you. Separate test automation. A new user failure may contradict
+                        Otherwise check your assigned queue. For a merged Story check the latest
+                        feedback on that ticket. Compare the user criterion with actual behavior.
+                        Separate test automation. A new user failure may contradict
                         earlier results. Give observations, leaving diagnosis and release checks to
                         reconciliation. For outstanding provisioning return the pending task, wiring
                         or publication reference. Skip deployment history and unchanged chat.
                         """))
-                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
     }
 }
