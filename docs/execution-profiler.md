@@ -19,7 +19,7 @@ A dash means no measurement is available. Entity filters and detail selections a
 1. In **Personas**, compare execution and sleep. Execution includes model calls, queue waits, tools and all other route work outside Camel delays. Multiple personas can run at once. Adding their times gives person-time, which can exceed elapsed time.
 2. Select a persona and follow a routine. In **Steps**, sort by total time, input, mean cost or frequency. Open a configured ID. For a decision, inspect the counts and shares of the returned choices. For an act, compare the reported outcome, technical failures, interruptions, tool errors and input consumed per execution.
 3. Follow a linked tool to see its calling steps. A server can appear in multiple profiles. The current persona and routine filters limit the list of calling steps.
-4. Inspect the **Activity timeline** in Personas. Check the actual routine and work records for the reason a choice was made. A decision called `wait` can take a route that does work. A delay may also occur without a wait decision.
+4. Inspect the **Activity timeline** in Personas. Mission shows a crescent and elapsed seconds while an agent is inside a Camel delay. Both displays use the same intervals, including delays entered without a decision. The latest decision is retained when the agent wakes, so its name alone cannot tell you whether the agent is asleep.
 
 A step spans its entire producer invocation, including tool calls and any nested inference. A tool timer covers its native executor. Queue time runs from the job request to a successful worker claim and includes transport. These are nested measurements. Never add them to persona execution time.
 

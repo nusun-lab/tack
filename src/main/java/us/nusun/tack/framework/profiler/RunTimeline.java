@@ -89,6 +89,18 @@ public class RunTimeline extends LifecycleStrategySupport implements InterceptSt
         return periods;
     }
 
+    /** Live Mission cards only. Run IDs stay out of timers and retained periods. */
+    public synchronized Map<String, Long> sleepMillisByRun() {
+        long now = clock.monotonicTime();
+        Map<String, Long> sleeping = new HashMap<>();
+        active.forEach((id, period) -> {
+            if ("sleep".equals(period.phase)) {
+                sleeping.put(id, TimeUnit.NANOSECONDS.toMillis(now - period.nanos));
+            }
+        });
+        return sleeping;
+    }
+
     @Override
     public Processor wrapProcessorInInterceptors(CamelContext context, NamedNode node, Processor target, Processor next) {
         if (!(node instanceof DelayDefinition) || !(target instanceof Delayer delay)) {

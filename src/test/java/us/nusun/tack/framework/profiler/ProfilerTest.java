@@ -124,6 +124,7 @@ class ProfilerTest {
                         .delay(180).asyncDelayed()
                             .process(e -> {
                                 assertEquals("execution", timeline.periods().getLast().phase());
+                                assertTrue(timeline.sleepMillisByRun().isEmpty());
                                 clock.add(Duration.ofSeconds(7));
                             }).end();
                 }
@@ -134,12 +135,15 @@ class ProfilerTest {
             var done = producer.asyncSend("direct:timing", e -> e.setProperty("agentRun", run));
             for (int i = 0; i < 100 && !done.isDone() && timeline.periods().size() < 2; i++) Thread.sleep(2);
             assertEquals("sleep", timeline.periods().getLast().phase());
+            assertEquals(Map.of("run", 0L), timeline.sleepMillisByRun());
             clock.add(Duration.ofSeconds(2));
+            assertEquals(Map.of("run", 2000L), timeline.sleepMillisByRun());
             assertNull(done.get(5, TimeUnit.SECONDS).getException());
             timeline.finish(run);
             assertEquals(2, registry.get("tack.persona.time").tag("phase", "sleep").timer().totalTime(TimeUnit.SECONDS));
             assertEquals(10, registry.get("tack.persona.time").tag("phase", "execution").timer().totalTime(TimeUnit.SECONDS));
             assertEquals(3, timeline.periods().size());
+            assertTrue(timeline.sleepMillisByRun().isEmpty());
         }
     }
 

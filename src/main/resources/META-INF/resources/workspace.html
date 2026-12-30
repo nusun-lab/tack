@@ -136,12 +136,12 @@
 
     function renderRunStatus(p) {
       const job = arr(latest.outstandingRequests).find(r => r.agentRunId === p.agentRunId);
-      const waiting = p.current?.primitive === 'decide' && p.latestResult?.type === 'decision' && p.latestResult.result === 'wait';
+      const sleepMs = latest.sleepMillisByRun?.[p.agentRunId];
       let activity = '';
-      if (p.status === 'running' && job) {
+      if (p.status === 'running' && Number.isFinite(sleepMs)) {
+        activity = `<span class="run-activity" title="Sleeping during a Camel delay"><svg role="img" aria-label="Waiting" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/></svg>${Math.floor(sleepMs / 1000)}s</span>`;
+      } else if (p.status === 'running' && job) {
         activity = `<span class="run-activity" title="${job.claimed ? 'Executing' : 'Queued'}"><span class="run-spinner"></span>${Math.floor(job.ageMs / 1000)}s</span>`;
-      } else if (p.status === 'running' && waiting) {
-        activity = '<svg class="run-activity" role="img" aria-label="Waiting" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/></svg>';
       }
       return `<span class="run-status"><span class="label status ${p.status === 'failed' ? 'danger' : ''}">${esc(p.status)}</span>${activity}</span>`;
     }
