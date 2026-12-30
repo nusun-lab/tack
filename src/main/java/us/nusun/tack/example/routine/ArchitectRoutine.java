@@ -105,7 +105,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose exactly one highest-value Architect focus.
-                        Resolve conflicts in favor of the latest verified step. A failed check after merge
+                        Treat comments as historical requests. If a release receipt or merged wiring
+                        already proves a Component exists, skip provisioning unless newer catalog
+                        evidence contradicts it. A failed check after merge
                         needs a correction even on an accepted Epic. Choose implementation for your assigned
                         correction or design for a handbook edit. An open System PR still needs integration
                         even when every Component PR is closed. Never choose complete with either outstanding.

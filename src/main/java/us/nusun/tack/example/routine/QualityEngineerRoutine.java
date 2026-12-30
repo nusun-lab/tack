@@ -332,7 +332,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.RELEASE_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose the NEXT ACTION for this one Test. Release inspection is read-only.
+                        Use the latest release receipt. A Defect status or an unpushed regression
+                        cannot block a live check. Execute a verified fix even if the ticket still
+                        says to-do. Choose author to publish your own pending test edits.
+                        Choose the next action for this one Test. Release inspection is read-only.
                         The execute activity supplies sandbox_exec for the suite and browser.
                         - execute: the selected behavior can be exercised on the verified live revision.
                           For a retest, check that the running image contains the fix first.

@@ -24,6 +24,8 @@ final class KaneoWorkGuidance {
             projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues
             and attached labels for classification.
             Read linked IDs and status without descriptions via get_task_relations.
+            list_task_comments can return oldest first. Check createdAt and user, later replies
+            and current state before acting on a request or attributing it to a teammate.
             Count with filtered list_tasks, limit=1 and pagination.total. For a person's queue, start with assigneeId
             and a small page. Inspect returned statuses. For more focused reads use the exact status slug, for example
             to-do, in-progress, or in-review. Alternate spellings can silently return an empty list.
