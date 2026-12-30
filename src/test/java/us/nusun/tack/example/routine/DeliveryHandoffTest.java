@@ -150,7 +150,7 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0,SUCCEEDED,false,1,true", "1,PARTIAL,false,2,true", "2,PARTIAL,false,2,false",
+    @CsvSource({"0,SUCCEEDED,false,1,true", "0,PARTIAL,false,1,true", "1,PARTIAL,false,2,true", "2,PARTIAL,false,2,false",
             "0,BLOCKED,false,1,false", "0,NOOP,false,1,false", "0,SUCCEEDED,true,1,false"})
     void coverageResumesOnceAndHandsOnlyCompletedEditsToVerification(
             int exhaustedPasses, String outcome, boolean interrupted, int expected, boolean verify) throws Exception {

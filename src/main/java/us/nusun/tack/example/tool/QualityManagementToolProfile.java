@@ -11,6 +11,7 @@ import java.util.List;
 public class QualityManagementToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-management";
     public static final String PLANNING = "quality-test-planning";
+    public static final String CLAIM = "quality-test-claim";
 
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
@@ -26,6 +27,14 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 tasks(PLANNING).build(),
+                ToolProfile.builder(CLAIM)
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
+                                "get_task_relations", "list_task_comments", "list_tasks", "update_task_status")
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
+                        .promptGuidance(KaneoWorkGuidance.TASKS)
+                        .build(),
                 tasks(ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.pullRequestReads())
                         .allowTool(scm.id(), "get_file_contents")

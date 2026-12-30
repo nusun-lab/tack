@@ -221,21 +221,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the selected assessment and its System automation. Reuse its exact ID.
-                        For an unfinished local change, pass the open assessment and known branch
-                        straight to editing. Only the checkout can confirm unpublished work.
-                        If done or only Final remains, report NOOP. For an open QA PR, check its head
-                        and feedback. If review alone is pending, report NOOP. Requested changes are
-                        your work on that branch. Otherwise compare one high-risk case in the System
-                        suite with the reviewed contract. A Test ticket establishes intent only.
-                        Check the actual assertion and helper. A private probe and an API-only scenario
-                        leave a browser regression uncovered. Skip Component diffs and release checks.
-                        If covered, cite the assertion and revision and report NOOP. When an assertion
-                        needs repair or is unverified, claim the assessment and return SUCCEEDED with
-                        Test ID, System, branch or PR, contract locator and the one case for local work.
-                        The next activity has a checkout to inspect missing files. Live access is unnecessary.
+                        Confirm the selected assessment by ID. If done or only Final remains,
+                        return NOOP. Check for an open QA PR in the System. If only review
+                        is pending return NOOP. Carry requested changes on that PR forward.
+                        Claim your to-do assessment once. For an in-progress assessment return
+                        SUCCEEDED with the Test ID, System, known branch or PR, contract locator
+                        and one case to check. An unpublished branch is normal. The next step
+                        inspects the actual checkout, including any uncommitted changes.
                         """))
-                .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.ID)
+                .to("tack:act?id=qa-foundation-context&lane=low-pass&toolProfile=" + QualityManagementToolProfile.CLAIM)
                 .filter(exchangeProperty("act.qa-foundation-context.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:qa-author-coverage")
                 .end();
@@ -407,20 +401,24 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-author-coverage")
                 .routeId("qa-author-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Edit one System test for the selected assessment. Start in the known checkout,
-                        verify kind System and its name in catalog-info.yaml. Inspect status, fetch the
-                        upstream default branch and check tracked files under tests/. Resume uncommitted
-                        regression work on its branch. An unpublished local branch is yours to finish.
+                        Check one System test in the known checkout. Verify kind System and its name
+                        in catalog-info.yaml. Inspect branch, status and diff first. If the local
+                        patch addresses this case, hand it to verification immediately as PARTIAL
+                        with the remaining check. Keep the working tree intact.
+                        For missing coverage fetch the upstream default branch and check tracked files.
                         For requested changes use the open PR branch. After a merge branch from updated
                         upstream, even when a squash means the old head is absent from Git history.
                         Use the pinned API for payloads and acceptance for expected user behavior.
-                        Read only the nearest scenario, relevant bindings and helpers. Extend them.
+                        Read only the nearest scenario, relevant bindings and helpers. Already covered
+                        on the integrated revision? Cite the assertion and revision and return NOOP.
+                        A private probe or API-only scenario leaves a browser regression uncovered.
+                        Extend the existing suite for the missing behavior.
                         Work under tests/ only. Do not read Component internals or derive expectations
                         from implementation. Use observed controls. Leave live checks to execution.
                         A deployment is unnecessary. Check the diff and pass the checkout, branch,
                         changed files, Test, contract revision and expected behavior to verification.
-                        Leave verification, commit and submission for the next activity. Return NOOP
-                        if already covered, BLOCKED with the missing prerequisite if unable to edit.
+                        Leave verification, commit and submission for the next activity. Return
+                        BLOCKED with the missing prerequisite if unable to edit.
                         """))
                 .to("direct:qa-coverage-pass")
                 .filter(exchangeProperty("act.qa-author-coverage.budgetExhausted").isEqualTo(true))
@@ -444,25 +442,28 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-verify-coverage")
                 .routeId("qa-verify-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify this System diff. Check status and run the project's test script first.
-                        With known Routes and isolated fixtures run the changed scenario now and
-                        save its output. Otherwise state the live coverage gap. Stay in the System
-                        checkout. Leave Component source and product diagnosis to the engineer.
+                        Validate the local System contribution for review. Confirm the branch and
+                        diff, compile and check the changed scenario's bindings with the project's
+                        test script. Inspect its count and first error even on exit zero.
+                        Run a live case only if the current thought supplies the required URLs and
+                        fixtures are isolated. Otherwise finish the local check and state "live pending".
+                        Leave Route discovery to release verification. Never search files or logs for hosts.
                         Review only changed bindings and the first failure. After switching users, whose page, record and
                         state does the next assertion use? A missing required control must fail the
                         test. Repair test mistakes under tests/ and recheck the affected case.
                         A genuine failing product assertion is valid coverage. A broken harness,
                         misleading assertion or inconclusive validation needs repair before submission.
-                        Preserve the real failure. Return SUCCEEDED only for a verified contribution
+                        Preserve the real failure. Return SUCCEEDED for a locally verified contribution
                         with Test, checkout, branch, paths, commands, results and scope limits.
+                        This qualifies the patch for review only. A dry run cannot pass the Test.
                         Otherwise identify the remaining correction. Leave Git writes to submission.
                         """))
                 .to("direct:qa-verification-pass")
                 .filter(exchangeProperty("act.qa-verify-coverage.budgetExhausted").isEqualTo(true))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Resume verification of the same Test in the existing System checkout.
-                            Check branch, diff and saved results. Run only the missing check for
-                            this diff. Preserve product failures. Return SUCCEEDED only with the
+                            Check branch, diff and saved results. Run only the missing local check.
+                            Report missing URLs as live pending. Preserve product failures. Return SUCCEEDED only with the
                             verified change, commands, results and limits. For unresolved harness
                             errors return PARTIAL with the exact correction needed. Skip publication.
                             """))

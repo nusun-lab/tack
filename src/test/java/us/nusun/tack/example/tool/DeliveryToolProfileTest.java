@@ -278,6 +278,16 @@ class DeliveryToolProfileTest {
             assertTrue(plan.allowsTool("kaneo", "create_task_relation"));
             assertFalse(plan.allowsTool(provider.id(), "pull_request_read"));
             assertFalse(plan.allowsTool(provider.id(), "get_file_contents"));
+            var claim = profiles.stream().filter(p -> QualityManagementToolProfile.CLAIM.equals(p.id()))
+                    .findFirst().orElseThrow();
+            assertTrue(claim.allowsTool("kaneo", "get_task"));
+            assertTrue(claim.allowsTool("kaneo", "update_task_status"));
+            assertFalse(claim.allowsTool("kaneo", "create_task"));
+            assertTrue(claim.allowsTool(provider.id(), "list_pull_requests"));
+            assertTrue(claim.allowsTool(provider.id(), "pull_request_read"));
+            assertFalse(claim.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(claim.allowsTool(provider.id(), "pull_request_write"));
+            assertFalse(claim.allowsTool("sandbox", "sandbox_exec"));
             var assess = profiles.stream().filter(p -> QualityManagementToolProfile.ID.equals(p.id()))
                     .findFirst().orElseThrow();
             assertTrue(assess.allowsTool(provider.id(), "get_file_contents"));
