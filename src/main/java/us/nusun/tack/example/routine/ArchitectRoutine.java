@@ -302,9 +302,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-after-submission")
                 .routeId("architect-after-submission")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify only this submission. Choose draft for an API template with a verified
-                        task ID, wiring for a System or Component template with a verified task ID.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Classify this platform result: ${exchangeProperty.act.architect-platform.summary}
+                        Choose draft for an API task and wiring for a System task, including completed
+                        tasks with a generated PR still awaiting integration.
                         Choose none for plans, metadata, an older task or uncertain submission.
                         """))
                 .to("tack:decide?id=architect-task-submitted&lane=low-pass&choices=draft,wiring,none")
@@ -354,8 +355,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         merge that activation. Share the exact System repository in this mission's channel
                         for QA staffing and documentation. An API task creates a draft. Report next focus contract with its repository,
                         leave its System PR open until reviewed contract merge. For Component wiring confirm its
-                        provided API (if any) and consumed versions in the generated source. Merge when safe and
-                        report exact implementation repo and pins to PM/DEV. Exit after one check if pending.
+                        provided API (if any) and consumed versions in the generated source. A completed task
+                        with an open wiring PR still needs integration here. Review its diff and current
+                        head, merge when safe, verify the merge and report the exact implementation repo
+                        and pins to PM/DEV. Exit after one check if pending.
                         """))
                 .to("tack:act?id=architect-task&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.TASK);
 
@@ -503,14 +506,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-component&maxTokens=850")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Submit ONE missing native Component. A successful Registry check is necessary for each pin.
-                        First supply the standalone provider, then the consumer on the next pass. A pending Story
-                        or absent DEV PR is expected. Read the verified System, exact API entities and template
-                        metadata. Confirm the service boundary, any API it owns and the APIs it calls.
+                        Submit ONE missing native Component with published contracts. Start with a
+                        standalone provider. Reuse the verified boundary and publication receipts.
+                        Read the System, exact API entities and template metadata once. Check for an
+                        existing Component, repository or pending wiring before submitting.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything. A backend owning requests provides its own
                         requests contract and consumes the inventory contract. Never reverse or duplicate those roles.
-                        Check catalog, repository and pending System wiring first. Reuse existing work.
                         Submit component-golden-path with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
                         A provider sets implementsApi=true, apiRef and providedApiVersion for its own contract.
@@ -522,10 +524,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A teammate message or remembered SHA may have a transcription error. If a version failed
                         retrieval, compare it to the actual result before retrying. Leave consumedApis empty
                         when there are no dependencies.
-                        Return taskId, Component, provided and consumed refs and versions. Stop on submission.
+                        Return SUCCEEDED only for a submitted Component with taskId, name and API
+                        pins. Stop on submission. The next activity verifies results and merges wiring.
                         """))
-                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
-                .to("direct:architect-after-submission")
+                .to("tack:act?id=architect-provider&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
+                .filter(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:architect-observe-submission")
+                .end()
                 .to("tack:thought-exit?name=architect-component");
 
         from("direct:architect-focus-reconcile")

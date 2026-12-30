@@ -79,11 +79,12 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     }
 
     private ToolProfile provisioning(String id) {
-        var profile = delivery(id);
-        if (PROVIDER.equals(id)) {
-            observations.addTo(profile).promptGuidance(PUBLICATION_READS);
-        }
-        return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE, TASK_LOGS)
+        var profile = PROVIDER.equals(id)
+                ? observations.addResourceReads(addNamedCatalogRead(ToolProfile.builder(id)))
+                        .mcpServer(scm.definition()).allowTools(scm.id(), scm.pullRequestReads())
+                        .promptGuidance(PUBLICATION_READS)
+                : delivery(id);
+        return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                 .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))
                 .build();
     }
