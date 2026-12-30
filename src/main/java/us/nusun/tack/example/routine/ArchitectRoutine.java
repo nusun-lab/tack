@@ -142,9 +142,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - reconcile: only a Story or Defect assigned to your own Kaneo account needs repair or
                           closure. Merging a Developer PR leaves the Story with DEV. A missing review comment
                           on a merged PR is no reason to take over that Story.
-                        - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
-                          needs a small integration adjustment. Own all merges. For your API PR require DEV's
-                          independent Epic review of the exact head. For DEV and QA PRs perform the review yourself. When delivery prerequisites are ready, safe integration work
+                        - integration: an open PR needs review, merge or conflict recovery. Select it
+                          by repository and number. Verify the head and decide eligibility inside
+                          integration. Own all merges. Your API PR needs DEV's independent Epic
+                          review of the exact head. Review team PRs yourself. Ready integration
                           outranks new architecture implementation.
                         - implementation: an assigned Story or Defect is actionable in its verified owning
                           repository. This activity provides checkout, editing and PR submission even
@@ -177,9 +178,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         On first entry look up kind System by the exact lowercase product name from the
                         mission. If absent, stop here and report the missing System for platform work.
                         A previous project with identical requirements is still a different System.
-                        Otherwise find open PRs, including implementation and System changes. For a candidate
-                        needing review or integration use pull_request_read once. Give owner, repo, number,
-                        head and any hold to integration. It reviews the diff and has the merge tools.
+                        Otherwise find open PRs, including implementation and System changes.
+                        For a new team PR, stop at the list result. Hand owner, repo, number and title
+                        to integration immediately. It resolves the SHA and checks the diff, status,
+                        reviews, comments, target and mergeability. Do not pre-review here.
                         Your assignment queue alone cannot establish whether a team PR needs integration.
                         Retain each catalog ref paired with its exact SCM owner/repo. For list_pull_requests
                         copy the repository segment from the last working PR URL or source annotation.
@@ -187,8 +189,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         alias once the correct name works. For an unchanged hold check only its prerequisite.
                         Check unresolved assigned work or new escalations when actionable. For a provisioning
                         gap identify the next draft, authored review, wiring, publication or Component.
-                        Before declaring an API review pending, read list_task_comments on the known Epic
-                        and compare the verdict SHA to the open head. An earlier wait can be stale. Route
+                        For your own API PR, use pull_request_read method=get to verify the current
+                        head. Read list_task_comments on the known Epic and compare the verdict SHA. Route
                         an approved head to integration immediately, even if another provider is building.
                         For pending API publication, use tekton.dev/v1 PipelineRun and TaskRun only in
                         the verified System build namespace. Do not search infrastructure namespaces.
@@ -196,9 +198,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
                         the exact namespace for the next check. For pending System activation, check the generated PR in the
                         Domain repository. For pending API or Component wiring, check the System repository.
-                        Once the provider is established, start with open PRs in the affected repositories. A combined
-                        status of pending with zero checks means no check has been recorded. Report the exact PR for
-                        integration review, where applicable requirements are verified.
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
                         decision affecting the interface when they could change the next action. Report exact locators.
                         """))
