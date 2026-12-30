@@ -22,6 +22,18 @@ class DeliveryToolProfileTest {
     private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
 
     @Test
+    void integrationCanLocateFilesOnTheReviewedHeadWithoutWritingSource() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var integration = new IntegrationToolProfile(kaneo, provider, observer).toolProfiles().getFirst();
+            assertTrue(integration.allowsTool(provider.id(), "get_repository_tree"));
+            assertTrue(integration.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(integration.allowsTool(provider.id(), "push_files"));
+            assertFalse(integration.allowsTool(provider.id(), "create_or_update_file"));
+        }
+    }
+
+    @Test
     void staffingFindsTestAndReviewWorkWithoutInspectingImplementation() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {

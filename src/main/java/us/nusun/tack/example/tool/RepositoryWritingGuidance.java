@@ -29,13 +29,13 @@ public final class RepositoryWritingGuidance {
     static final String DISCOVERY = OWNERSHIP + """
             Reuse verified SCM owner/repo pairs. Search by the full mission System name only.
             An empty result means the repository may not exist yet. Never substitute another System
-            by topic, description or partial name. Copy the catalog or PR coordinates. Send repo as
-            the bare name, owner separately.
-            A fork branch or head may exist only in the contributor repository. Read its files there.
-            For Gitea use list_pull_requests then pull_request_read with method=get and pull_number.
-            Include method on pull_request_write. Recheck the base after a sibling PR merges. Use get_repository_tree
-            for the root and relative file paths for contents. branch_read get and commit_read get_status
-            can be disabled. Retain denials and correct the locator or method before retrying.
+            by topic, description or partial name. Copy owner and bare repo from the PR URL, preserving
+            repeated suffixes. Read the PR in its base repo. Read proposed files in the head repo at the
+            reviewed SHA. For a fork these owners differ. Recheck the base after a sibling PR merges.
+            For Gitea use pull_request_read with method=get and pull_number. Include method on
+            pull_request_write. To find paths use get_repository_tree with tree_sha set to the ref when
+            available. Give get_file_contents a relative file path, never ".". For history use
+            commit_read method=list. Compare, status and branch methods may be disabled. Retain denials.
             """;
 
     static final String REPOSITORY_GUIDANCE = DISCOVERY + """
