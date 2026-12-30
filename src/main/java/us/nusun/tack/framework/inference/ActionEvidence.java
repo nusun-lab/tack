@@ -27,6 +27,7 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
     private static final Pattern NUMBERED_REFERENCE = Pattern.compile("#[1-9][0-9]{0,17}");
     private static final Pattern CHANGE = Pattern.compile("(?m)^Changed: ([\\w.-]+) — (\\S[^\\r\\n]*)$");
     private static final String LOCATOR_CHARS = "\\p{L}\\p{N}_.:/@+%#~=-";
+    private static final Pattern LOCATOR = Pattern.compile("[" + LOCATOR_CHARS + "]++");
     private static final int INTERRUPTED_RECEIPT_LIMIT = 512;
     private static final int INTERRUPTED_TOOL_LIMIT = 4_096;
     private static final int INTERRUPTED_OBSERVATION_LIMIT = 8_192;
@@ -56,6 +57,34 @@ public record ActionEvidence(List<ToolExecutionResultMessage> results) {
         return results.stream().filter(result -> result.contents().stream()
                 .anyMatch(content -> content instanceof TextContent text && exact.matcher(text.text()).find()))
                 .map(ToolExecutionResultMessage::toolName).filter(Objects::nonNull).findFirst();
+    }
+
+    /** Detach exact locators visible in a bounded recovery excerpt. Never retain the tool messages. */
+    public Map<String, String> locatorSources(String excerpt) {
+        var sources = new LinkedHashMap<String, String>();
+        var candidates = LOCATOR.matcher(excerpt);
+        while (candidates.find()) {
+            String value = candidates.group();
+            if (value.length() <= 256 && !NUMBERED_REFERENCE.matcher(value).matches()) {
+                sources.putLast(value, null);
+            }
+        }
+        // Check original token boundaries, even where the excerpt cuts through a locator.
+        for (var result : results.reversed()) {
+            if (result.toolName() == null) continue;
+            for (var content : result.contents()) {
+                if (!(content instanceof TextContent text)) continue;
+                var matches = LOCATOR.matcher(text.text());
+                while (matches.find()) {
+                    if (matches.end() - matches.start() <= 256) {
+                        String value = matches.group();
+                        if (sources.containsKey(value)) sources.putIfAbsent(value, result.toolName());
+                    }
+                }
+            }
+        }
+        sources.values().removeIf(Objects::isNull);
+        return sources;
     }
 
     public record NumberedLink(String value, String source) {}

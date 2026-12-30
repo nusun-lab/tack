@@ -142,6 +142,59 @@ class ThoughtStackSemanticsTest {
     }
 
     @Test
+    void interruptedReceiptsStayBoundedAcrossFailedChildConsolidation() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 100));
+        stack.push(frame("work", 100));
+        for (int i = 0; i < 8; i++) {
+            String result = "hidden-" + i + " " + "x".repeat(200_000) + " whole-id-" + i + " receipt-" + i;
+            var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("call")
+                    .toolName("write-" + i).text(result).isError(false).build()));
+            stack.deferAct(stack.leaf(), "write", "old ".repeat(2048) + evidence.interruptedActionObservations(), evidence);
+        }
+        stack.deferConsolidation(stack.parentOfLeaf(), stack.leaf());
+        String pending = stack.deferredContext();
+        assertTrue(pending.length() <= 4 * 4096 + 6);
+        assertTrue(pending.contains("receipt-7") && !pending.contains("receipt-0"));
+        var recovered = stack.synthesize(stack.leaf(), answer(List.of(
+                candidate("new", "receipt-7"), candidate("evicted", "receipt-0"),
+                candidate("substring", "id-7"), candidate("missing", "made-up"))),
+                ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of(new ThoughtFrame.Identifier(1, "new", "receipt-7", "write-7")), recovered.identifiers());
+        assertTrue(stack.deferredContext().isEmpty());
+    }
+
+    @Test
+    void deferredRecoveryCannotLookUpHiddenEvidenceOrPartialTokens() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 200));
+        String report = "old-id " + "history ".repeat(2000) + " recent-id fragment #42 ghp_abc";
+        var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("one").toolName("read")
+                .text("old-id recent-id full-fragment #42 ghp_abc").isError(false).build()));
+        stack.deferAct(stack.leaf(), "read", report, evidence);
+        assertTrue(stack.deferredContext().length() <= 4096);
+        var updated = stack.synthesize(stack.leaf(), answer(List.of(
+                candidate("prior", "old-id"), candidate("recent", "recent-id"),
+                candidate("partial", "fragment"), candidate("number", "#42"), candidate("unsafe", "ghp_abc"))),
+                ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of(new ThoughtFrame.Identifier(1, "recent", "recent-id", "read")), updated.identifiers());
+    }
+
+    @Test
+    void deferredProvenanceAndReceiptCountAreBoundedSeparatelyFromText() {
+        var stack = new ThoughtStack();
+        stack.push(frame("root", 1000));
+        var values = IntStream.range(0, 100).mapToObj(i -> "id-" + i).toList();
+        String text = String.join(" ", values);
+        var evidence = new ActionEvidence(List.of(ToolExecutionResultMessage.builder().id("one")
+                .toolName("t".repeat(500)).text(text).isError(false).build()));
+        stack.deferAct(stack.leaf(), "read", text, evidence);
+        var updated = stack.synthesize(stack.leaf(), answer(List.of(
+                candidate("old", "id-1"), candidate("last", "id-99"))), ActionEvidence.EMPTY, Instant.now());
+        assertEquals(List.of("id-99"), updated.identifiers().stream().map(ThoughtFrame.Identifier::value).toList());
+    }
+
+    @Test
     void nextValidSynthesisCanVerifyReferencesFromDeferredActEvidence() {
         var stack = new ThoughtStack();
         var frame = new ThoughtFrame("p", "parent", 100, "previous thought");
