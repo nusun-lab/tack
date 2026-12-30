@@ -21,12 +21,23 @@ import us.nusun.tack.framework.tests.support.TestCamelContexts;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class ApiRouteTest {
+    @Test
+    void unsetOrBlankWorkspaceTokenKeepsAnonymousWritesAvailable() {
+        for (var token : List.of(Optional.<String>empty(), Optional.of(""), Optional.of("  "))) {
+            var authorization = new WorkspaceWriteAuthorization(token);
+            assertTrue(authorization.permits(null));
+            assertTrue(authorization.permits("Bearer unused"));
+        }
+    }
+
     @Test
     void restBindingConvertsMissionInputAndSerializesSuccessBodies() throws Exception {
         try (var context = TestCamelContexts.quiet()) {

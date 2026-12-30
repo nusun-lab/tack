@@ -26,16 +26,17 @@ def check_workspace(port):
         assert 0 <= html.find('id="pf-metrics"') < html.find('id="pf-inventory"'), page
 
 
-def check(port):
+def check(port, token):
     jar = Path("target/quarkus-app/quarkus-run.jar").resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as log:
         env = dict(
             PATH=os.environ["PATH"], HOME=tmp,
             QUARKUS_HTTP_HOST="127.0.0.1", QUARKUS_HTTP_PORT=str(port),
-            TACK_WORKSPACE_WRITE_TOKEN="workspace-assets-loopback-only",
             KAFKA_BOOTSTRAP_SERVERS="127.0.0.1:1", LLM_KAFKA_PROVISION_TOPICS="false",
             LLM_WORKER_ENABLED="false", AGENT_RUN_SCHEDULED_CONSUMER_ENABLED="false",
         )
+        if token is not None:
+            env["TACK_WORKSPACE_WRITE_TOKEN"] = token
         proc = subprocess.Popen(["java", "-jar", jar], cwd=tmp, env=env,
                                 stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -52,8 +53,11 @@ def check(port):
             if proc.poll() is not None:
                 log.seek(0)
                 raise RuntimeError(log.read().decode(errors="replace")[-2000:])
-            check_workspace(port)
-            print("Workspace pages, modules and cache headers passed")
+            for path in ("view", "profile"):
+                with urlopen(f"http://127.0.0.1:{port}/workspace/{path}", timeout=5) as response:
+                    assert response.status == 200, path
+            if token is None:
+                check_workspace(port)
         finally:
             proc.terminate()
             try:
@@ -64,4 +68,6 @@ def check(port):
 
 
 if __name__ == "__main__":
-    check(18597)
+    for index, token in enumerate((None, "", "   ", "local-smoke")):
+        check(18597 + index, token)
+    print("Workspace assets and caching passed. Reads passed with unset, empty, blank and configured tokens.")
