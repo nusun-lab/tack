@@ -2,16 +2,21 @@ package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.camel.builder.RouteBuilder;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.example.tool.ArchitectSourceControlWriteToolProfile;
+import us.nusun.tack.example.tool.DeveloperHubToolProfile;
 import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
-import us.nusun.tack.example.tool.SourceControlToolProfile;
+import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
+import us.nusun.tack.example.tool.RepositoryWritingGuidance;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
 
 import java.util.List;
 
@@ -21,6 +26,30 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 @ApplicationScoped
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
+    private static final String REVIEW_OWNERSHIP = """
+            You own integration of every mission PR, including your own. A docs-only PR
+            needs your review and merge even if it raises no architecture question.
+            For any open PR awaiting you, choose integration now. Check prerequisites there.
+            An API you authored waits for DEV's verdict on its head. A concrete outstanding
+            change request or required external approval can also justify other work.
+            QA owns all System test changes, including any listed on your Story.
+            """;
+
+    private final AgentRunStore runs;
+    private final String domain;
+    private final String platformDocumentation;
+    private final String contractPreflight;
+
+    public ArchitectRoutine(
+            AgentRunStore runs,
+            @ConfigProperty(name = "agent.software-team.platform-domain") String domain,
+            @ConfigProperty(name = "agent.software-team.platform-documentation") String platformDocumentation,
+            @ConfigProperty(name = "agent.software-team.spectral-rules-url") String spectralRulesUrl) {
+        this.runs = runs;
+        this.domain = domain;
+        this.platformDocumentation = platformDocumentation;
+        this.contractPreflight = RepositoryWritingGuidance.contractPreflight(spectralRulesUrl);
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -30,12 +59,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public RoutineDefinition routine() {
         return RoutineDefinition.builder(ID)
                 .name("Architect")
-                .main("Make architecture concrete through repositories, implementation, and integration.",
+                .main("Own architecture, platform provisioning of implementation repositories, and PR integration.",
                         "direct:example-software-team-architect")
+                .subroutine("platform-discovery", "Discover CF-IDP catalog relationships and golden paths.",
+                        "direct:architect-platform-discovery")
                 .subroutine("repository-architecture", "Establish the system and component repository model.",
                         "direct:architect-repository-architecture")
+                .subroutine("design", "Revisit decisions and maintain the System design.", "direct:architect-focus-design")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
-                        "direct:architect-focus-integration")
+                        "direct:architect-review")
                 .subroutine("implementation", "Execute assigned architecture-heavy engineering work.",
                         "direct:architect-focus-implementation")
                 .defaultLane("high-pass")
@@ -46,54 +78,178 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
     @Override
     public void configure() {
+        from("direct:architect-platform-discovery")
+                .routeId("architect-platform-discovery")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Study the assigned Domain, %s, and its developer platform documentation at %s.
+                        Understand the architecture and the native interfaces relevant to this assignment.
+                        Keep authoritative references and useful findings for subsequent work.
+                        """.formatted(domain, platformDocumentation)))
+                .to("tack:act?id=architect-platform-discovery&toolProfile=" + DeveloperHubToolProfile.ID);
+
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Exact Kaneo workspace/project IDs and slug, authenticated user, Mattermost team/channel IDs, and Gitea
-                        system/component owner/repo pairs and readiness. Keep a selected ticket and title paired with
-                        its parent outcome and criteria. Preserve architecture decisions, PR scope, blockers and questions.
+                        For each new Epic in this project, check the journey against the existing contracts,
+                        service boundaries and deployed behavior. Reuse existing repositories, extending the
+                        reviewed API first when a new capability requires it. Start with open work. Keep assigned tickets, failed checks after merge, unresolved
+                        feedback and open System or Component PRs at the top with the next action for each.
+                        Replace stale conclusions on fresh evidence. Compress completed work to locators.
+                        Track contracts and Components separately. A client-only Component consumes an existing API.
+                        API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
+                        and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
+                        System wiring PR, build and running image). Track which prerequisite is missing first.
+                        Preserve Kaneo, Mattermost and SCM locators, review decisions and unfinished work.
                         """))
-                .to("tack:thought-enter?name=architect-root&maxTokens=450")
+                .to("tack:thought-enter?name=architect-root&maxTokens=1200")
+                .to("direct:architect-orientation")
                 .setProperty("decision.architect-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.architect-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:architect-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value Architect focus.
-                            - repository-architecture: repo structure or its validation path needs repair, or an interface
-                              contract needs reconciliation with a recorded PO decision.
-                            - reconcile: an ARCH task has a verified merge, its PR needs source changes, or new evidence
-                              shows a completed Story still lacks required behavior.
-                            - integration: any current-mission open PR can be safely merged, needs conflict recovery, or
-                              needs a small integration adjustment. Architect owns and drains the whole integration queue,
-                              including Architect-authored PRs. Safe integration work outranks new ARCH implementation work.
-                            - implementation: an assigned, classification-verified ARCH story or defect is actionable
-                              and no safe integration candidate is waiting.
-                            - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
-                            - complete: every required product Epic is accepted and done, the repository model is established, no
-                              ARCH-assigned engineering or integration remains, and no architecture blocker remains.
-                            - wait: the mission is not complete and none of the other focuses is useful now.
-                            Prefer concrete implementation/integration over passive review. Choose exactly one value.
-                            """))
-                    .to("tack:decide?id=architect-focus&choices=repository-architecture,reconcile,integration,implementation,coordination,complete,wait")
-                    .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
-                        .setHeader(TackHeaders.DECISION, body())
-                    .end()
-                    .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}")
-                .end()
+                    .to("direct:architect-operate")
                 .end()
                 .to("tack:thought-exit?name=architect-root");
 
+        from("direct:architect-operate")
+                .routeId("architect-operate")
+                .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
+                        Choose reconcile to check a reported mismatch with your own merged Story's criteria.
+                        Test work may delay closure, never the engineering check. Skip unchanged holds.
+                        Choose exactly one highest-value Architect focus.
+                        Treat comments as historical requests. If a release receipt or merged wiring
+                        already proves a Component exists, skip provisioning unless newer catalog
+                        evidence contradicts it. A failed check after merge
+                        needs a correction even on an accepted Epic. Choose implementation for your assigned
+                        correction or design for a handbook edit. An open System PR still needs integration
+                        even when every Component PR is closed. Never choose complete with either outstanding.
+                        Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
+                        providing Component, consumed refs and wiring. Start independent contracts while waiting.
+                        Work in order for each API you provision:
+                        0. Only a System exists? Choose platform to scaffold an API repository first.
+                        1. Generated API repo + open System API wiring = draft. Choose contract now to author
+                           specification.yaml. The initial commit is a placeholder even if visible in the catalog.
+                        2. Await DEV's independent Epic verdict on your current API head. REQUEST CHANGES
+                           means contract. Missing or outdated verdict means review other PRs, design or choose secondary.
+                           Only APPROVE on this head allows integration of the API then its System wiring.
+                        3. Choose publication after each new API wiring merge or when a required pin is missing.
+                           A docs, test or implementation merge alone needs no API publication check.
+                        4. With verified Registry pins supply each missing Component, including client-only.
+                        Recheck open mission PRs between stages. Integrate eligible work before advancing another stage.
+                        Start with the simplest boundaries that satisfy the mission. Separate ownership
+                        or extract services only for demonstrated needs. Preserve required deployment boundaries.
+                        - design: publish the design in the System. Correct stale architecture guidance
+                          here when raised by PO or QA, even without a Story or further code changes.
+                          Track your design PR through integration before finishing.
+                        - platform: submit one missing System or API draft. Every backend that exposes its own API
+                          needs its own draft, even a consumer of an existing provider.
+                        - task: reconcile an existing Scaffolder task by ID, including generated wiring.
+                        - refresh: a missing or contradicted repository map needs catalog discovery.
+                        - contract: author or correct one existing draft with PO decisions. Empty paths need authoring
+                          even when a generated System wiring PR is open. Keep that PR pending until API merge.
+                        - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
+                        - provider: submit one missing Component after verifying publication of every API it serves or
+                          calls. A client-only Component needs only its dependencies. A UI Story alone does not
+                          require another service. Serve the UI from its owning Component unless separately deployed.
+                          A wired starter needs Developer implementation. Continue the remaining topology.
+                        - repository-architecture, when offered: repo structure or its validation path needs repair,
+                          or an interface contract needs reconciliation with a recorded PO decision.
+                        - reconcile: your own in-review ticket has merged. Verify the live release
+                          and resolve it now. Other engineers keep their assignments.
+                        - integration: review, merge or recover a conflict. Name the repository
+                          and number. Ready integration outranks new implementation.
+                        - implementation: an assigned Story or Defect is actionable in its verified owning
+                          repository. This activity provides checkout, editing and PR submission even
+                          when your current review or planning tools are read-only. Build an assigned
+                          consumer against its published contract while DEV implements the provider. QA owns System tests. Do not create extra API
+                          endpoints to expose a contract already in the Registry for test discovery.
+                        - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
+                          Answer a blocked engineer even without an assigned task. If an existing provider's
+                          Service is known, confirm its address and leave client configuration with the client owner.
+                        - complete: require the Product Owner's recorded acceptance of every required Epic and
+                          closure of assigned work. While a provider Story or QA work is pending, stay available
+                          to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
+                        - secondary: check independent engineering work while awaiting external evidence.
+                        For a new software delivery mission, platform work can start while PM sets up the project.
+                        If only the generated API draft exists, choose contract before publication or provider.
+                        When a pending GitOps change has just been checked, choose another useful focus or choose secondary.
+                        Choose implementation only for a verified assigned Story or Defect with an identified owner
+                        repository and actionable scope. Choose exactly one value.
+                        """))
+                .to("tack:decide?id=architect-focus&lane=low-pass&choices="
+                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,"
+                        + "implementation,design,coordination,refresh,complete,secondary")
+                .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
+                    .setHeader(TackHeaders.DECISION, body())
+                .end()
+                .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}");
+
+        from("direct:architect-focus-refresh")
+                .routeId("architect-focus-refresh")
+                .to("direct:architect-orientation");
+
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read only enough fresh current-mission state to rank Architect focus. Reuse the verified
-                        agent-workspace repository map already in thought. Filter tasks by your Kaneo user ID in to-do,
-                        in-progress and in-review. Check verification gaps in repository architecture, assigned work needing
-                        reconciliation, open PRs across known mission repos, QA runtime readiness blockers, and actionable Defects before Stories.
-                        Check targeted conversation for disputed completion or a PO decision affecting an interface
-                        contract. Integration candidates outrank new implementation. Report exact locators without mutation.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        On first entry look up kind System by the exact lowercase product name from the
+                        mission. If absent, stop here and report the missing System for platform work.
+                        A previous project with identical requirements is still a different System.
+                        Otherwise find open PRs, including implementation and System changes.
+                        For a new team PR, stop at the list result. Hand owner, repo, number and title
+                        to integration immediately. It resolves the SHA and checks the diff, status,
+                        reviews, comments, target and mergeability. Do not pre-review here.
+                        Your assignment queue alone cannot establish whether a team PR needs integration.
+                        Retain each catalog ref paired with the complete source URL from its annotation.
+                        For list_pull_requests copy the repository segment verbatim, including repeated
+                        suffixes. Discard a failed alias. For an unchanged hold check only its prerequisite.
+                        When no PR needs review, find your assignments with whoami and assigneeId.
+                        For your own in-review work report the exact user criterion, last observed result,
+                        and what you have personally verified on this build. Keep pending QA automation
+                        separate. Leave release checks to reconciliation. For a provisioning gap
+                        identify the next draft, authored review, wiring, publication or Component.
+                        For your own API PR, use pull_request_read method=get to verify the current
+                        head. Read list_task_comments on the known Epic and compare the verdict SHA. Route
+                        an approved head to integration immediately, even if another provider is building.
+                        For pending API publication, use tekton.dev/v1 PipelineRun and TaskRun only in
+                        the verified System build namespace. Do not search infrastructure namespaces.
+                        Use its TaskRun for a missing source revision. Return the publication status and evidence
+                        after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
+                        the exact namespace for the next check. For pending System activation, check the generated PR in the
+                        Domain repository. For pending API or Component wiring, check the System repository.
+                        Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
+                        decision affecting the interface when they could change the next action. Report exact locators.
                         """))
-                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
+
+        from("direct:architect-focus-design")
+                .routeId("architect-focus-design")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Work in the System repository only. Check docs/architecture.md and any open
+                        design PR first. Leave Component edits to assigned implementation. Skip unchanged design.
+                        Open or update a System PR for a missing page or material new findings. Capture the
+                        currently verified topology, a request from client to provider, ownership and
+                        failure paths, tradeoffs and how the contract evolves. Use the known contract and
+                        wiring. Keep research bounded. Integrate your own page via normal review.
+                        Include concise maintainer instructions for the actual build, deployment, recovery
+                        and testing paths. Link the integrated System tests and verify references.
+                        Consider reliability, operability and latency. Explain failure recovery, compatibility
+                        and migration for real state or interface changes. Be explicit about unhandled
+                        failures. Run a small local experiment when it can resolve a material uncertainty.
+                        Revisit decisions after reviews, implementation and exploratory testing. Keep
+                        technical follow-up out of docs. Return specific risks and coaching for the team.
+                        """))
+                .to("tack:act?id=architect-design&toolProfile=" + ProjectDocumentationToolProfile.ID)
+                .filter(exchangeProperty("act.architect-design.outcome").in("SUCCEEDED", "PARTIAL"))
+                    .to("direct:architect-design-followup")
+                .end();
+
+        from("direct:architect-design-followup")
+                .routeId("architect-design-followup")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        For new findings only, record technical backlog on the related Kaneo Epic with
+                        risk, affected behavior, observable completion criterion and priority recommendation.
+                        Check existing work first. PM decomposes Stories. Ask PO about uncertain quality
+                        requirements. Skip the comment if no new finding needs work.
+                        """))
+                .to("tack:act?id=architect-design-followup&toolProfile=" + EngineeringWorkToolProfile.ID);
 
         from("direct:architect-focus-repository-architecture")
                 .routeId("architect-focus-repository-architecture")
@@ -107,40 +263,233 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         If reconciling a recorded PO decision, update the affected interface contract in its existing repo,
                         link the Epic decision and report the impact on open PRs. Leave unresolved product intent to PO.
-                        Otherwise make one concrete repository-architecture advance. Use gitea.create_repo and organization agent-workspace
-                        when provisioning is required. Reuse current mission repositories under agent-workspace when their
-                        responsibility is already clear. Otherwise provision only what the architecture requires:
-                        exactly one system repository and the justified component repository set. Establish the system
-                        repository baseline with README.md, gitops/README.md, docs/architecture.md, and
-                        tests/system/README.md so GitOps, system documentation, and behavioral-test ownership are explicit.
-                        Own a runnable integrated validation path in the system repo. Document executable start, readiness,
-                        test and stop commands, component revisions, configuration and dependencies in tests/system/README.md.
-                        Use a sandbox-local runtime where appropriate. Verify startup and a minimal behavior check when
-                        integrated behavior exists. Repair concrete QA runtime blockers within existing scope.
-                        Document the component repository map and boundaries in system docs. Initialize component repos
-                        with a minimal README/buildable baseline appropriate to the architecture, not speculative features.
-                        Prefer <anchor>-service for deployable components that implement/expose APIs. Reserve <anchor>-api
-                        for repositories whose primary responsibility is an API specification/contract such as OpenAPI or
-                        AsyncAPI, so runtime services do not collide with future API-spec golden paths.
+                        Use the catalog System and its Component and API relationships to locate repositories.
+                        Add the exact scaffolded component repository and contract version to task coordination.
+                        Review generated System and Domain desired state as their maintainer.
+                        The System, OpenAPI Specification and Component golden paths own repository provisioning.
+                        Record a provisioning blocker if those operations are unavailable. Use the System repository
+                        for design references. Keep source changes in the platform or assigned implementation activity.
+                        Verify the baseline and record missing contracts, builds, deployments or QA evidence separately.
+                        Prefer an executable validation path that identifies each component revision and dependency.
                         Do not create a separate docs or QA repository. Avoid duplicate/near-duplicate repositories.
                         """))
-                .to("tack:act?id=architect-repository-step&toolProfile="
-                        + ArchitectSourceControlWriteToolProfile.ID)
+                .to("tack:act?id=architect-repository-step&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-repository-architecture-focus");
 
+        from("direct:architect-focus-platform")
+                .routeId("architect-focus-platform")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        In Domain %s identify one System for the whole product. Map each API to the Component
+                        that serves it. List callers separately. A client-only Component needs no draft. Use short unique lowercase names
+                        derived from the product name in this mission's goal. For a new product use that
+                        lowercase name for systemName. Start by querying that exact System by name.
+                        Other Systems with similar goals belong to different teams. Do not adopt, modify
+                        or recreate them. If absent, check this product's own repository and activation.
+                        Check the exact catalog entity, System PRs and existing repository before creation.
+                        A pending task, existing repo or PR calls for reconciliation. Never repeat a submission
+                        against unchanged state. If absent, fetch metadata and execute ONE native template:
+                        system-golden-path first, then openapi-specification-golden-path for a missing API under the
+                        activated System. Leave specificationFile unset. Keep the combined service and namespace
+                        webhook DNS label within 63 characters. Guidance: %s.
+                        Stop on submission. Return the exact taskId, template, target and expected repository.
+                        The next activity reads outcomes and handles wiring. No sleeping or polling here.
+                        """.formatted(domain, platformDocumentation)))
+                .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .to("direct:architect-after-submission");
+
+        from("direct:architect-after-submission")
+                .routeId("architect-after-submission")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Does this submission have a verified task ID for the intended resource to observe now?
+                        A plan, metadata, or an older task for another target does not count.
+                        """))
+                .to("tack:decide?id=architect-task-submitted&lane=low-pass")
+                .filter(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("yes"))
+                    .to("direct:architect-observe-submission")
+                .end();
+
+        from("direct:architect-observe-submission")
+                .routeId("architect-observe-submission")
+                .delay(8000)
+                .to("direct:architect-focus-task");
+
+        from("direct:architect-focus-task")
+                .routeId("architect-focus-task")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Resolve one submitted task using get-scaffolder-task-logs. Copy the UUID from the verified
+                        execute-template taskId. A bracketed reference number is a local index. Never send it
+                        or guess an ID. A failed log read does not establish submission failure. Inspect
+                        the LAST completion event message and failed step. A task ID only acknowledges submission.
+                        Pending: retain ID and next check, yield. Failed: record exact step, reason, repo/branches
+                        and residual resources. Report once in the verified mission channel. An empty repo after
+                        publish failure needs platform recovery. Never bootstrap it manually or retry unchanged.
+                        If a failed task left only an unused empty repo, preserve it. Select a distinct unused
+                        short name for that same missing responsibility on the next platform/provider pass only
+                        after checking failed events, no branch or PR, no catalog entity or System wiring. Escalate
+                        ambiguous ownership or residual wiring to the Director. Keep independent work moving.
+                        Completed: verify generated repo, catalog metadata and actual generated PR. System activation
+                        lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
+                        merge that activation. Share the exact System repository in this mission's channel
+                        for QA staffing and documentation. An API task creates a draft. Report next focus contract with its repository,
+                        leave its System PR open until reviewed contract merge. For Component wiring confirm its
+                        provided API (if any) and consumed versions in the generated source. Merge when safe and
+                        report exact implementation repo and pins to PM/DEV. Exit after one check if pending.
+                        """))
+                .to("tack:act?id=architect-task&toolProfile=" + DeveloperHubToolProfile.TASK);
+
+        from("direct:architect-focus-contract")
+                .routeId("architect-focus-contract")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Locate ONE target API in this mission's activated System before authoring.
+                        Verify the API's catalog descriptor with get_file_contents on the generated repository.
+                        Match the System, API and source owner. Report the exact repository, ref, draft path
+                        and open wiring PR or existing wiring. An existing published API can be extended.
+                        System activation alone creates no API. For a missing draft check pending tasks,
+                        catalog and System PRs first. If absent, fetch metadata and execute only
+                        openapi-specification-golden-path under that System without specificationFile.
+                        Stop at submission and return its taskId. Pending or mismatched evidence is
+                        incomplete. Do not read other Systems for examples or bootstrap a repository.
+                        """))
+                .to("tack:act?id=architect-api-target&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Choose observe for a newly submitted API task with a verified task ID.
+                        Choose author only for the verified API repository with a matching descriptor,
+                        System, branch, and draft path and a required specification change.
+                        Choose hold for an uncertain owner, pending provisioning or no change.
+                        """))
+                .to("tack:decide?id=architect-target&lane=low-pass&choices=observe,author,hold")
+                .to("direct:architect-after-target");
+
+        from("direct:architect-after-target")
+                .routeId("architect-after-target")
+                .choice()
+                    .when(exchangeProperty("decision.architect-target.result").isEqualTo("observe"))
+                    .to("direct:architect-observe-submission")
+                .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
+                    .to("direct:architect-author-contract")
+                .end();
+
+        from("direct:architect-author-contract")
+                .routeId("architect-author-contract")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Work only on the verified API target. If the descriptor or ownership does not match,
+                        return to platform without writes. Read the product-ready Epic including identity,
+                        authorization and state transitions before authoring. Ask PO about unresolved behavior.
+                        Read dependent API schemas and align IDs. Walk each actor from entry to completion
+                        and recovery. Which operation supplies every view field and authority? Distinguish
+                        what each caller receives from what the view renders. Shared entry information
+                        alone cannot establish a privileged role. Raise conflicting rules with PO.
+                        Protect changes with current
+                        resource identity or version atomically, including stale retries after replacement.
+                        Define all browser-facing operations the product needs. Prefer simple JSON and explicit
+                        error bodies. Author specification.yaml on a Git branch with unique operationIds, required
+                        requests, responses and valid examples. Omit servers until a serving Route is known.
+                        An EventListener or webhook URL receives build events and cannot serve this API.
+                        Use sandbox_exec for git and validation.
+                        %s
+                        Read git rev-parse HEAD and label lint output with the real head after commit. Push the
+                        branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
+                        warning counts and head copied from output. Re-read the PR and correct mismatches before
+                        requesting DEV review on the Epic. If DEV is deferred, announce the exact
+                        reviewable PR and Epic to the Director for staffing. Preserve the exact PR and head. Stop before integration.
+                        """.formatted(contractPreflight)))
+                .choice()
+                    .when(exchangeProperty("act.architect-contract.interrupted").isEqualTo(true))
+                        .setHeader(TackHeaders.PROMPT, simple("""
+                                Resume the interrupted contract. Inspect branch, diff and existing PR first.
+                                Preserve completed writes. Work in small edits, starting with a usable operation.
+                                Validate the complete document before requesting review.
+                                ${header.TackPrompt}
+                                """))
+                        .to("tack:act?id=architect-contract&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                    .otherwise()
+                        .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
+                .end()
+                .to("direct:architect-after-contract");
+
+        from("direct:architect-after-contract")
+                .routeId("architect-after-contract")
+                .filter(exchangeProperty("act.architect-contract.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:architect-contract-feedback")
+                .end();
+
+        from("direct:architect-contract-feedback")
+                .routeId("architect-contract-feedback")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the Developer's independent review before selecting more work. Read the open API
+                        PR head and list_task_comments on its Kaneo Epic once. Report the exact head, reviewer,
+                        comment ID and verdict. REQUEST CHANGES goes back to contract. No matching verdict
+                        means leave both PRs pending while you review independent work or document the design.
+                        Only an explicit Developer APPROVE for the current head makes this API eligible.
+                        """))
+                .to("tack:act?id=architect-contract-feedback&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+
+        from("direct:architect-focus-publication")
+                .routeId("architect-focus-publication")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Read-only verification. Check the API PR first. An open authored PR ends this
+                        check immediately. Report its head and missing review or integration. An empty
+                        draft needs contract work. Open System wiring needs integration after API merge.
+                        Never use the shell to change Git or call the SCM write API here. Only integration
+                        merges PRs. Only the Registry comparison below needs a shell.
+                        Find the next missing provider in this System. Check actual kind: Component entities and
+                        System Component wiring. Skip established providers. If all exist, return their service
+                        repositories and open PRs immediately. Never count an API repo as a Component.
+                        For missing Components with merged API wiring, verify the needed API publications now.
+                        Use tekton.dev/v1 PipelineRun and TaskRun in the System development namespace only.
+                        Never sleep in the sandbox or poll within this activity. Confirm Spectral,
+                        Registry publication and Microcks import. Pending: return run name and resume after wait.
+                        Failed: return exact failure. Only after success use sandbox_exec for publication proof.
+                        Read schema-registry-group-id and schema-registry-artifact-id in each API catalog-info.yaml.
+                        Use the platform Apicurio Route (from TechDocs or pipeline) with curl -fsS on
+                        /apis/registry/v3/groups/{group}/artifacts/{artifact}/versions/{clone COMMIT}/content. Compare
+                        bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
+                        Return each exact API ref, repository, PR, clone COMMIT, published version and comparison
+                        together. For each missing backend list OWN and consumed pins separately. Stop there.
+                        """))
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
+
+        from("direct:architect-focus-provider")
+                .routeId("architect-focus-provider")
+                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        One Component submission and its outcome. Keep the API refs, clone commits and the
+                        exact taskId from execute-template through the task check. Report the repository
+                        and wiring or the failed step and changed prerequisite.
+                        """))
+                .to("tack:thought-enter?name=architect-component&maxTokens=850")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Submit ONE missing native Component. A successful Registry check is necessary for each pin.
+                        First supply the standalone provider, then the consumer on the next pass. A pending Story
+                        or absent DEV PR is expected. Read the verified System, exact API entities and template
+                        metadata. Confirm the service boundary, any API it owns and the APIs it calls.
+                        Require separate verified publication receipts for every API. If missing, return the missing
+                        API and next stage without submitting anything. A backend owning requests provides its own
+                        requests contract and consumes the inventory contract. Never reverse or duplicate those roles.
+                        Check catalog, repository and pending System wiring first. Reuse existing work.
+                        Submit component-golden-path with componentName, description, systemRef,
+                        implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
+                        A provider sets implementsApi=true, apiRef and providedApiVersion for its own contract.
+                        A client-only Component sets implementsApi=false and omits both top-level API fields.
+                        In either case list only the APIs it calls in consumedApis, with
+                        entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
+                        Immediately before submission read the successful publication clone TaskRun (tekton.dev/v1)
+                        for each API in the development namespace. Copy its full COMMIT directly from results.
+                        A teammate message or remembered SHA may have a transcription error. If a version failed
+                        retrieval, compare it to the actual result before retrying. Leave consumedApis empty
+                        when there are no dependencies.
+                        Return taskId, Component, provided and consumed refs and versions. Stop on submission.
+                        """))
+                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
+                .to("direct:architect-after-submission")
+                .to("tack:thought-exit?name=architect-component");
+
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one ARCH-assigned Story or Defect using its exact Gitea PR. Leave an open PR awaiting
-                        merge in-review. Concrete feedback requiring implementation or unmerged closure returns the task
-                        to in-progress. Before closing a Story after merge, read its current acceptance criteria and match
-                        each to integrated behavior and relevant checks. Keep or return incomplete Stories to in-progress
-                        with the exact gap. Return a merged Defect to in-progress for QA retest. Record exact merge/validation
-                        evidence, and leave successful Defect closure to QA.
-                        """))
-                .to("tack:act?id=architect-story-reconcile&toolProfile=" + EngineeringWorkToolProfile.ID)
-                .to("direct:architect-awareness");
+                .to("direct:engineering-reconcile-assignment")
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isNotEqualTo("NOOP"))
+                    .to("direct:architect-awareness")
+                .end();
 
         from("direct:architect-focus-implementation")
                 .routeId("architect-focus-implementation")
@@ -150,43 +499,49 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-implementation-focus&maxTokens=500")
                 .to("direct:architect-implementation")
-                .to("direct:architect-awareness")
                 .to("tack:thought-exit?name=architect-implementation-focus");
 
         from("direct:architect-implementation")
                 .routeId("architect-implementation")
-                .setProperty("decision.architect-has-work.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use your authenticated Kaneo user ID to list assigned in-progress and to-do tasks. Prioritize
                         actionable Defects before Stories, and in-progress before to-do within each kind. Skip in-review,
                         integration-only waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
                         and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
-                        done incoming prerequisites. The first executable assigned Story can start under a
-                        to-do Epic. Claim one eligible to-do task with the dedicated status tool.
+                        done incoming prerequisites. Claim one eligible architecture task with the dedicated status tool.
+                        A runtime behavior ticket pointing to the API publication repository needs a corrected assignment.
+                        Report that mismatch for PM and leave the task unclaimed. The first executable assigned Story can
+                        start under a to-do Epic.
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one valid ARCH-assigned engineering unit now selected in-progress with enough context to
-                        implement? Answer yes or no.
+                        Choose implementation for a valid assigned in-progress ticket with a known
+                        repository and a required file change. Choose investigation if verified findings
+                        alone satisfy the selected task. Choose none for missing scope or ownership.
                         """))
-                .to("tack:decide?id=architect-has-work")
-                .choice()
-                    .when(exchangeProperty("decision.architect-has-work.result").isEqualTo("yes"))
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Choose investigation for a selected Story explicitly asking a bounded technical or
-                                topology question. Choose implementation for source delivery or defect repair.
-                                """))
-                        .to("tack:decide?id=architect-work-kind&choices=investigation,implementation")
-                        .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Record exact owner/repo/PR, head and criteria demonstrated or still open on the selected task.
-                                Move it to in-review when the open PR matches its stated task scope and has relevant validation.
-                                Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
-                                Reconcile after merge in the separate focus.
-                                For an investigation, record verified findings for PM. A Story whose sole evidence
-                                objective is fulfilled can be done without a PR.
-                                """))
-                        .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
+                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
+                .filter(exchangeProperty("decision.architect-work-kind.result").isNotEqualTo("none"))
+                    // This assignment may stop before packaging or be an investigation.
+                    .removeProperty("act.architect-package.outcome")
+                    .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Leave closed, archived or reassigned tasks unchanged. For current work
+                            record exact owner/repo/PR, head and criteria demonstrated or still open.
+                            Move it to in-review when the open PR matches its stated task scope and has relevant validation.
+                            Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
+                            Leave System regression work to QA. Reconcile after merge in the separate focus.
+                            For an investigation, record verified findings for PM. A Story whose sole evidence
+                            objective is fulfilled can be done without a PR.
+                            """))
+                    .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
+                    .filter(and(
+                            and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
+                                    exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)),
+                            and(exchangeProperty("act.architect-work-evidence.outcome").isEqualTo("SUCCEEDED"),
+                                    exchangeProperty("act.architect-work-evidence.interrupted").isNotEqualTo(true))))
+                        .to("direct:architect-review")
+                    .end()
+                    .to("direct:architect-awareness")
                 .end();
 
         from("direct:architect-work-investigation")
@@ -201,76 +556,157 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-work-implementation")
                 .routeId("architect-work-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
-                        against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
-                        Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
-                        compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
-                        head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
+                        Work only on the selected ticket. Verify its criteria, ownership, current checkout,
+                        branch and unfinished work. Keep the pinned contract and generated delivery setup.
+                        For a client, first check its running entry point if deployed. If the page is
+                        broken, make that one failure your entire change. Exercise the real entry point
+                        against a local provider fixture and assert the rendered result. Hand off that
+                        repair before adding another interaction. Otherwise implement one testable behavior.
+                        Run a focused check and fix the first failure. Preserve your edits in the checkout.
+                        Return the exact path, branch, edits, test result and remaining gap. Leave full
+                        validation, commit and PR to the next activities.
                         """))
-                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
+                .to("direct:architect-edit")
+                .filter(exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Resume the same edits. Inspect the existing branch, diff and last check before
+                            acting. Verify uncertain writes. Reproduce one failure in a focused test.
+                            Make a source edit and rerun that test. If the probe cannot discriminate
+                            between causes, state the missing observation and stop. Skip further library
+                            searches and decompilation. Hand off a runnable slice for verification.
+                            """))
+                    .to("direct:architect-edit")
+                .end()
+                .to("direct:architect-after-edit");
+
+        from("direct:architect-edit")
+                .routeId("architect-edit")
+                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
+
+        from("direct:architect-after-edit")
+                .routeId("architect-after-edit")
+                .filter(and(exchangeProperty("act.architect-implementation-step.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-implementation-step.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:architect-verify")
+                    .filter(and(exchangeProperty("act.architect-validation-step.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.architect-validation-step.interrupted").isNotEqualTo(true)))
+                        .to("direct:architect-package")
+                    .end()
+                .end();
+
+        from("direct:architect-verify")
+                .routeId("architect-verify")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the exact branch/head and Gitea PR state. Compare the diff and checks that actually ran with
-                        the selected ticket's criteria, naming any mismatch or remaining gap.
+                        Recheck the live assignment before validation. Inspect status and the last
+                        command first. Fix the concrete failure or missing assertion, then check the
+                        affected behavior. For a UI exercise rendered interactions and the actual proxy
+                        request including credentials and query parameters with an isolated fixture.
+                        Report the runtime client URL and the actual provider Service and port. Repair a
+                        mismatch before committing. Keep fixture settings confined to tests.
+                        For Maven run clean verify. For a guide check its references. Commit only validated
+                        edits locally. Return commit, diff scope, counts and gaps. Report success only for
+                        the validated local change. Do not push here.
                         """))
-                .to("tack:act?id=architect-validation-step&toolProfile=" + SourceControlToolProfile.ID);
+                .to("tack:act?id=architect-validation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
+
+        from("direct:architect-package")
+                .routeId("architect-package")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Reread the live task. Match the validated commit and diff to its assignment, branch and clean
+                        checkout. With gaps, unverified changes or a changed head stop and report the issue.
+                        Otherwise push this commit and open or update the existing upstream PR. Verify the
+                        actual head and base. Record ticket, covered behavior and test receipt. Do not merge.
+                        """))
+                .to("tack:act?id=architect-package&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
 
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
+                // A PR write can be a comment, docs or tests. Only the next focus knows
+                // whether a reviewed API and its wiring are both on the default branch.
+                .to("direct:architect-review");
+
+        from("direct:architect-review")
+                .routeId("architect-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Drain the current integration queue. Preserve exact selected Gitea owner/repo/PR, linked Kaneo
+                        Review critical behavior end to end. For UI changes inspect what the actual client
+                        receives, including bundled data. For test changes compare assertions with their
+                        stated coverage. Request a specific correction if a prohibited outcome would pass.
+                        Resolve one review and its related wiring. Preserve exact selected SCM owner/repo/PR, linked Kaneo
                         work, head/base, mergeability, validation evidence, and any concrete blocker across selection,
                         conflict recovery, and final merge. Exact locators are the most important memory in this scope.
                         """))
-                .to("tack:thought-enter?name=architect-integration-focus&maxTokens=550")
-                .to("direct:architect-integration-focus")
-                .to("direct:architect-awareness")
+                .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
+                .to("direct:architect-integration")
                 .to("tack:thought-exit?name=architect-integration-focus");
-
-        from("direct:architect-integration-focus")
-                .routeId("architect-integration-focus")
-                .setProperty("architectIntegrationIterations", constant(0))
-                .loopDoWhile(and(exchangeProperty("architectIntegrationIterations").isLessThan(4),
-                        or(exchangeProperty("architectIntegrationIterations").isEqualTo(0),
-                            or(exchangeProperty("act.architect-integration-batch.durableProgress").isEqualTo(true),
-                               exchangeProperty("act.architect-conflict-recovery.durableProgress").isEqualTo(true)))))
-                    .setProperty("architectIntegrationIterations",
-                            simple("${exchangeProperty.architectIntegrationIterations}++", Integer.class))
-                    .to("direct:architect-integration")
-                .end();
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
                 .setProperty("decision.architect-needs-conflict-recovery.result", constant("no"))
-                .setProperty("act.architect-integration-batch.durableProgress", constant(false))
-                .setProperty("act.architect-conflict-recovery.durableProgress", constant(false))
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Drain the current open integration queue across the known current-mission repositories in this act.
-                        Include DEV-, QA-, and Architect-authored PRs. Process oldest safe PRs first, but never let an unsafe,
-                        conflicted, stale, or ambiguous PR block independent safe PRs behind it.
+                        First match the target to the exact System named in the mission. Check the
+                        catalog-info.yaml name for a System, spec.system for a Component or API, or the
+                        activation path for a Domain PR. A mismatch ends this review without writes.
+                        Review one actionable PR. Recheck the selected PR first. If already closed, or a prior
+                        hold still stands, leave it alone. This activity has merge tools even when observation
+                        reported no write access. Check related System API wiring immediately after API merge.
+                        When a different repo is blocked, handle independent ready PRs first.
+                        Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
+                        repository and environment a generated change affects before merging. A PR that first adds a
+                        deployable Component must come from its Component golden path and use its published, authored contract.
+                        Hold handwritten provisioning substitutes and record the missing platform prerequisite.
+                        Check that the receiving repository owns the changed behavior. Redirect application code
+                        submitted to a contract or configuration repository to its owning Component.
+                        A client-only Component consumes the published API without providing its own. Review the oldest
+                        safe PRs first and keep independent changes moving when another PR needs work.
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. A combined pending status with zero checks means no checks
-                        were reported. Apply actual CI and approval requirements and let Gitea enforce repository policy.
-                        If eligible, merge now, including Architect-authored PRs. Verify the merge and preserve its exact
+                        and applicable repository requirements. Return withdrawn work to its author without
+                        merging. For a behavior change compare the proposed
+                        response and state change to the pinned operation, including rejection cases.
+                        A defect report cannot amend a published contract. Check media types and closed schemas. A default test that
+                        calls another service on localhost must start its own fixture for the clean build pod.
+                        For a client verify the runtime target at this head, even when the default host
+                        is unchanged in the diff. Return a confirmed mismatch to the client owner.
+                        Coach the author on material design or test gaps and identify follow-up for design.
+                        Review System docs for accuracy and working links. Merge useful QA foundations
+                        in the System before implementation with offline checks. Do not require the future
+                        deployed behavior for that PR. QA contributes tests only to System. Review
+                        concurrency claims against actual execution: synchronous curl calls
+                        in Promise.all are serial. Merge valid coverage before Test closure. Other Tests awaiting
+                        another Component are independent of this PR.
+                        Apply actual CI and approval requirements and let the repository host
+                        enforce repository policy.
+                        For your own API, use the independent Epic review procedure in the tool guidance.
+                        Confirm the local Spectral receipt for this head. Incorrect counts require correction
+                        in contract work. Warnings alone do not block.
+                        After merge confirm main contains the authored paths, then merge the matching System
+                        API wiring PR. Publication waits for wiring. Never wait for publication before wiring.
+                        Own integration for your own Component PRs too. Check actual required approvals.
+                        QA owns System regression coverage. A pending System test alone need not block
+                        a Component fix. Inspect diff and test evidence. CI with zero checks
+                        proves nothing. When no check is required, do not wait for a post-merge build. If eligible,
+                        merge now. Use a head precondition where supported. Verify the merge and preserve its exact
                         commit and any unfulfilled criteria for the lifecycle owner.
-                        Continue to the next candidate in the same act. For another PR in the same repository, refresh
-                        its PR/base state before deciding. QA test-code PRs in the system repository are first-class.
+                        Re-read the merged PR. Distinguish the original head, any updated head and merge_commit_sha.
+                        Return the exact merge and next PR. API wiring triggers publication checks. Hand off to DEV
+                        only after the distinct Component task creates a service repository and wiring merges.
 
                         Skip unsafe candidates and record concise blocker evidence. If one remaining candidate needs a
                         concrete source-level conflict recovery or small integration patch that does not require product
                         judgment, preserve its exact owner/repo/PR locator for the follow-up recovery decision. Do not
                         require a Kaneo in-review transition, Director approval, QA "green", review-ready phrases,
-                        or chat handoffs. If a merge is rejected, record the exact repository rejection. Continue until no
-                        immediately safe candidate remains or the tool budget is reached.
+                        or chat handoffs. If a merge is rejected, record the exact repository rejection. Exit after this review.
                         """))
                 .to("tack:act?id=architect-integration-batch&toolProfile=" + IntegrationToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Did the batch leave a current PR with a concrete source-level conflict or small integration patch
-                        that Architect can safely repair without a product/QA judgment? Answer yes only when the batch
-                        preserved an exact owner/repo/PR locator and concrete recovery evidence.
-                        """))
-                .to("tack:decide?id=architect-needs-conflict-recovery")
+                .filter(exchangeProperty("act.architect-integration-batch.outcome").isNotEqualTo("NOOP"))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Did the batch leave a current PR with a concrete source-level conflict or small integration patch
+                            that Architect can safely repair without a product/QA judgment? Answer yes only when the batch
+                            preserved an exact owner/repo/PR locator and concrete recovery evidence.
+                            """))
+                    .to("tack:decide?id=architect-needs-conflict-recovery")
+                .end()
                 .choice()
                     .when(exchangeProperty("decision.architect-needs-conflict-recovery.result").isEqualTo("yes"))
                         .setHeader(TackHeaders.PROMPT, constant("""
@@ -294,6 +730,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the current-mission shared channel for ordinary team coordination. Send/reply once only when
                         repository architecture, integration result, conflict, product question, QA finding, or DEV unblock
                         will help another routine act sooner. Route unresolved intended behavior to PO with technical evidence.
+                        An API repository cannot receive provider code. If a Component is missing, take ownership of
+                        provisioning it through publication and provider next. Never declare an API merge alone ready.
                         Chat is awareness only and never establishes merge authority
                         or an approval gate. Missing channel access is onboarding work, not a reason
                         to use a DM. Avoid generic status.
@@ -302,10 +740,61 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-complete")
                 .routeId("architect-focus-complete")
-                .setProperty("decision.architect-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:architect-focus-secondary")
+                    .otherwise()
+                        .setProperty("decision.architect-mission-complete.result", constant("yes"))
+                .end();
+
+        from("direct:architect-focus-secondary")
+                .routeId("architect-focus-secondary")
+                .choice()
+                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
+                            && (exchange.getProperty("act.architect-design.outcome") == null
+                                || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
+                                || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
+                        .to("direct:architect-focus-design")
+                        // Return to focus immediately after new work. Otherwise consider independent work.
+                        .filter(exchangeProperty("act.architect-design.durableProgress").isNotEqualTo(true))
+                            .to("direct:architect-consider-work")
+                        .endChoice()
+                    .otherwise()
+                        .to("direct:architect-consider-work")
+                .end();
+
+        from("direct:architect-consider-work")
+                .routeId("architect-consider-work")
+                .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
+                        Look for a contribution independent of the reported blocker.
+                        - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
+                        - implementation: assigned to-do or in-progress work.
+                        - design: update a missing or stale maintainer guide, test a concrete assumption
+                          or turn a newly identified recovery risk into a technical recommendation.
+                        - coordination: an engineer needs a concrete answer.
+                        - wait: only external dependencies remain. Name one and what will change.
+                        Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
+                        """))
+                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,wait")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
-                .delay(120000);
+                .delay(120000)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check open PRs in the known System, contract and Component repositories.
+                        Include documentation and tests. Stop at the first reviewable change.
+                        Return owner, repo, number and title. Leave disposition to integration.
+                        On a held contract compare only the current head and Developer verdict.
+                        Otherwise check your assigned queue. For a merged Story check the latest
+                        feedback on that ticket. Compare the user criterion with actual behavior.
+                        Separate test automation. A new user failure may contradict
+                        earlier results. Give observations, leaving diagnosis and release checks to
+                        reconciliation. For outstanding provisioning return the pending task, wiring
+                        or publication reference. Skip deployment history and unchanged chat.
+                        """))
+                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
     }
 }
