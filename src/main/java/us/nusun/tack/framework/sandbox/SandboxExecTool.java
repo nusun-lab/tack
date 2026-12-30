@@ -4,6 +4,7 @@ import static us.nusun.tack.framework.logging.LogTokens.abbreviateToolValue;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.persona.Persona;
 
@@ -21,7 +22,7 @@ public final class SandboxExecTool {
         this.logTokens = logTokens;
     }
 
-    @Tool("Execute a shell command in this persona's persistent OpenShell sandbox. Use it for git operations, repository inspection and edits, builds, tests, and other development work. The sandbox persists across AgentRuns for this persona within the mission.")
+    @Tool("Execute a shell command in this persona's persistent OpenShell sandbox. Git authentication and commit identity are already configured for this persona. Use ordinary Git commands and preserve that identity. If it fails, inspect the configuration and report the discrepancy. Use it for git operations, repository inspection and edits, builds, tests, and other development work. The sandbox persists across AgentRuns for this persona within the mission.")
     public OpenShellGrpcClient.SandboxExecResult sandbox_exec(
             @P("Command for /bin/sh -lc with pipefail where supported. For build or test evidence preserve the command's exit status, including when filtering output.") String command,
             @P("Working directory inside the sandbox. Use /sandbox until a repository has been cloned, then use the repository directory.") String workdir) {

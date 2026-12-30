@@ -14,11 +14,17 @@ public record Persona(
         String label,
         String color,
         boolean agentRunStartAssignable,
+        boolean sandboxRequired,
         Map<String, ExternalIdentity> identities
 ) {
     public Persona {
         traits = traits == null ? List.of() : List.copyOf(traits);
         identities = identities == null ? Map.of() : Map.copyOf(identities);
+    }
+
+    public Persona(String id, String name, String email, String description, List<String> traits, String label,
+                   String color, boolean agentRunStartAssignable, Map<String, ExternalIdentity> identities) {
+        this(id, name, email, description, traits, label, color, agentRunStartAssignable, true, identities);
     }
 
     public ExternalIdentity identityFor(String platform) {
@@ -38,6 +44,7 @@ public record Persona(
         private String label;
         private String color;
         private boolean agentRunStartAssignable = true;
+        private boolean sandboxRequired = true;
         private final Map<String, ExternalIdentity> identities = new LinkedHashMap<>();
 
         private Builder(String id) {
@@ -55,6 +62,8 @@ public record Persona(
             this.agentRunStartAssignable = agentRunStartAssignable;
             return this;
         }
+
+        public Builder withoutSandbox() { this.sandboxRequired = false; return this; }
         public Builder identity(String platform, String token) {
             this.identities.put(platform, new ExternalIdentity(platform, token, null));
             return this;
@@ -66,7 +75,8 @@ public record Persona(
         }
 
         public Persona build() {
-            return new Persona(id, name, email, description, traits, label, color, agentRunStartAssignable, identities);
+            return new Persona(id, name, email, description, traits, label, color, agentRunStartAssignable,
+                    sandboxRequired, identities);
         }
     }
 }
