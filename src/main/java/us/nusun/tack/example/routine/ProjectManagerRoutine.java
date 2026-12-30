@@ -236,6 +236,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-focus-defect-flow")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Route one unassigned to-do Defect with verified PO validation, Epic relation and repair priority.
+                        If only a report exists, request QA reproduction once and stop. Never route an unfiled issue.
                         Assign the persistent DEV identity for component work or ARCH for system, integration, or cross-cutting work.
                         Leave it to-do for the engineer to claim. Deferred planned Defects stay with PO.
                         For a newly merged fix, surface exact evidence to the repair engineer and QA. The repair engineer

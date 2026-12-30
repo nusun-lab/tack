@@ -507,11 +507,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                 .setHeader(TackHeaders.PROMPT, constant("""
                                         Leave closed, archived or reassigned tasks unchanged. For current work
                                         record exact owner/repo/PR, head, criteria demonstrated and gaps.
-                                        Move it to in-review when the open PR matches its task scope and has relevant validation.
-                                        Record a mismatch with the PR, required behavior and actual diff. Keep the Story in-progress
-                                        and surface it to Architect and PM. After integration, close a Story only with evidence for
-                                        every acceptance criterion. Cite access failures only from the source pass's actual rejection.
-                                        QA owns Defect retest and closure.
+                                        A matching validated PR goes to in-review, even when already merged.
+                                        Leave it there for the next release check. Only live reconciliation can
+                                        close a delivery Story. QA owns Defect closure. Record a mismatch with
+                                        the PR, required behavior and actual diff. Keep such work in-progress
+                                        and surface it to Architect and PM. Cite only observed access failures.
                                         """))
                                 .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
                                 .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
@@ -522,9 +522,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .end()
                     .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
                         .setHeader(TackHeaders.PROMPT, constant("""
-                                Is this implementation step complete for now because normal source delivery has an open
-                                reviewable PR with current validation and an in-review handoff, verified integrated source already
-                                meets the Story with required validation, topology investigation has recorded the
+                                Is this implementation step complete for now because a validated open or merged
+                                PR has an in-review handoff, a topology investigation has recorded the
                                 requested evidence, or a concrete observed blocker has been durably recorded? Answer no only
                                 when an obvious next production-code/test/recovery/investigation step
                                 is still required before that natural stop.

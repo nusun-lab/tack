@@ -74,7 +74,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
-                            - defect-triage: decide an untriaged Defect or restore an overturned disposition,
+                            - defect-triage: decide an untriaged QA ticket or restore an overturned disposition,
                               including an invalid defect back in the active queue. You own that correction.
                             - experience: try a new slice directly. You can discover its URL here.
                             - documentation: a verified user action or recovery path lacks a current System guide.
@@ -196,8 +196,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Triage one new or disputed QA Defect, even if already assigned. Check the latest disposition,
-                        related Test, reproduction and Epic. For an API claim read the response and error
+                        Triage one new or disputed QA Defect, even if already assigned. A reported symptom
+                        without a Defect needs QA reproduction and filing. Request it once and stop.
+                        Check the latest disposition, related Test, reproduction and Epic.
+                        For an API claim read the response and error
                         definitions at the exact contract pin. A source prediction needs a behavioral check.
                         Compare the build under test with the first build implementing that
                         operation. An older mock result needs a retest, not a new repair. If already addressed,
