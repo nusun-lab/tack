@@ -125,7 +125,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-provider` | Architect Component submission with the published contract version |
 | `developer-contract-review` | Developer checks assignments, reads the API PR and records the assessment on the Epic in the same activity. No merge or task status writes. |
 | `openshift-observation` | Read-only resource and pod observations |
-| `workspace-coordination` | PM-only project/channel bootstrap and access alignment |
+| `workspace-coordination` | PM sets up or recovers the project and private channel |
+| `team-onboarding` | PM checks newly admitted teammates against the channel, adds missing members and shares the project link |
 | `product-experience` | PO sandbox and Kaneo observations without status changes |
 | `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |

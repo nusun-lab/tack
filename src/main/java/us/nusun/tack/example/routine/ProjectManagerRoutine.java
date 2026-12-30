@@ -150,29 +150,22 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
         from("direct:pm-bootstrap")
                 .routeId("pm-bootstrap")
+                .removeProperty("pmAdmissionsChecked")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
-                        "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs, roster parity and provisioning gaps."))
+                        "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
-                .setHeader("pmRoster", method("missionRosterService", MATTERMOST_ROSTER))
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Current active team:
-                        ${header.pmRoster}
-
+                .setHeader(TackHeaders.PROMPT, constant("""
                         Make the private Kaneo project in Tack Software Team usable first. Search for the exact Mission ID
                         and reuse only a project whose description contains it. When creating a project, choose a short
                         unused slug and immediately record the Mission ID in its description with update_project.
                         If a previous create returned this mission's project ID, finish marking it before creating another.
                         Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
                         name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
-                        Use the active roster for team identities. A repository creator or PR author may
-                        be a platform identity. Never infer a teammate from generated Git history.
-                        Add the verified channel link or exact ID to the Kaneo project description. Keep its mission marker.
-                        Invite missing teammates from the active roster above. Post one kickoff with the Mission ID
-                        and exact project link. Use Kaneo for work assignments.
-                        Keep exact verified channel members for comparison with the current roster on the next pass.
-                        Verify default project columns after sharing the locator.
+                        If an exact channel ID is known, verify its purpose with get_channel and reuse it.
+                        Add the verified channel link or exact ID to the project description if missing.
+                        Keep its mission marker. Verify default project columns and return the project link
+                        and channel ID. Onboarding handles members and kickoff using the latest roster.
                         """))
-                .removeHeader("pmRoster")
                 .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
 
@@ -198,13 +191,15 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Current active team
                         ${header.pmRoster}
 
-                        Compare these contacts with get_channel_members for the verified private mission channel.
-                        Resolve and add only missing teammates. Keep the channel ID and verified member handles.
-                        If the last Epic check was empty, refresh the verified Kaneo project with a small to-do task query
-                        and check returned Epic labels before reporting whether delivery work can start.
+                        Read get_channel_members for the verified mission channel. Match user_id to the verified
+                        handle-to-ID pairs you already have. Resolve only unknown handles from the active roster
+                        above. Never infer teammates from Git authors. Add missing members and retain the mapping.
+                        On first onboarding post the Mission ID and exact project link once if the channel is new.
+                        Preserve an existing kickoff across later admissions and restarts.
+                        Keep assignments in Kaneo. Report missing access or changed coverage and return.
                         """))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ID);
+                .to("tack:act?id=pm-onboarding&toolProfile=" + WorkspaceCoordinationToolProfile.ONBOARDING_ID);
 
         from("direct:pm-focus-documentation")
                 .routeId("pm-focus-documentation")

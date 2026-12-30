@@ -22,6 +22,23 @@ class DeliveryToolProfileTest {
     private final DeveloperHubToolProfile hub = new DeveloperHubToolProfile(URL, scm, observer, chat, new ObjectMapper(), kaneo);
 
     @Test
+    void onlyOnboardingResolvesAndInvitesMembersAfterProjectSetup() {
+        var profiles = new WorkspaceCoordinationToolProfile(kaneo, chat).toolProfiles();
+        var setup = profiles.stream().filter(p -> p.id().equals(WorkspaceCoordinationToolProfile.ID)).findFirst().orElseThrow();
+        var arrivals = profiles.stream().filter(p -> p.id().equals(WorkspaceCoordinationToolProfile.ONBOARDING_ID)).findFirst().orElseThrow();
+        for (var tool : java.util.List.of("get_channel_members", "get_user_by_username", "search_users",
+                "add_user_to_channel", "post_message")) {
+            assertFalse(setup.allowsTool("mattermost", tool));
+            assertTrue(arrivals.allowsTool("mattermost", tool));
+        }
+        assertTrue(setup.allowsTool("mattermost", "create_channel"));
+        assertTrue(setup.allowsTool("kaneo", "create_project"));
+        assertFalse(arrivals.allowsTool("mattermost", "create_channel"));
+        assertFalse(arrivals.allowsTool("kaneo", "create_project"));
+        assertTrue(arrivals.allowsTool("kaneo", "get_project"));
+    }
+
+    @Test
     void integrationCanLocateFilesOnTheReviewedHeadWithoutWritingSource() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {
