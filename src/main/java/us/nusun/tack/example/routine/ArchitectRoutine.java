@@ -516,7 +516,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .filter(exchangeProperty("decision.architect-work-kind.result").isNotEqualTo("none"))
                     .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Record exact owner/repo/PR, head and criteria demonstrated or still open on the selected task.
+                            Leave closed, archived or reassigned tasks unchanged. For current work
+                            record exact owner/repo/PR, head and criteria demonstrated or still open.
                             Move it to in-review when the open PR matches its stated task scope and has relevant validation.
                             Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
                             Reconcile after merge in the separate focus.
@@ -576,7 +577,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-verify")
                 .routeId("architect-verify")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify the selected ticket in the existing checkout. Inspect status and the last
+                        Recheck the live assignment before validation. Inspect status and the last
                         command first. Fix the concrete failure or missing assertion, then check the
                         affected behavior. For a UI exercise rendered interactions and the actual proxy
                         request including credentials and query parameters with an isolated fixture.
@@ -591,7 +592,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-package")
                 .routeId("architect-package")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Match the validated commit and diff to the current assignment, branch and clean
+                        Reread the live task. Match the validated commit and diff to its assignment, branch and clean
                         checkout. With gaps, unverified changes or a changed head stop and report the issue.
                         Otherwise push this commit and open or update the existing upstream PR. Verify the
                         actual head and base. Record ticket, covered behavior and test receipt. Do not merge.
@@ -640,7 +641,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
-                        and applicable repository requirements. For a behavior change compare the proposed
+                        and applicable repository requirements. Return withdrawn work to its author without
+                        merging. For a behavior change compare the proposed
                         response and state change to the pinned operation, including rejection cases.
                         A defect report cannot amend a published contract. Check media types and closed schemas. A default test that
                         calls another service on localhost must start its own fixture for the clean build pod.

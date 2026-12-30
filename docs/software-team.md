@@ -55,7 +55,7 @@ A focus decision of `wait` is a proposal. Before sleeping, the team considers wo
 - PM checks the next handoff, gaps in ownership and navigation. Leave unready work planned. The Director can challenge a specific gap between the mission and the emerging product without assigning work.
 - QA can repair fixtures against a reviewed contract and publish runnable scenarios before services deploy. After recording behavior, review the Test against its required evidence and integrated automation. A completed assessment can have a failing verdict. Keep Final verification separate.
 - ARCH checks integration eligibility and the current head before a merge. Select publication for new API wiring or a missing contract version. Each Component still requires verified pins for its provided and consumed APIs. DEV retains independent review of ARCH's API changes.
-- Both engineers work in the same checkout across focused edits, verification and packaging. A validation interruption or failure cannot dispatch packaging. The packaging step rechecks the actual commit and diff. Reconcile merged work against the build and running image before closure.
+- Both engineers work in the same checkout across focused edits, verification and packaging. A validation interruption or failure cannot dispatch packaging. Recheck the live assignment before validation and submission. Preserve local work if ownership or scope changed. The packaging step rechecks the actual commit and diff. Reconcile merged work against the build and running image before closure.
 
 Transitions use activity outcomes or decisions about the work. A successful tool invocation alone cannot establish a submission, a merge, a test verdict or acceptance.
 

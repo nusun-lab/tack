@@ -493,7 +493,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                             exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true),
                                             exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
                                         .setHeader(TackHeaders.PROMPT, constant("""
-                                                Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
+                                                Leave closed, archived or reassigned tasks unchanged. For current work
+                                                record exact owner/repo/PR, head, criteria demonstrated and gaps.
                                                 Move it to in-review when the open PR matches its task scope and has relevant validation.
                                                 Record a mismatch with the PR, required behavior and actual diff. Keep the Story in-progress
                                                 and surface it to Architect and PM. After integration, close a Story only with evidence for
@@ -585,7 +586,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-verify")
                 .routeId("dev-verify")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Stay in the selected task checkout. Check status and compare the diff to its acceptance
+                        Recheck the live assignment first. Validate only current work in the same
+                        checkout. Compare the diff to the task's acceptance
                         examples. Resolve the first failing test, rerun it and close missing coverage. Use
                         HTTP status, media type and state assertions for API changes. Include malformed
                         inputs, isolation and concurrency as applicable. For UI work exercise rendered
@@ -600,7 +602,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-package")
                 .routeId("dev-package")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Package the selected task from its existing checkout. Read git status, HEAD, origin and
+                        Recheck the live assignment before packaging. Read git status, HEAD, origin and
                         diff against current main. Match validation and actual files to the task. If no validated
                         change exists, return the specific next coding or test step without pushing. Reuse the
                         existing branch and PR. If the work already merged, return the merge SHA.

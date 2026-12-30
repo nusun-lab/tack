@@ -102,6 +102,20 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void bothEngineersCanRecheckAssignmentsDuringSourceWorkWithoutChangingTaskState() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var developer = new SourceControlWriteToolProfile(provider, kaneo, observer).toolProfiles().getFirst();
+            var architect = new ArchitectSourceControlWriteToolProfile(provider, kaneo, observer).toolProfiles().getFirst();
+            for (var profile : java.util.List.of(developer, architect)) {
+                assertTrue(profile.allowsTool("kaneo", "get_task"));
+                assertFalse(profile.allowsTool("kaneo", "update_task_status"));
+                assertTrue(profile.allowsTool(provider.id(), "get_file_contents"));
+            }
+        }
+    }
+
+    @Test
     void testPlanningUsesTheBoardAndDefectAssessmentCanCheckTheContract() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {

@@ -56,6 +56,10 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String BUILD = CLIENT_TARGET + """
+            For assigned source work, use get_task on the selected ID before validation and
+            again before publishing. A long edit can outlive its assignment. If archived, done,
+            reassigned or superseded, preserve the checkout, report NOOP and stop. Never reopen
+            it to match local edits. Return a conflict with the pinned contract to the PO.
             Test one observable at the HTTP boundary first. For a consumer capture the exact upstream
             method, path, query and headers in the fixture. For a provider assert the response and resulting
             state. Start from the generated README, pinned specification and one relevant source file.
