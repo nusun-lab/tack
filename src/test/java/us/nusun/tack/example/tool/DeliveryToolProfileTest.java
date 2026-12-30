@@ -133,9 +133,17 @@ class DeliveryToolProfileTest {
 
     @Test
     void productExperienceAndDocumentationHaveSeparateCapabilities() {
-        var experience = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles().stream()
+        var profiles = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles();
+        var entry = profiles.stream().filter(p -> ProductOwnershipToolProfile.ENTRY_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(entry.allowsTool("openshift", "resources_list"));
+        assertTrue(entry.allowsTool("openshift", "pods_get"));
+        assertTrue(entry.allowsTool("kaneo", "list_task_comments"));
+        assertFalse(entry.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(entry.allowsTool("sandbox", "sandbox_exec"));
+        var experience = profiles.stream()
                 .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();
-        assertTrue(experience.allowsTool("openshift", "resources_list"));
+        assertFalse(experience.allowsTool("openshift", "resources_list"));
         assertFalse(experience.allowsTool("openshift", "resources_create_or_update"));
         assertTrue(experience.allowsTool("sandbox", "sandbox_exec"));
         assertTrue(experience.allowsTool("kaneo", "create_task_comment"));

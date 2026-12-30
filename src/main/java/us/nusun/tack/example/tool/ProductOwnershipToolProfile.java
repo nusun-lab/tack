@@ -13,6 +13,7 @@ import java.util.List;
 public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
     public static final String TRIAGE_ID = "product-defect-triage";
+    public static final String ENTRY_ID = "product-entry";
     public static final String EXPERIENCE_ID = "product-experience";
     public static final String OUTLOOK_ID = "product-outlook";
     public static final String EPIC_WORK_ID = "product-epic-work";
@@ -41,11 +42,20 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::triageRejection)
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::triageRejection)
                         .build(),
-                observer.addTo(ToolProfile.builder(EXPERIENCE_ID))
+                observer.addTo(ToolProfile.builder(ENTRY_ID))
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments")
+                        .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + """
+                                Use the verified System namespace. List route.openshift.io/v1 Route there,
+                                match the owning service and use spec.host. Resolve the user path and
+                                served revision from delivery evidence. Never list across namespaces.
+                                """)
+                        .build(),
+                ToolProfile.builder(EXPERIENCE_ID)
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",
                                 "get_task_by_ticket_id", "list_tasks", "create_task_comment")
-                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE + BrowserGuidance.VISIT)
+                        .promptGuidance(BrowserGuidance.VISIT)
                         .allowTool("sandbox", "sandbox_exec")
                         .build(),
                 product(OUTLOOK_ID)

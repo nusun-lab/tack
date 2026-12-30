@@ -84,12 +84,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - acceptance: a passing Final verification, all required children done
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
                             - viability: a mission boundary needs Director judgment.
-                            - refresh: one changed fact could unlock one of these actions.
-                            - secondary: current delivery needs an external change. Consider independent product work next.
+                            - secondary: independent product work while delivery needs an external change.
+                              Check the dependency after waiting. Each focused activity can verify its own evidence.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
                     .to("tack:decide?id=po-focus&lane=low-pass&choices=triage-ticket,acceptance,refine-epic,create-epic,"
-                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,refresh,secondary")
+                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
                             "refine-epic", "create-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
@@ -264,19 +264,35 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Try one user journey on the smallest implemented slice. No Component yet means NOOP.
-                        Find the live Route and revision from delivery receipts or OpenShift. For a starter
-                        or pending rollout record the precise dependency and return without claiming a visit.
-                        Use sandbox_exec for the visit. Leave repository inspection and root-cause diagnosis
-                        to engineering. For a UI use a phone-sized browser and unique fictional inputs.
-                        Inspect the controls, language and feedback a first-time user actually sees.
-                        At the first blocking screen, even on HTTP 200, record the Route, revision, actions
-                        and observed result on the Epic immediately. Request QA reproduction there and stop.
-                        Direct API calls cannot establish UI usability. QA verifies and files Defects.
-                        If the journey works, try returning after an interruption or recovering from a mistake.
-                        What makes a second visit valuable? Where would someone need an outside workaround?
-                        Record evidence and the strongest improvement on the Epic. Distinguish a current
-                        acceptance gap from a future opportunity. Reuse unchanged findings without reposting.
+                        Locate one usable increment. Check the owning Story and release handoff.
+                        Confirm the HTTPS entry point and served revision with the named Route and
+                        ready Pod if needed. Use the user-facing Component for a browser journey.
+                        Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough
+                        unless an unanswered product question calls for a different interaction.
+                        Return SUCCEEDED only with Epic, relevant Story, address, current release
+                        evidence and one interaction to try. Leave build audits to engineering.
+                        """))
+                .to("tack:act?id=po-walkthrough-target&toolProfile=" + ProductOwnershipToolProfile.ENTRY_ID)
+                .filter(and(exchangeProperty("act.po-walkthrough-target.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.po-walkthrough-target.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:po-use-product")
+                .end();
+
+        from("direct:po-use-product")
+                .routeId("po-use-product")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Visit: ${exchangeProperty.act.po-walkthrough-target.summary}
+                        Begin with the product itself. For a UI open the page on a phone viewport,
+                        use the actual controls and inspect the result. Reuse your browser setup
+                        and unique fictional inputs. Stay outside repository checkouts. No source
+                        inspection or diagnosis. For an API product use its documented public calls.
+                        At the first blocking screen, even on HTTP 200, record the exact interaction,
+                        expected behavior, URL, release and observed result on the Epic. If this
+                        contradicts an open Story, give its assigned engineer the reproduction on
+                        that Story now. Ask QA for independent confirmation. Stop there.
+                        If successful, try a return visit or recovery from a mistake. Record evidence
+                        and the strongest improvement on the Epic. Separate acceptance gaps from
+                        future opportunities. Reuse unchanged evidence without duplicating comments.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
                 .choice()
@@ -406,7 +422,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .choice()
                     .when(exchangeProperty("act.po-discovery.outcome").isNull())
                         .to("direct:po-focus-discovery")
-                    .when(exchangeProperty("act.po-experience.outcome").isNull())
+                    .when(exchangeProperty("act.po-walkthrough-target.outcome").isNull())
                         .to("direct:po-focus-experience")
                     .when(exchangeProperty("act.po-documentation.outcome").isNull())
                         .to("direct:po-documentation-entry")
@@ -484,6 +500,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-next-increment")
                 .routeId("po-next-increment")
                 .removeProperty("act.po-discovery.outcome")
+                .removeProperty("act.po-walkthrough-target.outcome")
                 .removeProperty("act.po-experience.outcome")
                 .removeProperty("act.po-documentation.outcome")
                 .setHeader(TackHeaders.PROMPT, constant("""

@@ -784,7 +784,7 @@ class DeliveryHandoffTest {
                 producer.send("direct:qa-wait-review", qa);
                 producer.sendBody("direct:po-focus-secondary", "initial");
                 var po = producer.request("direct:po-focus-secondary", e -> e.setProperty("act.po-discovery.outcome", "NOOP"));
-                po.setProperty("act.po-experience.outcome", "BLOCKED");
+                po.setProperty("act.po-walkthrough-target.outcome", "BLOCKED");
                 producer.send("direct:po-focus-secondary", po);
                 po.setProperty("act.po-documentation.outcome", "NOOP");
                 producer.send("direct:po-focus-secondary", po);
@@ -967,6 +967,31 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"SUCCEEDED,false,true", "SUCCEEDED,true,false", "BLOCKED,false,false",
+            "NOOP,false,false", "PARTIAL,false,false", "FAILED,false,false"})
+    void productVisitRequiresAnAvailableTarget(String outcome, boolean interrupted, boolean visit)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ProductOwnerRoutine());
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !"po-focus-experience".equals(r.getId())).toList());
+            replaceStep(model, "po-focus-experience", "direct:locate");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:locate").setProperty("act.po-walkthrough-target.outcome", constant(outcome))
+                            .setProperty("act.po-walkthrough-target.interrupted", constant(interrupted));
+                    from("direct:po-use-product").setBody(constant(true));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals(visit, producer.requestBody("direct:po-focus-experience", false));
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"SUCCEEDED,true,guide", "PARTIAL,true,share", "BLOCKED,true,share",
             "PARTIAL,false,stop", "BLOCKED,false,stop", "NOOP,false,stop"})
     void walkthroughHandoffsFollowTheRecordedOutcome(
@@ -975,8 +1000,8 @@ class DeliveryHandoffTest {
             context.addRoutes(new ProductOwnerRoutine());
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !"po-focus-experience".equals(r.getId())).toList());
-            replaceStep(model, "po-focus-experience", "direct:use");
+                    .filter(r -> !"po-use-product".equals(r.getId())).toList());
+            replaceStep(model, "po-use-product", "direct:use");
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
                     from("direct:use").setProperty("act.po-experience.outcome", constant(outcome))
@@ -987,7 +1012,7 @@ class DeliveryHandoffTest {
             });
             context.start();
             try (var producer = context.createProducerTemplate()) {
-                assertEquals(followup, producer.requestBody("direct:po-focus-experience", "stop"));
+                assertEquals(followup, producer.requestBody("direct:po-use-product", "stop"));
             }
         }
     }
