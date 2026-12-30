@@ -517,7 +517,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-execution-pass")
                 .routeId("qa-execution-pass")
-                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
+                .to("tack:act?id=qa-test-engineering-step&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
