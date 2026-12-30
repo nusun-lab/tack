@@ -115,6 +115,8 @@ Tack retries a failed schedule publication once with the original run ID. If nei
 
 ### An LLM request times out
 
+Both `LLM_CLAIM_TIMEOUT_MS` and `LLM_REPLY_TIMEOUT_MS` must be positive integers in milliseconds. Invalid settings stop submission before reply registration and publication to the inference lane.
+
 Check the selected lane's worker logs for the job ID, AgentRun ID, and Kafka partition and offset. In `/workspace/view`, match `outstandingRequests` to each AgentRun and check `claimed` and `ageMs`. An unclaimed request is withdrawn at the shorter of `LLM_CLAIM_TIMEOUT_MS` and `LLM_REPLY_TIMEOUT_MS`. A claimed job retains ownership while the worker finishes, even beyond that threshold. Check the last tool call and the model endpoint timeout before intervening. Check for failed runs even if their teammates are still active.
 
 ### MCP tools do not appear

@@ -180,7 +180,7 @@ class LlmQueueLifecycleTest {
     }
 
     @Test
-    void malformedClaimTimeoutLeavesCleanupWithTheRoute() throws Exception {
+    void invalidClaimTimeoutNeverRegistersAndAFixedConfigurationCanReuseTheJob() throws Exception {
         try (var context = TestCamelContexts.quiet()) {
             Properties config = new Properties();
             config.setProperty("llm.claim-timeout-ms", "invalid");
@@ -190,16 +190,18 @@ class LlmQueueLifecycleTest {
             var exchange = new DefaultExchange(context);
             var job = queuedJob(UUID.randomUUID());
             FrameworkFixtures.restoreJob(exchange, job);
-            support.registerReply(exchange);
-            try {
-                assertThrows(LlmRouteSupport.LlmAvailabilityException.class, () -> support.awaitReply(exchange));
-            } finally {
-                support.discardReply(exchange);
-            }
+            assertThrows(IllegalArgumentException.class, () -> support.registerReply(exchange));
             assertEquals(0, manager.inFlightCount());
             assertFalse(manager.claim(job.jobId()));
+            config.setProperty("llm.claim-timeout-ms", "100");
+            context.getPropertiesComponent().setOverrideProperties(config);
             support.registerReply(exchange);
-            support.discardReply(exchange);
+            config.setProperty("llm.reply-timeout-ms", "invalid");
+            context.getPropertiesComponent().setOverrideProperties(config);
+            var result = LlmJobResult.succeeded(job, "model", "done", "done", Instant.now());
+            manager.complete(result);
+            assertEquals(result, support.awaitReply(exchange));
+            assertEquals(0, manager.inFlightCount());
         }
     }
 
@@ -398,9 +400,9 @@ class LlmQueueLifecycleTest {
         LlmRouteSupport support = routeSupport(manager);
         UUID jobId = UUID.randomUUID();
         LlmJobEnvelope job = queuedJob(jobId);
-        manager.register(job.jobId());
         Exchange exchange = new DefaultExchange(context);
         FrameworkFixtures.restoreJob(exchange, job);
+        support.registerReply(exchange);
 
         LlmRouteSupport.LlmAvailabilityException failure = assertThrows(
                 LlmRouteSupport.LlmAvailabilityException.class,

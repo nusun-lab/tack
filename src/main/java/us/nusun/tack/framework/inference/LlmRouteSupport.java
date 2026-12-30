@@ -26,7 +26,7 @@ import java.time.Instant;
 @ApplicationScoped
 public class LlmRouteSupport {
     private static final Logger LOG = Logger.getLogger(LlmRouteSupport.class);
-    private static final String REGISTERED = "llmReplyRegistered";
+    private static final String REGISTERED_TIMEOUT = "llmRegisteredWaitMs";
 
     public static final class LlmAvailabilityException extends RuntimeException {
         public LlmAvailabilityException(String message) { super(message); }
@@ -65,25 +65,36 @@ public class LlmRouteSupport {
 
     public void registerReply(Exchange exchange) {
         var invocation = LlmExecutionContext.require(exchange);
+        long waitMs = Math.min(timeout(exchange, "llm.reply-timeout-ms", 900_000),
+                timeout(exchange, "llm.claim-timeout-ms", 180_000));
         inFlightReplyManager.register(invocation.jobId(), invocation.agentRunId());
-        exchange.setProperty(REGISTERED, true);
+        exchange.setProperty(REGISTERED_TIMEOUT, waitMs);
+    }
+
+    private static long timeout(Exchange exchange, String key, long fallback) {
+        String value = exchange.getContext().resolvePropertyPlaceholders("{{" + key + ":" + fallback + "}}");
+        try {
+            long millis = Long.parseLong(value);
+            if (millis > 0) return millis;
+        } catch (NumberFormatException ignored) {
+            // Report the setting, not its potentially sensitive contents.
+        }
+        throw new IllegalArgumentException(key + " must be a positive number of milliseconds");
     }
 
     public void discardReply(Exchange exchange) {
-        if (Boolean.TRUE.equals(exchange.removeProperty(REGISTERED))) {
+        if (exchange.removeProperty(REGISTERED_TIMEOUT) != null) {
             inFlightReplyManager.discard(LlmExecutionContext.require(exchange).jobId());
         }
     }
 
     public LlmJobResult awaitReply(Exchange exchange) throws Exception {
-        long timeoutMs = Long.parseLong(exchange.getContext().resolvePropertyPlaceholders("{{llm.reply-timeout-ms:900000}}"));
         var invocation = LlmExecutionContext.require(exchange);
         try {
-            long claimTimeout = Long.parseLong(exchange.getContext()
-                    .resolvePropertyPlaceholders("{{llm.claim-timeout-ms:180000}}"));
-            // Only awaitReply owns cleanup from here. Until then the route's finally must discard.
-            exchange.removeProperty(REGISTERED);
-            var reply = inFlightReplyManager.awaitReply(invocation.jobId(), Math.min(timeoutMs, claimTimeout));
+            // Transfer cleanup to the waiter only after successful publication.
+            var waitMs = (Long) exchange.removeProperty(REGISTERED_TIMEOUT);
+            if (waitMs == null) throw new IllegalStateException("Reply was not registered");
+            var reply = inFlightReplyManager.awaitReply(invocation.jobId(), waitMs);
             if (invocation.passType() == LlmPassType.ACTION) {
                 exchange.setProperty(ActionEvidence.PROPERTY, reply.evidence());
             }

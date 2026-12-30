@@ -38,6 +38,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LlmRouteFrameworkRouteTest {
     @Test
+    void invalidTimeoutPreventsPublicationAndRegistration() throws Exception {
+        for (String key : List.of("llm.reply-timeout-ms", "llm.claim-timeout-ms")) {
+            var replies = new InFlightReplyManager();
+            var kafka = new StubKafkaComponent();
+            try (var context = context(replies, kafka)) {
+                context.start();
+                var producer = context.createProducerTemplate();
+                for (String value : List.of("invalid", "0", "-1")) {
+                    var config = new Properties();
+                    config.setProperty(key, value);
+                    context.getPropertiesComponent().setOverrideProperties(config);
+                    var job = new LlmJobEnvelope(null, "low-pass", LlmPassType.ACTION, null, null, 0,
+                            "Check configuration", null, null, Map.of("agentRunId", "timeout-test"), null);
+                    var failure = assertThrows(CamelExecutionException.class, () -> producer.requestBody("direct:llm", job));
+                    assertTrue(kafka.sentTo("test.llm.requests.low").isEmpty(), key + "=" + value);
+                    assertEquals(0, replies.inFlightCount());
+                    assertTrue(failure.getCause().getMessage().contains(key));
+                }
+            }
+        }
+    }
+
+    @Test
     void nestedLlmRouteReturnsResultWithoutDeadLetterForCallerFailure() throws Exception {
         InFlightReplyManager replies = new InFlightReplyManager();
         StubKafkaComponent kafka = new StubKafkaComponent((topic, exchange) -> {
