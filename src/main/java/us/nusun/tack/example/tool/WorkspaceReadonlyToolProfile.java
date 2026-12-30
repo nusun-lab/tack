@@ -13,6 +13,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String STATUS_ID = "team-status";
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
+    public static final String RELEASE_ID = "release-observation";
     public static final String DEVELOPER_ID = "developer-orientation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -39,6 +40,11 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
+                observations.addTo(developerHub.addNamedCatalogRead(ToolProfile.builder(RELEASE_ID)))
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.deliveryReads())
+                        .promptGuidance(RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
+                        .build(),
                 developerOrientation(), developerReview(), teamStatus(STATUS_ID).build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());

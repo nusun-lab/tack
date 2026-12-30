@@ -76,6 +76,23 @@ class DeliveryToolProfileTest {
     }
 
     @Test
+    void releaseChecksUseDeploymentAndSourceRecordsWithoutReopeningTestSelection() {
+        var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
+        for (var provider : java.util.List.of(scm, github)) {
+            var release = new WorkspaceReadonlyToolProfile(kaneo, provider, chat, observer, hub).toolProfiles()
+                    .stream().filter(p -> WorkspaceReadonlyToolProfile.RELEASE_ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(release.allowsTool("openshift", "resources_list"));
+            assertTrue(release.allowsTool("openshift", "resources_get"));
+            assertTrue(release.allowsTool("openshift", "pods_get"));
+            assertTrue(release.allowsTool(provider.id(), "pull_request_read"));
+            assertTrue(release.allowsTool(provider.id(), "get_file_contents"));
+            assertFalse(release.allowsTool(provider.id(), "pull_request_write"));
+            assertFalse(release.allowsTool("kaneo", "get_task"));
+            assertFalse(release.allowsTool("sandbox", "sandbox_exec"));
+        }
+    }
+
+    @Test
     void productExperienceAndDocumentationHaveSeparateCapabilities() {
         var experience = new ProductOwnershipToolProfile(kaneo, observer, scm, new ObjectMapper()).toolProfiles().stream()
                 .filter(p -> ProductOwnershipToolProfile.EXPERIENCE_ID.equals(p.id())).findFirst().orElseThrow();

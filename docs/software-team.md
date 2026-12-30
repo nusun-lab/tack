@@ -122,6 +122,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | --- | --- |
 | `workspace-readonly` | Read-only orientation across Kaneo, SCM, Mattermost and Developer Hub |
 | `workspace-observation` | Read-only workspace and OpenShift observation for Architect and QA |
+| `release-observation` | QA verifies the selected Test's deployment from the catalog, source and OpenShift. Final prerequisites stay in Test selection and execution. |
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |

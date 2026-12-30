@@ -259,8 +259,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select only. Execution, browser access and release checks are in the next activities.
                         Read your assessment and Final verification with their Epic. A missing Final
-                        must not block early checks. Report missing Tests for planning. If all required
-                        Stories are done and deployed, promote planned Final to to-do now. Check all
+                        must not block early checks. Report missing Tests for planning. Select Final
+                        only after all required Stories are done and deployed. Then promote it to to-do. Check all
                         statuses. A merged assessment PR with current integrated evidence needs test-review.
                         Only missing execution or a relevant change warrants returning to in-progress.
                         Check the known assessment by ID even in-review. A pending System test PR
@@ -309,10 +309,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-assess-release")
                 .routeId("qa-assess-release")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        For Final verification confirm all required Stories are done before checking the
-                        deployments. If any is open, report pending immediately and leave Final planned.
-                        Return the selected Test ID, early or Final, and one release receipt per required
-                        service using tool guidance. Resolve implementation PRs in the base repository.
+                        Locate the deployment for the Test just selected. An early assessment can
+                        exercise any delivered slice while Stories remain open. Keep that Test ID.
+                        Inspect OpenShift directly, even if the deployment handoff is missing.
+                        Return one release receipt per required service using tool guidance.
+                        Resolve implementation PRs in the base repository.
                         Check the merge commit even if an earlier handoff named a superseded author head.
                         Discover missing URLs from Routes. Recheck the ready Pod and Route. Reuse verified
                         PR, clone COMMIT, IMAGE_DIGEST and Registry pin for the same image. Look up
@@ -324,7 +325,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         on a live implementation is ready to reproduce before a fix exists.
                         For independent local non-platform tests use their documented revision and runtime.
                         """))
-                .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
+                .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.RELEASE_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose the NEXT ACTION for this one Test. Release inspection is read-only.
                         The execute activity supplies sandbox_exec for the suite and browser.
