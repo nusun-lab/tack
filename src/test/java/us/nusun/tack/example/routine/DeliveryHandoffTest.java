@@ -181,22 +181,28 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"SUCCEEDED,false,false,true", "SUCCEEDED,true,false,false", "SUCCEEDED,false,true,false",
-            "PARTIAL,false,false,false", "FAILED,false,false,false", "NOOP,false,false,false", "BLOCKED,false,false,false"})
+    @CsvSource({"SUCCEEDED,true", "interrupted,false", "PARTIAL,false", "FAILED,false", "NOOP,false", "BLOCKED,false",
+            "budget SUCCEEDED,true", "budget budget,false", "budget interrupted,false", "budget PARTIAL,false"})
     void systemTestPublicationRequiresCurrentCompletedVerification(
-            String outcome, boolean interrupted, boolean exhausted, boolean expected) throws Exception {
+            String attempts, boolean expected) throws Exception {
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
             var model = context.getCamelContextExtension().getContextPlugin(Model.class);
             model.removeRouteDefinitions(model.getRouteDefinitions().stream()
-                    .filter(r -> !r.getId().equals("qa-verify-coverage")).toList());
-            replaceStep(model, "qa-verify-coverage", "direct:verify");
+                    .filter(r -> !List.of("qa-verify-coverage", "qa-verification-pass").contains(r.getId())).toList());
+            replaceStep(model, "qa-verification-pass", "direct:verify");
+            var results = new java.util.ArrayDeque<>(List.of(attempts.split(" ")));
             context.addRoutes(new RouteBuilder() {
                 public void configure() {
-                    from("direct:verify")
-                            .setProperty("act.qa-verify-coverage.outcome", constant(outcome))
-                            .setProperty("act.qa-verify-coverage.interrupted", constant(interrupted))
-                            .setProperty("act.qa-verify-coverage.budgetExhausted", constant(exhausted));
+                    from("direct:verify").process(e -> {
+                        String result = results.remove();
+                        String step = "act.qa-verify-coverage.";
+                        boolean budget = result.equals("budget");
+                        boolean interrupted = result.equals("interrupted");
+                        e.setProperty(step + "outcome", budget || interrupted ? "SUCCEEDED" : result);
+                        e.setProperty(step + "interrupted", interrupted);
+                        e.setProperty(step + "budgetExhausted", budget);
+                    });
                     from("direct:qa-submit-coverage").setProperty("published", constant(true));
                 }
             });
@@ -205,6 +211,7 @@ class DeliveryHandoffTest {
                 var result = producer.request("direct:qa-verify-coverage",
                         e -> e.setProperty("act.qa-verify-coverage.outcome", "SUCCEEDED"));
                 assertFalse(result.isFailed());
+                assertTrue(results.isEmpty());
                 assertEquals(expected, result.getProperty("published", false, Boolean.class));
             }
         }

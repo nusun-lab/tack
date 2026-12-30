@@ -216,6 +216,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check the selected assessment and its System automation. Reuse its exact ID.
+                        For an unfinished local change, pass the open assessment and known branch
+                        straight to editing. Only the checkout can confirm unpublished work.
                         If done or only Final remains, report NOOP. For an open QA PR, check its head
                         and feedback. If review alone is pending, report NOOP. Requested changes are
                         your work on that branch. Otherwise compare one high-risk case in the System
@@ -435,26 +437,39 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-verify-coverage")
                 .routeId("qa-verify-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify the proposed System test itself. Inspect the complete change against
-                        upstream. Trace each action through its binding. After switching users, whose
-                        page, record and state does the next assertion use? Which served control did
-                        the user operate? Keep fixture setup separate. A missing product control must
-                        cause the test to fail. Never manufacture it to get past the failing step.
-                        Correct test mistakes under tests/ and run the documented offline checks.
-                        If the implementation and isolated fixtures are already available, also try
-                        the changed scenario on the known Route. Skip that run if unavailable.
+                        Verify this System diff. Check status and run the documented offline checks.
+                        With known Routes and isolated fixtures run the changed scenario now and
+                        save its output. Otherwise state the live coverage gap. Stay in the System
+                        checkout. Leave Component source and product diagnosis to the engineer.
+                        Inspect the changed bindings. After switching users, whose page, record and
+                        state does the next assertion use? A missing required control must fail the
+                        test. Repair test mistakes under tests/ and recheck the affected case.
                         A genuine failing product assertion is valid coverage. A broken harness,
                         misleading assertion or inconclusive validation needs repair before submission.
                         Preserve the real failure. Return SUCCEEDED only for a verified contribution
                         with Test, checkout, branch, paths, commands, results and scope limits.
                         Otherwise identify the remaining correction. Leave Git writes to submission.
                         """))
-                .to("tack:act?id=qa-verify-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID)
+                .to("direct:qa-verification-pass")
+                .filter(exchangeProperty("act.qa-verify-coverage.budgetExhausted").isEqualTo(true))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Resume verification of the same Test in the existing System checkout.
+                            Check branch, diff and saved results. Run only the missing check for
+                            this diff. Preserve product failures. Return SUCCEEDED only with the
+                            verified change, commands, results and limits. For unresolved harness
+                            errors return PARTIAL with the exact correction needed. Skip publication.
+                            """))
+                    .to("direct:qa-verification-pass")
+                .end()
                 .filter(and(exchangeProperty("act.qa-verify-coverage.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.qa-verify-coverage.budgetExhausted").isNotEqualTo(true),
                         exchangeProperty("act.qa-verify-coverage.outcome").isEqualTo("SUCCEEDED")))
                     .to("direct:qa-submit-coverage")
                 .end();
+
+        from("direct:qa-verification-pass")
+                .routeId("qa-verification-pass")
+                .to("tack:act?id=qa-verify-coverage&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID);
 
         from("direct:qa-submit-coverage")
                 .routeId("qa-submit-coverage")
