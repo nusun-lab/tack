@@ -23,6 +23,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
     public static final String PROVIDER = "developer-hub-provider";
 
+    public static final String DRAFT = "developer-hub-draft";
     public static final String TASK = "developer-hub-task";
     public static final String CONTRACT = "developer-hub-contract";
     public static final String PUBLICATION = "developer-hub-publication";
@@ -61,6 +62,11 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(addCatalogRead(ToolProfile.builder(ID)).allowTool(SERVER, TECHDOCS).build(),
                 provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
+                ToolProfile.builder(DRAFT)
+                        .mcpServer(server).allowTool(SERVER, TASK_LOGS)
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), "get_file_contents", "list_pull_requests", "pull_request_read")
+                        .build(),
                 scm.allowNormalMerges(delivery(TASK).allowTool(SERVER, TASK_LOGS), mapper).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """

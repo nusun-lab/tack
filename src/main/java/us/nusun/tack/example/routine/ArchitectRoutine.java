@@ -303,12 +303,31 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-after-submission")
                 .routeId("architect-after-submission")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Does this submission have a verified task ID for the intended resource to observe now?
-                        A plan, metadata, or an older task for another target does not count.
+                        Classify only this submission. Choose draft for an API template with a verified
+                        task ID, wiring for a System or Component template with a verified task ID.
+                        Choose none for plans, metadata, an older task or uncertain submission.
                         """))
-                .to("tack:decide?id=architect-task-submitted&lane=low-pass")
-                .filter(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("yes"))
-                    .to("direct:architect-observe-submission")
+                .to("tack:decide?id=architect-task-submitted&lane=low-pass&choices=draft,wiring,none")
+                .choice()
+                    .when(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("draft"))
+                        .to("direct:architect-observe-draft")
+                    .when(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("wiring"))
+                        .to("direct:architect-observe-submission")
+                .end();
+
+        from("direct:architect-observe-draft")
+                .routeId("architect-observe-draft")
+                .delay(8000)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify the new API draft only. Read the exact submitted task's last completion
+                        event. On failure or pending, preserve the task ID, step and error for task recovery.
+                        On success read the generated catalog-info.yaml and confirm its System and API.
+                        Identify the System wiring PR and leave it open. Return SUCCEEDED with API owner/repo,
+                        branch, specification.yaml and wiring PR once these match. Stop. Contract work follows.
+                        """))
+                .to("tack:act?id=architect-draft&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.DRAFT)
+                .filter(exchangeProperty("act.architect-draft.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:architect-author-contract")
                 .end();
 
         from("direct:architect-observe-submission")
@@ -338,7 +357,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         provided API (if any) and consumed versions in the generated source. Merge when safe and
                         report exact implementation repo and pins to PM/DEV. Exit after one check if pending.
                         """))
-                .to("tack:act?id=architect-task&toolProfile=" + DeveloperHubToolProfile.TASK);
+                .to("tack:act?id=architect-task&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.TASK);
 
         from("direct:architect-focus-contract")
                 .routeId("architect-focus-contract")
@@ -355,7 +374,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Stop at submission and return its taskId. Pending or mismatched evidence is
                         incomplete. Do not read other Systems for examples or bootstrap a repository.
                         """))
-                .to("tack:act?id=architect-api-target&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .to("tack:act?id=architect-api-target&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose observe for a newly submitted API task with a verified task ID.
                         Choose author only for the verified API repository with a matching descriptor,
@@ -370,7 +389,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-after-target")
                 .choice()
                     .when(exchangeProperty("decision.architect-target.result").isEqualTo("observe"))
-                    .to("direct:architect-observe-submission")
+                    .to("direct:architect-observe-draft")
                 .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
                     .to("direct:architect-author-contract")
                 .end();
@@ -378,7 +397,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-author-contract")
                 .routeId("architect-author-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work only on the verified API target. If the descriptor or ownership does not match,
+                        Work only on the verified API target. Before editing check for an open authored PR.
+                        Preserve a head awaiting review unless there is a concrete defect or change request.
+                        If the descriptor or ownership does not match,
                         return to platform without writes. Read the product-ready Epic including identity,
                         authorization and state transitions before authoring. Ask PO about unresolved behavior.
                         Read dependent API schemas and align IDs. Walk each actor from entry to completion
