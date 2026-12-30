@@ -111,6 +111,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-operate")
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
+                        Choose reconcile to check a reported mismatch with your own merged Story's criteria.
+                        Test work may delay closure, never the engineering check. Skip unchanged holds.
                         Choose exactly one highest-value Architect focus.
                         Treat comments as historical requests. If a release receipt or merged wiring
                         already proves a Component exists, skip provisioning unless newer catalog
@@ -139,6 +141,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - platform: submit one missing System or API draft. Every backend that exposes its own API
                           needs its own draft, even a consumer of an existing provider.
                         - task: reconcile an existing Scaffolder task by ID, including generated wiring.
+                        - refresh: a missing or contradicted repository map needs catalog discovery.
                         - contract: author or correct one existing draft with PO decisions. Empty paths need authoring
                           even when a generated System wiring PR is open. Keep that PR pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
@@ -171,11 +174,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,implementation,design,coordination,complete,secondary")
+                        + "platform,task,contract,publication,provider,repository-architecture,reconcile,integration,"
+                        + "implementation,design,coordination,refresh,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-focus.result}");
+
+        from("direct:architect-focus-refresh")
+                .routeId("architect-focus-refresh")
+                .to("direct:architect-orientation");
 
         from("direct:architect-orientation")
                 .routeId("architect-orientation")
@@ -192,9 +200,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         copy the repository segment from the last working PR URL or source annotation.
                         A Component name can omit a suffix present in the repository. Discard a failed
                         alias once the correct name works. For an unchanged hold check only its prerequisite.
-                        When no PR needs review, use whoami and check your own in-review tasks
-                        by assigneeId. State explicitly whether you own each pending release
-                        check. A merged assignment needs reconciliation. For a provisioning gap
+                        When no PR needs review, find your assignments with whoami and assigneeId.
+                        For your own in-review work report the exact user criterion, last observed result,
+                        and what you have personally verified on this build. Keep pending QA automation
+                        separate. Leave release checks to reconciliation. For a provisioning gap
                         identify the next draft, authored review, wiring, publication or Component.
                         For your own API PR, use pull_request_read method=get to verify the current
                         head. Read list_task_comments on the known Epic and compare the verdict SHA. Route
@@ -774,6 +783,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
                 .delay(120000)
-                .to("direct:architect-orientation");
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check open PRs in the known System, contract and Component repositories.
+                        Stop at the first reviewable change. Return owner, repo, number and title.
+                        On a held contract compare only the current head and Developer verdict.
+                        Otherwise check your assigned work by project and assigneeId. For a merged
+                        Story report its user criterion, latest observed behavior and what remains
+                        unverified by you. Separate test automation. A new user failure may contradict
+                        earlier results. Give observations, leaving diagnosis and release checks to
+                        reconciliation. For outstanding provisioning return the pending task, wiring
+                        or publication reference. Skip deployment history and unchanged chat.
+                        """))
+                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
     }
 }

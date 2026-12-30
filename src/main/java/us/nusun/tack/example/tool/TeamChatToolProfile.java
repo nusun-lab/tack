@@ -12,6 +12,8 @@ public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
     static final String DISCOVERY = KaneoWorkGuidance.DEFECT_HANDOFF + """
+            Posts are dated leads. Check current work in its system of record. Only the current
+            roster establishes who's active. Earlier absences and assignment forecasts can expire.
             Use list_teams with exactly {} only for a missing team ID. It accepts no parameters.
             Skip team and channel discovery when the channel ID is known. Reuse verified Mattermost IDs. Confirm the Mission ID in the channel purpose.
             Invalid channel_id or channel not found? Copy the exact 26-character id from list_my_channels

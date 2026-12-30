@@ -47,7 +47,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                                 + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
                 developerOrientation(), developerReview(), teamStatus(STATUS_ID).build(),
-                teamStatus(PLANNING_ID).mcpServer(scm.definition())
+                teamStatus(PLANNING_ID).allowTool(KaneoMcpServer.ID, "whoami")
+                        .mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
 

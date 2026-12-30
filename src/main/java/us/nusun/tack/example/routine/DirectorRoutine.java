@@ -193,8 +193,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Planned, unassigned Stories alone do not need a Developer yet.
                         For a deployed product with unfinished verification and open implementation
                         work, start both missing roles immediately. For narrower requests
-                        staff just the roles with work to do. Include exact known project, channel and
-                        source references in input.context when available. Omit unknown details.
+                        staff just the roles with work to do. input.context persists for the entire run.
+                        Include stable project, channel, ticket and repository locators only. Leave
+                        status, diagnoses, staffing and future assignments to current evidence.
                         Check the latest run per persona. Select whole-mission routines.
                         For a first start, retry after a decline, or replacement after failure use
                         personaId, routineId and optional input only. A restart can leave an active project

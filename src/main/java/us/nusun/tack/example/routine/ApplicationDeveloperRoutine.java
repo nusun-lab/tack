@@ -68,7 +68,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               You own the Component's runtime settings. If your client targets the wrong address
                               and the provider Service is known, choose implementation and fix your client now.
                               This focus selects work and then supplies OpenShell and native source-write tools.
-                            - refresh: a specific assignment, API PR or handoff needs a current read.
+                            - investigate: a failure on a delivered Component needs a technical diagnosis.
+                              You can reproduce it once with an empty assignment queue. Skip cases already
+                              investigated or under repair. Leave code changes for assigned work.
+                            - refresh: a specific assignment, repository or handoff needs discovery.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
@@ -77,7 +80,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Verify source access during implementation when a task is ready.
                             """))
                     .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "review,reconcile,implementation,coordination,refresh,complete,secondary")
+                            + "review,reconcile,implementation,investigate,coordination,refresh,complete,secondary")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -140,9 +143,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-investigate")
                 .routeId("dev-focus-investigate")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reproduce one specific technical uncertainty from the current Component or contract
-                        with a small isolated check. Keep the task checkout intact. Return the result,
-                        reproducible check and affected decision. Leave source changes for assigned work.
+                        Check one unresolved technical question on the affected Component or contract.
+                        Use the reported revision. Reproduce with an isolated check and inspect the
+                        relevant code. Return the exact cause if established, evidence and affected
+                        decision. Leave existing work intact. No edits, commits or new PR here.
                         """))
                 .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID)
                 .filter(exchangeProperty("act.dev-investigation.outcome").isEqualTo("SUCCEEDED"))
@@ -152,7 +156,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
                 .delay(120000)
-                .to("direct:dev-focus-refresh");
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check your assigned queue by project and assigneeId, including in-review.
+                        Check for open specification PRs in known API repos. Return the first
+                        assignment or review with its exact locator. If neither, check for one
+                        unresolved technical question or reported failure. Give the interaction,
+                        actual result, affected Component and any verified diagnosis. Leave priority,
+                        ownership and investigation to the next activity. Skip ticket speculation,
+                        merged history and deployment forecasts. Name any missing project or repo.
+                        """))
+                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         // Reconcile a fresh package once. Subsequent checks depend on observable assignment state.
         from("direct:dev-check-handoffs")
@@ -177,8 +190,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         repository, even without an assigned Story. Record its owner, repo, number, head
                         and parent Epic ID. Leave diff and verdict to review. Skip merged API history.
                         A Component provides or consumes an API. Its annotated repository owns source.
-                        Lead with the next action. Stop after identifying actionable work or the one
-                        external dependency. Work selection verifies prerequisites and claims the task.
+                        If the queue is empty, report any unexplained failure on a delivered Component
+                        with the user action and observed result. Leave diagnosis to investigation.
+                        A reported problem on the current build does not imply a pending rollout.
                         """))
                 .to("tack:act?id=dev-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.DEVELOPER_ID);
 

@@ -6,6 +6,7 @@ import org.apache.camel.model.Model;
 import org.apache.camel.model.ToDefinition;
 import org.junit.jupiter.api.Test;
 import us.nusun.tack.example.routine.ApplicationDeveloperRoutine;
+import us.nusun.tack.example.routine.ArchitectRoutine;
 import us.nusun.tack.framework.run.AgentRunStore;
 import us.nusun.tack.framework.tool.ToolProfile;
 
@@ -83,11 +84,33 @@ class DeliveryToolProfileTest {
             assertFalse(staffing.allowsTool("kaneo", "update_task_status"));
             var planning = profiles.stream()
                     .filter(p -> WorkspaceReadonlyToolProfile.PLANNING_ID.equals(p.id())).findFirst().orElseThrow();
+            assertTrue(planning.allowsTool("kaneo", "whoami"));
+            assertTrue(planning.allowsTool("kaneo", "list_tasks"));
+            assertFalse(planning.allowsTool("openshift", "pods_get"));
+            assertFalse(planning.allowsTool("developer-hub", "software-catalog-mcp-extras.query-catalog-entities"));
             assertTrue(planning.allowsTool(provider.id(), "list_pull_requests"));
             assertTrue(planning.allowsTool(provider.id(), "pull_request_read"));
             assertFalse(planning.allowsTool(provider.id(), "pull_request_write"));
             assertFalse(planning.allowsTool(provider.id(), "get_file_contents"));
             assertFalse(planning.allowsTool("kaneo", "update_task_status"));
+        }
+    }
+
+    @Test
+    void engineersRecheckAssignmentsAndReviewsWithoutFullDiscoveryAfterWaiting() throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
+            context.addRoutes(new ArchitectRoutine(new AgentRunStore(), "domain", "docs", "rules"));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            var planning = WorkspaceReadonlyToolProfile.PLANNING_ID;
+            for (var role : java.util.List.of("architect", "dev")) {
+                var wait = model.getRouteDefinition(role + "-focus-wait");
+                var step = assertInstanceOf(ToDefinition.class, wait.getOutputs().getLast());
+                assertEquals("tack:act?id=" + role + "-refresh&toolProfile=" + planning, step.getUri());
+                var refresh = model.getRouteDefinition(role + "-focus-refresh");
+                assertEquals("direct:" + role + "-orientation",
+                        assertInstanceOf(ToDefinition.class, refresh.getOutputs().getLast()).getUri());
+            }
         }
     }
 
