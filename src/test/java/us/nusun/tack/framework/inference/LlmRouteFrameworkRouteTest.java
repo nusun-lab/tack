@@ -1,6 +1,13 @@
 package us.nusun.tack.framework.inference;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.service.Result;
+import io.micrometer.prometheus.PrometheusConfig;
+import io.micrometer.prometheus.PrometheusMeterRegistry;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import org.apache.camel.CamelContext;
@@ -17,6 +24,11 @@ import org.apache.camel.model.TryDefinition;
 import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.Logger;
 import org.junit.jupiter.api.Test;
+import us.nusun.tack.framework.profiler.ExecutionProfiler;
+import us.nusun.tack.framework.routine.TackComponent;
+import us.nusun.tack.framework.routine.TackHeaders;
+import us.nusun.tack.framework.tests.support.TestTokenCountEstimator;
+import us.nusun.tack.framework.tool.mcp.McpClientFactory;
 import us.nusun.tack.framework.tests.support.FrameworkFixtures;
 import us.nusun.tack.framework.logging.LogTokens;
 import us.nusun.tack.framework.tests.support.StubKafkaComponent;
@@ -33,10 +45,72 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LlmRouteFrameworkRouteTest {
+    @Test
+    void contextExhaustionAfterARealToolCallReachesSynthesisAndTheProfiler() throws Exception {
+        var calls = new AtomicInteger();
+        var model = new ChatModel() {
+            @Override public ChatResponse doChat(ChatRequest request) {
+                var message = calls.incrementAndGet() == 1
+                        ? new AiMessage(List.of(ToolExecutionRequest.builder().name("mission_roster")
+                                .id("first").arguments("{}").build()))
+                        : new AiMessage("""
+                                {"content":"Roster inspected","summary":"Retained","outcome":"PARTIAL",
+                                 "durableProgress":false,"confidence":0.8,"identifiers":[],"invalidateIdentifiers":[]}
+                                """);
+                return ChatResponse.builder().aiMessage(message).build();
+            }
+        };
+        // The prompts fit, but the tool request alone exceeds the transcript budget.
+        var factory = FrameworkFixtures.agentFactory("low-pass", model, new McpClientFactory(),
+                new TestTokenCountEstimator(), 5, 4, null);
+        var kafka = new StubKafkaComponent((topic, exchange) -> {
+            if (topic.equals("test.llm.requests.low")) {
+                var job = exchange.getProperty("llmJob", LlmJobEnvelope.class);
+                if (job.passType() == LlmPassType.SYNTHESIS) {
+                    assertTrue(job.prompt().contains("mission_roster: (none)"));
+                }
+                emitWorkerRequest(exchange.getContext().getComponent("kafka", StubKafkaComponent.class),
+                        exchange.getMessage().getBody(String.class), () -> {});
+            }
+        });
+        var metrics = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        try (var context = context(new InFlightReplyManager(), kafka, factory)) {
+            var producer = context.createProducerTemplate();
+            context.addService(producer);
+            var executor = FrameworkFixtures.primitiveExecutor(FrameworkFixtures.projectionStore(), producer);
+            FrameworkFixtures.set(executor, "profiler", new ExecutionProfiler(metrics));
+            context.addComponent("tack", new TackComponent(executor));
+            context.addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from("direct:inspect")
+                            .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("Review"))
+                            .to("tack:thought-enter?name=review&maxTokens=200")
+                            .setHeader(TackHeaders.PROMPT, constant("Inspect"))
+                            .to("tack:act?id=inspect&toolProfile=profile-gamma");
+                }
+            });
+            context.start();
+            var result = producer.request("direct:inspect", exchange -> {
+                var seed = FrameworkFixtures.exchangeWithRun(FrameworkFixtures.PERSONA_A, FrameworkFixtures.ROUTINE_A);
+                seed.getProperties().forEach(exchange::setProperty);
+            });
+            assertNull(result.getException());
+            assertEquals(2, calls.get());
+            assertEquals(List.of("mission_roster"), result.getProperty("lastSuccessfulTools"));
+            assertEquals("Retained", result.getProperty("act.inspect.summary"));
+            assertEquals(true, result.getProperty("act.inspect.interrupted"));
+            assertEquals(true, result.getProperty("act.inspect.budgetExhausted"));
+            for (String meter : List.of("tack.step.interruptions", "tack.step.exits")) {
+                assertEquals(1, metrics.get(meter).tags("step", "inspect", "reason", "budget").counter().count());
+            }
+        }
+    }
+
     @Test
     void invalidTimeoutPreventsPublicationAndRegistration() throws Exception {
         for (String key : List.of("llm.reply-timeout-ms", "llm.claim-timeout-ms")) {

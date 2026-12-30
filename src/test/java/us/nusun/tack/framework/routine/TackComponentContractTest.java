@@ -12,6 +12,7 @@ import us.nusun.tack.framework.inference.LlmJobResult;
 import us.nusun.tack.framework.inference.LlmJobStatus;
 import us.nusun.tack.framework.inference.LlmPassType;
 import us.nusun.tack.framework.inference.ActionEvidence;
+import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.RepeatedToolExecutionException;
 import us.nusun.tack.framework.inference.memory.ToolLoopGuardChatMemory.ToolCallBudgetExceededException;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import us.nusun.tack.framework.run.Mission;
@@ -201,7 +202,8 @@ class TackComponentContractTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"calls,STOP,true", "empty,LENGTH,true", "empty,STOP,false", "cycle,LENGTH,false"})
+    @CsvSource({"calls,STOP,true", "empty,LENGTH,true", "empty,STOP,false", "cycle,LENGTH,false",
+            "repeat,STOP,false", "other,STOP,false"})
     void interruptedActionRetainsAnEarlierReceiptWithoutRepeatingTheAction(
             String cause, String finish, boolean budgetExhausted) throws Exception {
         String locator = "https://scm.example/supply/inventory/pulls/27";
@@ -212,7 +214,9 @@ class TackComponentContractTest {
                 yield switch (cause) {
                     case "calls" -> new ToolCallBudgetExceededException(50, 50, 1).getMessage();
                     case "empty" -> "LLM response failure: reason=empty-final-content jobId=" + job.jobId();
-                    default -> "Tool cycle refused";
+                    case "cycle", "repeat" -> new RepeatedToolExecutionException("publish",
+                            cause.equals("repeat") ? 1 : 2).getMessage();
+                    default -> "Other interruption";
                 };
             }
             case SYNTHESIS -> {

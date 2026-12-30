@@ -45,7 +45,7 @@ Step keys are `persona`, `routine`, `primitive` and `step`. For thought entry an
 | `tack_step_failures_total` | Step keys. Technical failure subset |
 | `tack_step_results_total` | Step keys and `result`. Act outcome or validated decision choice |
 | `tack_step_confidence_{count,sum,bucket}` | Step keys. Reported confidence in [0, 1] |
-| `tack_step_interruptions_total` | Step keys and `reason` of `budget` or `other` from the existing action interruption result. Recorded immediately, before synthesis |
+| `tack_step_interruptions_total` | Step keys and `reason`. Tool-call limits, exhausted transcript context and an empty final response with finish reason `LENGTH` count as `budget`. Repeated executions, repeated cycles and other interruptions count as `other`. Recorded immediately, before synthesis |
 | `tack_step_exits_total` | Step keys and `reason` of `budget` or `other`. Recorded once when the primitive returns or throws. Budget share divides budget exits by all exits in the same window. Windows without exit data show no rate |
 | `tack_step_deferred_total` | Step keys. Deferred working-memory updates |
 | `tack_model_calls_total`, `tack_model_responses_total` | Inference keys. Requests issued and responses received. Responses add `finish` |

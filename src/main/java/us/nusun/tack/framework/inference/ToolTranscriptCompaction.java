@@ -17,6 +17,8 @@ import java.util.List;
 
 /** Fits each outbound request without altering the memory that owns the execution history. */
 final class ToolTranscriptCompaction {
+    static final String CONTEXT_BUDGET_PREFIX = "TACK_RUNTIME_CONTEXT_BUDGET_EXHAUSTED: ";
+
     private ToolTranscriptCompaction() {
     }
 
@@ -106,7 +108,7 @@ final class ToolTranscriptCompaction {
 
     private static final class ContextBudgetExceededException extends ToolPassTerminatedException {
         private ContextBudgetExceededException(int budget, int required) {
-            super("TACK_RUNTIME_CONTEXT_BUDGET_EXHAUSTED: The tool pass stopped because the context has room for "
+            super(CONTEXT_BUDGET_PREFIX + "The tool pass stopped because the context has room for "
                     + Math.max(0, budget) + " transcript tokens, and " + required
                     + " remain after omitting tool payloads. Verify external state before retrying any completed operation.");
         }

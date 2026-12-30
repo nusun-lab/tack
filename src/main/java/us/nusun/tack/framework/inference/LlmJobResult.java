@@ -37,6 +37,7 @@ public record LlmJobResult(
             return false;
         }
         return content.startsWith(ToolLoopGuardChatMemory.ToolCallBudgetExceededException.PREFIX)
+                || content.startsWith(ToolTranscriptCompaction.CONTEXT_BUDGET_PREFIX)
                 || (content.startsWith(EMPTY_FINAL_CONTENT) && provider != null
                         && "LENGTH".equals(provider.finishReason()));
     }
