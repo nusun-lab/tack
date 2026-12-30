@@ -45,7 +45,9 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String REPOSITORY_GUIDANCE = CHECKOUT + """
-            Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs. Merge through integration.
+            Validate in the sandbox. Link the exact Kaneo project and its slug-prefixed ticket in PRs.
+            As author, create or update the PR, verify its head and stop. Never attempt a merge.
+            The Architect reviews and merges in the integration activity.
             """;
 
     static final String CLIENT_TARGET = """

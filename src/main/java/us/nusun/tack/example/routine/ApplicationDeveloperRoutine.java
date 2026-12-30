@@ -589,8 +589,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         diff against current main. Match validation and actual files to the task. If no validated
                         change exists, return the specific next coding or test step without pushing. Reuse the
                         existing branch and PR. If the work already merged, return the merge SHA.
-                        For a Maven service check that default tests can run in an empty build pod, including
-                        any test that calls localhost. Check client targets against the verified Service.
+                        Reuse the verified clean build and test counts for this exact HEAD. Inspect
+                        localhost fixtures and client targets against the verified Service without
+                        repeating the build. Return a changed checkout to validation.
                         If a correction is required return it for repair and validation before submission.
                         Never edit source or publish a different commit during packaging.
                         Push the validated feature branch and open or update one upstream PR. For contributor
