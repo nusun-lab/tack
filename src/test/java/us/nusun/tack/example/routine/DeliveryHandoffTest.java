@@ -132,6 +132,29 @@ class DeliveryHandoffTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"SUCCEEDED,true", "PARTIAL,false", "NOOP,false", "BLOCKED,false"})
+    void explorationChecksTheReleaseOnlyAfterSecuringItsOwnAssessment(String outcome, boolean release)
+            throws Exception {
+        try (var context = new DefaultCamelContext()) {
+            context.addRoutes(new QualityEngineerRoutine(new AgentRunStore()));
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            model.removeRouteDefinitions(model.getRouteDefinitions().stream()
+                    .filter(r -> !r.getId().equals("qa-focus-explore")).toList());
+            replaceStep(model, "qa-focus-explore", "direct:early");
+            context.addRoutes(new RouteBuilder() {
+                public void configure() {
+                    from("direct:early").setProperty("act.qa-exploration-select.outcome", constant(outcome));
+                    from("direct:qa-check-release").setBody(constant("inspect"));
+                }
+            });
+            context.start();
+            try (var producer = context.createProducerTemplate()) {
+                assertEquals(release ? "inspect" : "stop", producer.requestBody("direct:qa-focus-explore", "stop"));
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"assessment,SUCCEEDED,true", "assessment,NOOP,false", "assessment,BLOCKED,false",
             "final,SUCCEEDED,false", "none,SUCCEEDED,false", "retest,SUCCEEDED,false",
             "retest,NOOP,false", "retest,BLOCKED,false", "retest,PARTIAL,false"})

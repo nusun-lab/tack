@@ -67,8 +67,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             An API-only assessment leaves the browser journey untested. For a merged
-                            client without an executed browser check, choose test-planning now to create or
-                            reuse that assessment. A planned Final stays separate. Never choose complete
+                            client without an executed browser check, choose explore now. A planned
+                            Final stays separate. Never choose complete
                             while a required Test is planned or the Epic is active.
                             After acceptance, check the project for a new Epic. Give it its own assessment and Final.
                             An executed Test without an open required PR needs your closure now, before secondary work.
@@ -87,6 +87,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               Choose this to publish required reruns that exist only in your sandbox.
                             - test-engineering: run available black-box checks or explore changed behavior.
                               Run Final verification after all required Stories are done and deployed.
+                            - explore: try a newly available journey or reproduce a PO walkthrough
+                              failure while Final is gated. This activity can open an early assessment.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
                               has cleared, or scope, test ownership or regression needs changed.
                             - epic-evidence: publish results on the Epic once per material change.
@@ -106,7 +108,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             The release activity can recover missing build evidence. A digest first observed
                             after merge could already be the intended release. Never wait for a second rollout.
                             """))
-                    .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,"
+                    .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,explore,"
                             + "foundation,test-planning,epic-evidence,coordination,refresh,complete,secondary")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()
@@ -123,7 +125,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For a pending PR look up its current state. A merge hands the Test and revision
                         to test-engineering for release checks. A request for changes goes to foundation.
                         If only a planned Final remains, check the latest Epic comments for a new UI
-                        or a PO walkthrough failure. Take it to an early assessment via test-planning.
+                        or a PO walkthrough failure. Take it to explore.
                         If no Test is known, find the ready Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
@@ -143,9 +145,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         1. System assessment, to-do immediately. Build a reusable black-box suite in
                         the System, exercise available behavior early and record scope and limitations.
                         Split only for distinct fixtures, timing or risks that need separate evidence.
-                        If a UI arrives after an API-only assessment closed, reuse an existing browser
-                        Test or create one exploratory assessment in to-do. Exercise the first interaction across
-                        the live services. Keep Final separate and preserve the earlier API verdict.
+                        Leave new exploratory work on a delivered slice to explore. Avoid planning
+                        comments when the existing Tests already describe the work.
                         2. Final verification, planned. Promote to to-do after required Stories are done
                         and their implementations deployed. Rerun after fixes or relevant release changes.
                         Cover the user journey, mistakes, concurrent actions and recovery. Keep expected
@@ -173,6 +174,26 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         .to("direct:qa-focus-foundation")
                     .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("final"))
                         .to("direct:qa-focus-test-engineering")
+                .end();
+
+        from("direct:qa-focus-explore")
+                .routeId("qa-focus-explore")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Select one early assessment for the new user interaction or PO finding. Check
+                        the active Epic, latest comments and child Tests. Reuse the assessment covering
+                        this journey, including a partially created one. Preserve completed results.
+                        If only an API assessment and planned Final exist for an untested browser
+                        journey, create one QA-owned Test for that interaction, label it test and
+                        link it as a child of the Epic. Keep Final separate and unchanged.
+                        Verify the Test, owner and Epic link. Claim the early Test in-progress.
+                        Return SUCCEEDED with its ID, the live slice, owning services and the exact
+                        action and expected result. The next activity finds the Route and runs it.
+                        If already exercised on this revision, no new risk exists or the journey
+                        is only planned, return NOOP. Skip status commentary and release checks.
+                        """))
+                .to("tack:act?id=qa-exploration-select&toolProfile=" + QualityManagementToolProfile.PLANNING)
+                .filter(exchangeProperty("act.qa-exploration-select.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:qa-check-release")
                 .end();
 
         from("direct:qa-focus-foundation")
@@ -593,18 +614,18 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Which independent test contribution is still open?
+                        - explore: try an untested live slice or reproduce a new walkthrough finding.
                         - defect-retest: a merged fix is ready for its own check, even during UI work.
                         - foundation: any known contract mismatch, deferred helper change, missing browser
                           action, invalid-input, multi-user or concurrency case you can implement locally.
                           A planned reconciliation is unfinished work. A deployment cannot fix test source.
                         - test-review: a review response or merged suite needs disposition.
                         - test-engineering: a changed slice permits a partial run or exploratory check.
-                        - test-planning: the Epic lacks an assessment or Final, or a new UI arrived
-                          after an API-only assessment.
+                        - test-planning: the Epic lacks an assessment or Final.
                         - wait: only external work remains. Name the missing evidence. Skip completed
                           investigations and do not repeat an unchanged PR, board or release check.
                         """))
-                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=defect-retest,foundation,test-review,test-engineering,test-planning,wait")
+                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=defect-retest,explore,foundation,test-review,test-engineering,test-planning,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:qa-focus-${exchangeProperty.decision.qa-capacity.result}");
 
