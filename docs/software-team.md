@@ -39,7 +39,7 @@ For software delivery, the Director starts PM, PO and Architect at kickoff. QA s
 
 ## From a first release to a better product
 
-State in the mission whether the team should deliver a bounded outcome or continue improving a product. Start with a small, useful journey. Keep a short ranked outlook on the current Epic in Kaneo. One next opportunity and up to three later ideas are enough. An idea does not put work in the delivery queue.
+State in the mission whether the team should deliver a bounded outcome or continue improving a product. Start with a small, useful journey. Keep a short ranked outlook on the current Epic in Kaneo. Develop the leading opportunity with a concrete user, workaround, failure case and a way to test the assumption. Retire weaker ideas as evidence changes. An idea does not put work in the delivery queue.
 
 After confirming acceptance, the whole-mission PO compares the shipped experience with the needs of a returning user. Consider observed friction, alternative solutions, expected value and implementation risk. Missing requirements belong to the current delivery. For a worthwhile improvement, open one new Epic in the same project, explain the expected change for users and protect existing journeys. PM and QA plan against the new Epic. Leave the accepted history intact.
 
@@ -49,13 +49,15 @@ For a bounded assignment or when further work needs new evidence, the PO records
 
 For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
 
-When the Architect inspects an individual PR during read-only observation, the routine transfers it to integration. Listing repositories or PRs alone does not trigger a review. Integration rechecks eligibility and the current head.
+A focus decision of `wait` is a proposal. Before sleeping, the team considers work independent of the named dependency. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.
 
-Before the first Component attempt, the Architect follows integration writes with a publication check. After that attempt, the Architect selects publication explicitly for new API wiring or a missing contract version. Reviewing a handbook change can then lead straight back to design work. Every Component submission still requires verified pins for its provided and consumed APIs.
+- PO runs discovery on the first spare turn of an increment and compares alternatives in Kaneo. A successful walkthrough leads directly to a guide check. Publish only behavior that users can actually exercise.
+- PM checks the next handoff, gaps in ownership and navigation. Leave unready work planned. The Director can challenge a specific gap between the mission and the emerging product without assigning work.
+- QA can repair fixtures against a reviewed contract and publish runnable scenarios before services deploy. After recording behavior, review the Test against its required evidence and integrated automation. A completed assessment can have a failing verdict. Keep Final verification separate.
+- ARCH checks integration eligibility and the current head before a merge. Select publication for new API wiring or a missing contract version. Each Component still requires verified pins for its provided and consumed APIs. DEV retains independent review of ARCH's API changes.
+- Both engineers work in the same checkout across focused edits, verification and packaging. A validation interruption or failure cannot dispatch packaging. The packaging step rechecks the actual commit and diff. Reconcile merged work against the build and running image before closure.
 
-After packaging, DEV checks the handoff once. Use reconciliation when a release decision is due. Select the oldest actionable merged change. Share its actual Route, build and running image in the Story so QA and PO can use it. Pending integration or rollout leaves work open.
-
-QA revisits a new test-code handoff once and otherwise refreshes the relevant dependency. PO uses a recorded browser observation to refine the product and selects guide maintenance when a user journey changes. Keep the Epic unchanged when the evidence supports it. Explain material changes to acceptance criteria and their effect on existing work. The Architect can resume design work after an interrupted documentation attempt.
+Transitions use activity outcomes or decisions about the work. A successful tool invocation alone cannot establish a submission, a merge, a test verdict or acceptance.
 
 Release lookup and browser instructions are available through the relevant tool profiles. A live URL can be recovered from OpenShift even when a teammate has not yet posted it. Use the reviewed specification and Registry version to understand API behavior.
 

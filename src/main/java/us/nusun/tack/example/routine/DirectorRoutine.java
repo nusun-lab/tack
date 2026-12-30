@@ -88,6 +88,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             - milestone: after staffing, set one clear direction in the mission channel.
                               Later recognize a concrete new achievement once, credit its owners and set
                               the next outcome. Skip unchanged progress. Staffing outranks celebration.
+                            - direction: an emerging capability or changed plan exposes a risk to the
+                              mission's purpose, an underserved audience or an unresolved tradeoff.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -131,9 +133,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-select-focus")
                 .choice()
                     .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
-                        .to("tack:decide?id=director-focus&lane=low-pass&choices=guidance,milestone,complete,wait")
+                        .to("tack:decide?id=director-focus&lane=low-pass&choices=guidance,milestone,direction,complete,wait")
                     .otherwise()
-                        .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,complete,wait")
+                        .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,direction,complete,wait")
                 .end();
 
         from("direct:director-team-update")
@@ -227,6 +229,17 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=director-guidance&toolProfile=" + TeamChatToolProfile.ID)
                 .to("tack:thought-exit?name=director-guidance-focus");
+
+        from("direct:director-focus-direction")
+                .routeId("director-focus-direction")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Compare what the team is building with why a real user would return. Find one
+                        consequential gap, especially if a milestone is being mistaken for the whole mission.
+                        Challenge the team with a concrete user situation or clarify one mission tradeoff.
+                        Check prior direction before speaking. Skip an unchanged challenge. The PO decides
+                        product scope and the PM assigns work. Never ask for status or routine approvals.
+                        """))
+                .to("tack:act?id=director-direction&toolProfile=" + TeamChatToolProfile.ID);
 
         from("direct:director-focus-milestone")
                 .routeId("director-focus-milestone")

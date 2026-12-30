@@ -46,6 +46,12 @@ public final class RepositoryWritingGuidance {
             """;
 
     static final String BUILD = """
+            Test one observable at the HTTP boundary first. For a consumer capture the exact upstream
+            method, path, query and headers in the fixture. For a provider assert the response and resulting
+            state. Start from the generated README, pinned specification and one relevant source file.
+            Prefer one failing assertion over decompiling dependencies, searching JARs or fetching framework
+            sources. Inspect the first relevant failure and change the hypothesis before another run.
+            Keep each command's output short. Reuse the known checkout, reports and fixture.
             Run Maven in the foreground with a concise log. For example:
             log=$(mktemp); mvn -B -ntp clean verify >"$log" 2>&1; rc=$?; tail -60 "$log"; exit "$rc"
             Maven clean deletes target/ including any log there. After a timeout check

@@ -9,7 +9,6 @@ import us.nusun.tack.example.tool.EngineeringWorkToolProfile;
 import us.nusun.tack.example.tool.IntegrationToolProfile;
 import us.nusun.tack.example.tool.ProjectDocumentationToolProfile;
 import us.nusun.tack.example.tool.RepositoryWritingGuidance;
-import us.nusun.tack.example.tool.SourceControlToolProfile;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
 import us.nusun.tack.example.tool.WorkspaceReadonlyToolProfile;
 import us.nusun.tack.framework.routine.RoutineProvider;
@@ -67,11 +66,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
                 .withLaneBinding(LlmPassType.CONSOLIDATION, "low-pass")
                 .build();
-    }
-
-    private static boolean submittedTemplate(org.apache.camel.Exchange exchange) {
-        return exchange.getProperty("lastSuccessfulTools") instanceof List<?> names
-                && names.stream().anyMatch(name -> name.toString().endsWith("scaffolder-mcp-extras.execute-template"));
     }
 
     @Override
@@ -205,16 +199,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
                         decision affecting the interface when they could change the next action. Report exact locators.
                         """))
-                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID)
-                .to("direct:architect-after-orientation");
-
-        // A detailed read is a handoff for eligibility checks, never permission to merge.
-        from("direct:architect-after-orientation")
-                .routeId("architect-after-orientation")
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && (tools.contains("gitea__pull_request_read") || tools.contains("github__pull_request_read")))
-                    .to("direct:architect-focus-integration")
-                .end();
+                .to("tack:act?id=architect-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.OBSERVATION_ID);
 
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
@@ -233,6 +218,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         technical follow-up out of docs. Return specific risks and coaching for the team.
                         """))
                 .to("tack:act?id=architect-design&toolProfile=" + ProjectDocumentationToolProfile.ID)
+                .filter(exchangeProperty("act.architect-design.outcome").in("SUCCEEDED", "PARTIAL"))
+                    .to("direct:architect-design-followup")
+                .end();
+
+        from("direct:architect-design-followup")
+                .routeId("architect-design-followup")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         For new findings only, record technical backlog on the related Kaneo Epic with
                         risk, affected behavior, observable completion criterion and priority recommendation.
@@ -290,10 +281,19 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-after-submission")
                 .routeId("architect-after-submission")
-                .filter(ArchitectRoutine::submittedTemplate)
-                    .delay(8000)
-                    .to("direct:architect-focus-task")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Does this submission have a verified task ID for the intended resource to observe now?
+                        A plan, metadata, or an older task for another target does not count.
+                        """))
+                .to("tack:decide?id=architect-task-submitted&lane=low-pass")
+                .filter(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("yes"))
+                    .to("direct:architect-observe-submission")
                 .end();
+
+        from("direct:architect-observe-submission")
+                .routeId("architect-observe-submission")
+                .delay(8000)
+                .to("direct:architect-focus-task");
 
         from("direct:architect-focus-task")
                 .routeId("architect-focus-task")
@@ -333,17 +333,22 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         incomplete. Do not read other Systems for examples or bootstrap a repository.
                         """))
                 .to("tack:act?id=architect-api-target&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Choose observe for a newly submitted API task with a verified task ID.
+                        Choose author only for the verified API repository with a matching descriptor,
+                        System, branch, and draft path and a required specification change.
+                        Choose hold for an uncertain owner, pending provisioning or no change.
+                        """))
+                .to("tack:decide?id=architect-target&lane=low-pass&choices=observe,author,hold")
                 .to("direct:architect-after-target");
 
         from("direct:architect-after-target")
                 .routeId("architect-after-target")
                 .choice()
-                    .when(ArchitectRoutine::submittedTemplate)
-                        .to("direct:architect-after-submission")
-                    .when(exchange -> "SUCCEEDED".equals(exchange.getProperty("act.architect-api-target.outcome"))
-                            && exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                            && (tools.contains("gitea__get_file_contents") || tools.contains("github__get_file_contents")))
-                        .to("direct:architect-author-contract")
+                    .when(exchangeProperty("decision.architect-target.result").isEqualTo("observe"))
+                    .to("direct:architect-observe-submission")
+                .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
+                    .to("direct:architect-author-contract")
                 .end();
 
         from("direct:architect-author-contract")
@@ -386,9 +391,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-after-contract")
                 .routeId("architect-after-contract")
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && (tools.contains("gitea__pull_request_write") || tools.contains("github__create_pull_request")
-                            || tools.contains("github__update_pull_request")))
+                .filter(exchangeProperty("act.architect-contract.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:architect-contract-feedback")
                 .end();
 
@@ -426,11 +429,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Return each exact API ref, repository, PR, clone COMMIT, published version and comparison
                         together. For each missing backend list OWN and consumed pins separately. Stop there.
                         """))
-                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && tools.contains("sandbox_exec"))
-                    .to("direct:architect-focus-provider")
-                .end();
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
 
         from("direct:architect-focus-provider")
                 .routeId("architect-focus-provider")
@@ -497,7 +496,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-implementation")
                 .routeId("architect-implementation")
-                .setProperty("decision.architect-has-work.result", constant("no"))
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use your authenticated Kaneo user ID to list assigned in-progress and to-do tasks. Prioritize
                         actionable Defects before Stories, and in-progress before to-do within each kind. Skip in-review,
@@ -510,28 +508,22 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Is one valid ARCH-assigned engineering unit now selected in-progress with enough context to
-                        implement? Answer yes or no.
+                        Choose implementation for a valid assigned in-progress ticket with a known
+                        repository and a required file change. Choose investigation if verified findings
+                        alone satisfy the selected task. Choose none for missing scope or ownership.
                         """))
-                .to("tack:decide?id=architect-has-work")
-                .choice()
-                    .when(exchangeProperty("decision.architect-has-work.result").isEqualTo("yes"))
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Choose investigation only when findings alone satisfy the Story.
-                                Choose implementation for any required file change, including a guide
-                                correction that also requires verifying the technical facts.
-                                """))
-                        .to("tack:decide?id=architect-work-kind&choices=investigation,implementation")
-                        .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
-                        .setHeader(TackHeaders.PROMPT, constant("""
-                                Record exact owner/repo/PR, head and criteria demonstrated or still open on the selected task.
-                                Move it to in-review when the open PR matches its stated task scope and has relevant validation.
-                                Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
-                                Reconcile after merge in the separate focus.
-                                For an investigation, record verified findings for PM. A Story whose sole evidence
-                                objective is fulfilled can be done without a PR.
-                                """))
-                        .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
+                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
+                .filter(exchangeProperty("decision.architect-work-kind.result").isNotEqualTo("none"))
+                    .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Record exact owner/repo/PR, head and criteria demonstrated or still open on the selected task.
+                            Move it to in-review when the open PR matches its stated task scope and has relevant validation.
+                            Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
+                            Reconcile after merge in the separate focus.
+                            For an investigation, record verified findings for PM. A Story whose sole evidence
+                            objective is fulfilled can be done without a PR.
+                            """))
+                    .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .end();
 
         from("direct:architect-work-investigation")
@@ -546,26 +538,63 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-work-implementation")
                 .routeId("architect-work-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Before editing, use get_task on the selected task ID. Verify its ticket, title and concrete criteria
-                        against the parent outcome in thought. Route conflicting or missing scope to PM/PO.
-                        An API contract Story belongs in its scaffolded API repository. Work there and verify the
-                        authored revision in the Registry before reporting delivery. Repair a failed quality gate there.
-                        %s
-                        For an assigned client Story, verify the consumer repository. Implement and test
-                        against the pinned API and an isolated fixture. Check the actual provider Service
-                        and port before using the generated host setting. Read the generated README.
-                        Preserve independent DEV work. Ensure build verification passes before pushing.
-                        Use the Component golden path for a new provider and keep its generated delivery configuration.
-                        Implement one coherent slice of those criteria and reuse the task branch/PR. Before pushing,
-                        compare the diff and behavioral checks to the criteria. In the PR, state which criteria the current
-                        head demonstrates and which remain open. Correct or accurately re-scope a mismatched PR; otherwise hold it.
-                        """.formatted(contractPreflight)))
-                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the exact branch/head and SCM PR state. Compare the diff and checks that actually ran with
-                        the selected ticket's criteria, naming any mismatch or remaining gap.
+                        Work only on the selected ticket. Verify its criteria, ownership, current checkout,
+                        branch and unfinished work. Keep the pinned contract and generated delivery setup.
+                        For a client, build the smallest working user interaction with a real request and
+                        an isolated provider fixture. For other changes implement one testable behavior.
+                        Run a focused check and fix the first failure. Preserve your edits in the checkout.
+                        Return the exact path, branch, edits, test result and remaining gap. Leave full
+                        validation, commit and PR to the next activities.
                         """))
-                .to("tack:act?id=architect-validation-step&toolProfile=" + SourceControlToolProfile.ID);
+                .to("direct:architect-edit")
+                .filter(exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true))
+                    .setHeader(TackHeaders.PROMPT, constant("""
+                            Resume the same edits. Inspect the existing branch, diff and last check before
+                            acting. Verify uncertain writes. Solve the first failure or finish one runnable
+                            slice. Preserve pending edits and report remaining work for verification.
+                            """))
+                    .to("direct:architect-edit")
+                .end()
+                .to("direct:architect-after-edit");
+
+        from("direct:architect-edit")
+                .routeId("architect-edit")
+                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
+
+        from("direct:architect-after-edit")
+                .routeId("architect-after-edit")
+                .filter(and(exchangeProperty("act.architect-implementation-step.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-implementation-step.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:architect-verify")
+                    .filter(and(exchangeProperty("act.architect-validation-step.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.architect-validation-step.interrupted").isNotEqualTo(true)))
+                        .to("direct:architect-package")
+                    .end()
+                .end();
+
+        from("direct:architect-verify")
+                .routeId("architect-verify")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Verify the selected ticket in the existing checkout. Inspect status and the last
+                        command first. Fix the concrete failure or missing assertion, then check the
+                        affected behavior. For a UI exercise rendered interactions and the actual proxy
+                        request including credentials and query parameters with an isolated fixture.
+                        Confirm the real provider Service and port separately from fixture settings.
+                        For Maven run clean verify. For a guide check its references. Commit only validated
+                        edits locally. Return commit, diff scope, counts and gaps. Report success only for
+                        the validated local change. Do not push here.
+                        """))
+                .to("tack:act?id=architect-validation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
+
+        from("direct:architect-package")
+                .routeId("architect-package")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Match the validated commit and diff to the current assignment, branch and clean
+                        checkout. With gaps, unverified changes or a changed head stop and report the issue.
+                        Otherwise push this commit and open or update the existing upstream PR. Verify the
+                        actual head and base. Record ticket, covered behavior and test receipt. Do not merge.
+                        """))
+                .to("tack:act?id=architect-package&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
 
         from("direct:architect-focus-integration")
                 .routeId("architect-focus-integration")
@@ -692,6 +721,22 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Look for a contribution independent of the reported blocker.
+                        - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
+                        - implementation: independent assigned work or unfinished edits you can test locally.
+                        - design: update a missing or stale maintainer guide, test a concrete assumption
+                          or turn a newly identified recovery risk into a technical recommendation.
+                        - coordination: an engineer needs a concrete answer.
+                        - pause: only external dependencies remain. Name one and what will change.
+                        Do not recheck an unchanged review hold or repeat a completed investigation.
+                        """))
+                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,pause")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
+
+        from("direct:architect-focus-pause")
+                .routeId("architect-focus-pause")
                 .choice()
                     .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
                             && (exchange.getProperty("act.architect-design.outcome") == null

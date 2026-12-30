@@ -89,7 +89,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: fill an idle engineer's queue. When DEV builds a service and a client
+                            - active-flow: anticipate the next handoff. Ready independent work before an
+                              engineer finishes or submits for review. When DEV builds a service and a client
                               Component consumes its published API, assign the client to ARCH now. Local fixtures
                               enable parallel development. Only live verification needs a deployed implementation.
                               Otherwise resolve a real dependency or route new review evidence.
@@ -390,8 +391,29 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                     .when(exchangeProperty("act.pm-project-basics.outcome").isNull())
                         .to("direct:pm-focus-documentation")
                     .otherwise()
-                        .delay(120000)
-                        .to("direct:pm-focus-refresh")
+                        .to("direct:pm-consider-work")
                 .end();
+
+        from("direct:pm-consider-work")
+                .routeId("pm-consider-work")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Look ahead one handoff. For the next user-visible result which prerequisite
+                        changed, who can act independently, and which dependency is only assumed?
+                        - active-flow: make an existing ready Story executable before its owner is idle.
+                        - planning: changed requirements, risk or a missing journey require replanning.
+                        - documentation: update System navigation for new pages or changed project basics.
+                        - coordination: a concrete unresolved product, design, guide or coverage gap
+                          needs its owner. Ask once. Leave the work and lifecycle with that owner.
+                        - pause: all actionable work has owners and nothing changed. No status chatter.
+                        Do not fill capacity with speculative tasks or duplicate a pending handoff.
+                        """))
+                .to("tack:decide?id=pm-capacity&lane=low-pass&choices=active-flow,planning,documentation,coordination,pause")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:pm-focus-${exchangeProperty.decision.pm-capacity.result}");
+
+        from("direct:pm-focus-pause")
+                .routeId("pm-focus-pause")
+                .delay(120000)
+                .to("direct:pm-focus-refresh");
     }
 }

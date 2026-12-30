@@ -163,6 +163,33 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Before yielding, consider work independent of the blocker.
+                        - refresh: an authored API head still needs your independent review.
+                        - reconcile: merged work or changed review feedback needs verification.
+                        - implementation: a different ready assignment or an unfinished local test or
+                          refactoring on an active ticket can advance without the pending dependency.
+                        - investigate: a concrete engineering question would unblock design or a test.
+                        - pause: no productive work. Name the external change needed. Do not repeat a check.
+                        """))
+                .to("tack:decide?id=dev-capacity&lane=low-pass&choices=refresh,reconcile,implementation,investigate,pause")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:dev-focus-${exchangeProperty.decision.dev-capacity.result}");
+
+        from("direct:dev-focus-investigate")
+                .routeId("dev-focus-investigate")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Reproduce one specific technical uncertainty from the current Component or contract
+                        with a small isolated check. Keep the task checkout intact. Return the result,
+                        reproducible check and affected decision. Leave source changes for assigned work.
+                        """))
+                .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.ID)
+                .filter(exchangeProperty("act.dev-investigation.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:dev-work-closeout-no-source")
+                .end();
+
+        from("direct:dev-focus-pause")
+                .routeId("dev-focus-pause")
                 .delay(120000)
                 .to("direct:dev-focus-refresh");
 
@@ -444,27 +471,23 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         it before further exploration. Use the generated README and pinned
                                         contract for the affected operations. Diagnose the first real test
                                         failure from its report, correct it and rerun in this checkout.
-                                        Exercise HTTP status, media type, response and actual state. Include
-                                        malformed inputs, isolation and concurrency where applicable.
-                                        For a client exercise rendered controls and proxy calls. Use a local
-                                        HTTP fixture for builds and the deployed provider for live proof.
-                                        Run mvn -B clean verify. Commit validated edits locally. Report path,
-                                        branch, HEAD, status, test receipt, gaps and precise next action.
-                                        Leave push and PR to packaging.
+                                        Stop after the focused edit and test cycle. Report checkout, branch,
+                                        HEAD, status, changed behavior, check, gaps and precise next action.
+                                        Leave full verification, commit and packaging for the next activities.
                                         """))
                                     .to("direct:dev-code")
-                                    .filter(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true))
-                                        .to("direct:dev-package")
-                                    .end()
+                                    .to("direct:dev-after-edit")
                                     .choice()
                                         .when(exchangeProperty("act.dev-delivery-step.interrupted").isEqualTo(true))
                                             .setProperty("devImplementationStepProgress", constant(false))
-                                        .when(or(exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
+                                        .when(or(exchangeProperty("act.dev-validation-step.durableProgress").isEqualTo(true),
+                                                exchangeProperty("act.dev-delivery-step.durableProgress").isEqualTo(true),
                                                 exchangeProperty("act.dev-package.durableProgress").isEqualTo(true)))
                                             .setProperty("devImplementationMadeProgress", constant(true))
                                             .setProperty("devImplementationStepProgress", constant(true))
                                     .end()
                                     .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                                            exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true),
                                             exchangeProperty("act.dev-package.interrupted").isNotEqualTo(true)))
                                         .setHeader(TackHeaders.PROMPT, constant("""
                                                 Record exact owner/repo/PR, head, criteria demonstrated and gaps on the selected task.
@@ -529,9 +552,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             directly. Do not spend this pass researching libraries or re-reading whole files.
                             Resolve uncertain writes by inspecting their effects. Never repeat a confirmed write.
                             If ownership or prerequisites changed, or a failure persists without a new approach,
-                            stop with the precise blocker. Otherwise finish validation, commit locally and report
-                            task, path, branch, HEAD, status, changes, test results and remaining work. Leave
-                            push and PR creation to packaging.
+                            stop with the precise blocker. Otherwise finish the focused check and report
+                            task, path, branch, HEAD, status, changes, test results and remaining work.
                             """))
                     .to("direct:dev-code-pass")
                     .setProperty("devContinuations", simple("${exchangeProperty.devContinuations}++", Integer.class))
@@ -541,6 +563,37 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-code-pass")
                 .to("tack:act?id=dev-delivery-step&toolProfile=" + SourceControlWriteToolProfile.ID);
 
+        from("direct:dev-after-edit")
+                .routeId("dev-after-edit")
+                .removeProperty("act.dev-validation-step.interrupted")
+                .removeProperty("act.dev-validation-step.durableProgress")
+                .removeProperty("act.dev-package.outcome")
+                .removeProperty("act.dev-package.interrupted")
+                .removeProperty("act.dev-package.durableProgress")
+                .filter(and(exchangeProperty("act.dev-delivery-step.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.dev-delivery-step.outcome").in("SUCCEEDED", "PARTIAL")))
+                    .to("direct:dev-verify")
+                    .filter(and(exchangeProperty("act.dev-validation-step.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.dev-validation-step.interrupted").isNotEqualTo(true)))
+                        .to("direct:dev-package")
+                    .end()
+                .end();
+
+        from("direct:dev-verify")
+                .routeId("dev-verify")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Stay in the selected task checkout. Check status and compare the diff to its acceptance
+                        examples. Resolve the first failing test, rerun it and close missing coverage. Use
+                        HTTP status, media type and state assertions for API changes. Include malformed
+                        inputs, isolation and concurrency as applicable. For UI work exercise rendered
+                        controls and proxy calls. Keep build tests isolated from live services. Check the
+                        runtime target against the actual provider Service and port before verification.
+                        For a Maven service run clean verify. Commit validated changes locally. Report success only
+                        for a verified commit with exact HEAD, test command, counts and remaining limitations.
+                        If still failing, preserve the edits and name the next concrete fix. Leave push to packaging.
+                        """))
+                .to("tack:act?id=dev-validation-step&toolProfile=" + SourceControlWriteToolProfile.ID);
+
         from("direct:dev-package")
                 .routeId("dev-package")
                 .setHeader(TackHeaders.PROMPT, constant("""
@@ -549,10 +602,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         change exists, return the specific next coding or test step without pushing. Reuse the
                         existing branch and PR. If the work already merged, return the merge SHA.
                         For a Maven service check that default tests can run in an empty build pod, including
-                        any test that calls localhost. Fix undeclared dependencies before submitting.
-                        When connecting a client, compare the runtime host setting to the provider's v1 Service
-                        name and port in the target namespace. The generated default uses the API name.
-                        A test fixture overrides it. Correct a mismatch and include the resolved target in the PR.
+                        any test that calls localhost. Check client targets against the verified Service.
+                        If a correction is required return it for repair and validation before submission.
+                        Never edit source or publish a different commit during packaging.
                         Push the validated feature branch and open or update one upstream PR. For contributor
                         restrictions use the native fork tool and verified fork upstream. Push the same commit
                         to the fork, then open upstream with head <login>:<branch>. Do not repeat a denied push.

@@ -34,8 +34,6 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
                 .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + RepositoryWritingGuidance.BUILD + """
                         Advance the selected task in its existing Component checkout. Verify origin against the
                         Component catalog annotation. Keep the verified path, branch, HEAD and last test result.
-                        Use small edits and executable HTTP tests. Skip dependency bytecode, JAR searches and
-                        framework internals. Resolve uncertainty with a focused test against the running route.
                         For Camel JSON handlers keep rest().openApi() and direct:operationId. To control parsing
                         and errors, use restConfiguration().bindingMode(RestBindingMode.off) before the binding.
                         Read the raw request as InputStream with an ObjectMapper configured with

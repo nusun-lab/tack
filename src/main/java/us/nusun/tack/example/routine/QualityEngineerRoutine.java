@@ -56,7 +56,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, QA user ID, Mattermost team/channel IDs, system
                         owner/repo and test paths. Keep current Epic acceptance, Test and Defect locators, PRs,
-                        behavioral evidence, execution limits and outstanding questions.
+                        behavioral evidence, execution limits and outstanding questions. Separate code you
+                        can write from live assertions you can run. Keep the next missing case and changed pin.
                         """))
                 .to("tack:thought-enter?name=qa-root&maxTokens=950")
                 .to("direct:qa-focus-test-planning")
@@ -75,7 +76,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               You own this even when a teammate says the PO or Architect must close your Test.
                             - foundation: fix any changes requested on your System PR first. You are the
                               author. ARCH reviews and merges. Waiting for the reviewer to edit your branch
-                              would strand it. Also use this for missing coverage before implementation.
+                              would strand it. A known mismatch between tests and the reviewed API, stale
+                              helper, missing fixture or unimplemented scenario is actionable immediately.
                               Choose this to publish required reruns that exist only in your sandbox.
                             - test-engineering: run available black-box checks or explore changed behavior.
                               Run Final verification after all required Stories are done and deployed.
@@ -151,16 +153,19 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.ID)
                 .to("direct:qa-after-planning");
 
-        // Selection verifies ownership and readiness again. A successful status write alone never starts a test.
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        What can this assessment do now? Choose foundation for new coverage or repairs
+                        once a System exists. Choose execute for a runnable assessment or ready Final.
+                        Choose defer if no Test was identified or the only work is externally blocked.
+                        """))
+                .to("tack:decide?id=qa-plan-next&lane=low-pass&choices=foundation,execute,defer")
                 .choice()
-                    .when(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                            && tools.contains("kaneo__update_task_status"))
-                        .to("direct:qa-focus-test-engineering")
-                    .when(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                            && tools.contains("kaneo__create_task"))
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("foundation"))
                         .to("direct:qa-focus-foundation")
+                    .when(exchangeProperty("decision.qa-plan-next.result").isEqualTo("execute"))
+                        .to("direct:qa-focus-test-engineering")
                 .end();
 
         from("direct:qa-focus-foundation")
@@ -172,8 +177,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         the assessment is done or the reviewer alone owes a decision, report NOOP. Otherwise claim
                         the assessment for writing tests now and retain the verified System
                         repository if known. Authoring can look it up when still unknown.
-                        Identify available criteria, fixtures, reviewed paths and any open test PR. Report
-                        the Test ID and one missing slice of automation. Do not wait for deployment.
+                        Report the Test ID, existing PR, verified contract locator and one missing slice:
+                        reconcile a changed API, implement a scenario, or improve isolation or assertions.
+                        Deployment gates live verification only. Return NOOP for unchanged coverage.
                         """))
                 .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.ID)
                 .filter(exchangeProperty("act.qa-foundation-context.outcome").isEqualTo("SUCCEEDED"))
@@ -334,8 +340,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         the exact prerequisite and yield. Work ONLY in tests/ in the System repository.
                         On requested changes, fetch your existing PR head, correct the cited problem,
                         verify it and push to the same branch. Report the replacement head for review.
-                        Otherwise extend the System suite in place. With the generated foundation, run the demo
-                        once, write product Gherkin for the highest-risk journey and type-check its steps.
+                        Otherwise extend the System suite in place. Reconcile existing helpers with the exact
+                        reviewed specification first. Check fields, paths, statuses and identity semantics.
+                        Implement one missing high-risk behavior with real assertions. Use the scaffold's
+                        type check and Cucumber dry run before a live target exists. No live target is
+                        required to correct code, check discovery of steps or publish changes for review.
                         For an older System without a suite, start with one runnable product check.
                         Add live assertions as contracts and controls appear.
                         Pending behavior can fail early. Report the exact gap and preserve the test for rerun.
@@ -403,15 +412,13 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         open and name the gap for the separate authoring activity. No PRs in this pass.
                         Before closure compare the saved comment with the native results. Each Git SHA has
                         40 hex digits and each sha256 digest has 64. Correct transcription errors on this Test.
-                        Record PASS or FAIL separately from status. When the scoped assessment is executed
-                        and required automation integrated, mark done even on FAIL. Hand new failures
-                        to defect-feedback for filing. Missing execution is pending. Rerun Final after repair before
-                        recommending acceptance. Keep reusable test code in the System via authoring.
-                        Use in-review only for an open required test PR. The Product Owner owns Epic acceptance.
+                        Record PASS or FAIL separately from status. A completed assessment can find failures.
+                        Name every unexecuted case and any missing automation. Hand new failures to
+                        defect-feedback. Leave status and closure to test-review. Rerun Final after repair
+                        before recommending acceptance. The Product Owner owns acceptance.
                         """))
                 .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID)
-                .filter(exchange -> exchange.getProperty("lastSuccessfulTools") instanceof List<?> tools
-                        && tools.contains("kaneo__create_task_comment") && !tools.contains("kaneo__update_task_status"))
+                .filter(exchangeProperty("act.qa-test-engineering-step.outcome").in("SUCCEEDED", "PARTIAL"))
                     .to("direct:qa-focus-test-review")
                 .end();
 
@@ -536,6 +543,23 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-focus-wait")
                 .routeId("qa-focus-wait")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Set aside live verification. Which independent test contribution is still open?
+                        - foundation: any known contract mismatch, deferred helper change, missing browser
+                          action, invalid-input, multi-user or concurrency case you can implement locally.
+                          A planned reconciliation is unfinished work. A deployment cannot fix test source.
+                        - test-review: a review response or merged suite needs disposition.
+                        - test-engineering: a changed slice permits a partial run or exploratory check.
+                        - test-planning: the Epic lacks an assessment or a separately planned Final.
+                        - pause: only external work remains. Name the missing evidence. Skip completed
+                          investigations and do not repeat an unchanged PR, board or release check.
+                        """))
+                .to("tack:decide?id=qa-capacity&lane=low-pass&choices=foundation,test-review,test-engineering,test-planning,pause")
+                .setHeader(TackHeaders.DECISION, body())
+                .toD("direct:qa-focus-${exchangeProperty.decision.qa-capacity.result}");
+
+        from("direct:qa-focus-pause")
+                .routeId("qa-focus-pause")
                 .delay(120000)
                 .to("direct:qa-wait-review");
     }
