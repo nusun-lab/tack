@@ -259,11 +259,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-flow")
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Resolve the selected Story, dependency, handoff, or engineer queue gap. Read its verified locator and
-                        relevant Epic child relations. Stop after that intervention or report no action; skip a board-wide audit.
+                        Resolve one Story, dependency, handoff or engineer queue gap. Read its verified
+                        locator and relevant Epic child relations. Stop after that intervention. Skip a board-wide audit.
+                        Promote only a planned Story. Leave Defect status to its owners. If a rejected
+                        Defect reappears in the queue, refer it to PO triage once. Moving it to to-do
+                        invites another engineer to claim it. A closed PR cannot reverse a disposition.
                         Keep the first usable journey ahead of secondary work. Count
                         in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
-                        Read the Story again after assignment. Promote only if still planned and ready.
+                        Read the Story again after assignment. Check that it is still planned and ready.
                         An engineer may already have claimed it. Never move claimed work back to to-do.
                         Never claim or close another role's work, even with PASS evidence. Leave all Test edits
                         and status changes to QA. If QA is executing the remaining Tests, wait. Report missing

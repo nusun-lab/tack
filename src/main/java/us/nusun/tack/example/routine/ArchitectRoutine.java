@@ -541,9 +541,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work only on the selected ticket. Verify its criteria, ownership, current checkout,
                         branch and unfinished work. Keep the pinned contract and generated delivery setup.
-                        For a client, first check its running entry point if deployed. Fix a broken
-                        connection to the provider before adding another interaction. Exercise one
-                        real request with an isolated fixture. For other changes implement one testable behavior.
+                        For a client, first check its running entry point if deployed. If the page is
+                        broken, make that one failure your entire change. Exercise the real entry point
+                        against a local provider fixture and assert the rendered result. Hand off that
+                        repair before adding another interaction. Otherwise implement one testable behavior.
                         Run a focused check and fix the first failure. Preserve your edits in the checkout.
                         Return the exact path, branch, edits, test result and remaining gap. Leave full
                         validation, commit and PR to the next activities.
@@ -552,8 +553,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .filter(exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Resume the same edits. Inspect the existing branch, diff and last check before
-                            acting. Verify uncertain writes. Solve the first failure or finish one runnable
-                            slice. Preserve pending edits and report remaining work for verification.
+                            acting. Verify uncertain writes. Reproduce one failure in a focused test.
+                            Make a source edit and rerun that test. If the probe cannot discriminate
+                            between causes, state the missing observation and stop. Skip further library
+                            searches and decompilation. Hand off a runnable slice for verification.
                             """))
                     .to("direct:architect-edit")
                 .end()
