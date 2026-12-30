@@ -29,8 +29,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     private static final String REVIEW_OWNERSHIP = """
             You own integration of every mission PR, including your own. A docs-only PR
             needs your review and merge even if it raises no architecture question.
-            For any open PR awaiting you, choose integration now. Check prerequisites there.
-            An API you authored waits for DEV's verdict on its head. A concrete outstanding
+            Integrate eligible PRs now. A System PR adding an API waits for its authored
+            contract to merge. An API you authored waits for DEV's verdict on its head. A concrete outstanding
             change request or required external approval can also justify other work.
             QA owns all System test changes, including any listed on your Story.
             """;
@@ -126,7 +126,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Keep a row per responsibility with System, API ref, repo, authored PR, publication SHA,
                         providing Component, consumed refs and wiring. Start independent contracts while waiting.
                         Work in order for each API you provision:
-                        0. Only a System exists? Choose platform to scaffold an API repository first.
+                        0. Activated System with no API? Choose contract to create the first draft and author it.
                         1. Check for an authored PR first. Main can still be empty throughout review.
                            Only a draft without an authored PR needs initial contract work.
                         2. Keep the reviewed head stable while awaiting DEV's independent Epic verdict.
@@ -141,11 +141,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - design: publish the design in the System. Correct stale architecture guidance
                           here when raised by PO or QA, even without a Story or further code changes.
                           Track your design PR through integration before finishing.
-                        - platform: submit one missing System or API draft. Every backend that exposes its own API
-                          needs its own draft, even a consumer of an existing provider.
-                        - task: reconcile an existing Scaffolder task by ID, including generated wiring.
+                        - platform: create the missing System and activate it in the Domain.
+                        - task: reconcile a System or Component task by ID, including its generated wiring.
                         - refresh: a missing or contradicted repository map needs catalog discovery.
-                        - contract: author a new specification or address concrete review feedback.
+                        - contract: create or recover an API draft, author it or address concrete feedback.
+                          Use one API per service boundary. Group operations for the same responsibility.
                           Keep System API wiring pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
                         - provider: submit one missing Component after verifying publication of every API it serves or
@@ -282,38 +282,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-platform")
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        In Domain %s identify one System for the whole product. Map each API to the Component
-                        that serves it. List callers separately. A client-only Component needs no draft. Use short unique lowercase names
-                        derived from the product name in this mission's goal. For a new product use that
-                        lowercase name for systemName. Start by querying that exact System by name.
-                        Other Systems with similar goals belong to different teams. Do not adopt, modify
-                        or recreate them. If absent, check this product's own repository and activation.
-                        Check the exact catalog entity, System PRs and existing repository before creation.
-                        A pending task, existing repo or PR calls for reconciliation. Never repeat a submission
-                        against unchanged state. If absent, fetch metadata and execute ONE native template:
-                        system-golden-path first, then openapi-specification-golden-path for a missing API under the
-                        activated System. Leave specificationFile unset. Keep the combined service and namespace
-                        webhook DNS label within 63 characters. Guidance: %s.
-                        Stop on submission. Return the exact taskId, template, target and expected repository.
-                        The next activity reads outcomes and handles wiring. No sleeping or polling here.
+                        In Domain %s identify one System for the whole product. For a new product use
+                        its lowercase name for systemName. Check the exact System, repository and Domain
+                        PRs before creation. Other Systems with similar goals belong to different teams.
+                        Existing repo, task or PR: return its locator for reconciliation. Never resubmit.
+                        If absent, fetch metadata and execute system-golden-path once. Guidance: %s.
+                        Return SUCCEEDED with taskId only for a submission. Activation follows.
                         """.formatted(domain, platformDocumentation)))
-                .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
-                .to("direct:architect-after-submission");
-
-        from("direct:architect-after-submission")
-                .routeId("architect-after-submission")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Classify this platform result: ${exchangeProperty.act.architect-platform.summary}
-                        Choose draft for an API task and wiring for a System task, including completed
-                        tasks with a generated PR still awaiting integration.
-                        Choose none for plans, metadata, an older task or uncertain submission.
-                        """))
-                .to("tack:decide?id=architect-task-submitted&lane=low-pass&choices=draft,wiring,none")
-                .choice()
-                    .when(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("draft"))
-                        .to("direct:architect-observe-draft")
-                    .when(exchangeProperty("decision.architect-task-submitted.result").isEqualTo("wiring"))
-                        .to("direct:architect-observe-submission")
+                .to("tack:act?id=architect-platform&toolProfile=" + DeveloperHubToolProfile.SYSTEM)
+                .filter(exchangeProperty("act.architect-platform.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:architect-observe-submission")
                 .end();
 
         from("direct:architect-observe-draft")
@@ -353,8 +331,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Completed: verify generated repo, catalog metadata and actual generated PR. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
                         merge that activation. Share the exact System repository in this mission's channel
-                        for QA staffing and documentation. An API task creates a draft. Report next focus contract with its repository,
-                        leave its System PR open until reviewed contract merge. For Component wiring confirm its
+                        for QA staffing and documentation. An API draft always returns to contract without
+                        merging its System PR. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. A completed task
                         with an open wiring PR still needs integration here. Review its diff and current
                         head, merge when safe, verify the merge and report the exact implementation repo
@@ -366,6 +344,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate ONE target API in this mission's activated System before authoring.
+                        Map each API to the service that owns it. A client-only Component needs no draft.
+                        Prefer a cohesive first service. Use a short unique lowercase API name and keep
+                        the combined service and namespace webhook DNS label within 63 characters.
                         Check open authored PRs before inspecting the default branch. For an open PR
                         report its head and review status. A placeholder on main is expected until merge.
                         Verify the API's catalog descriptor with get_file_contents on the generated repository.
@@ -379,7 +360,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-api-target&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose observe for a newly submitted API task with a verified task ID.
+                        Choose observe for a submitted API task with a verified task ID awaiting
+                        confirmation. The presence of a generated wiring PR does not change this.
                         Choose author only for the verified API repository with a matching descriptor,
                         System, branch, and draft path and a required specification change.
                         Choose hold for an open authored PR unless a specific correction is required.
@@ -392,9 +374,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-after-target")
                 .choice()
                     .when(exchangeProperty("decision.architect-target.result").isEqualTo("observe"))
-                    .to("direct:architect-observe-draft")
-                .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
-                    .to("direct:architect-author-contract")
+                        .to("direct:architect-observe-draft")
+                    .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
+                        .to("direct:architect-author-contract")
                 .end();
 
         from("direct:architect-author-contract")
@@ -403,7 +385,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Work only on the verified API target. Before editing check for an open authored PR.
                         Preserve a head awaiting review unless there is a concrete defect or change request.
                         If the descriptor or ownership does not match,
-                        return to platform without writes. Read the product-ready Epic including identity,
+                        return to contract discovery without writes. Read the product-ready Epic including identity,
                         authorization and state transitions before authoring. Ask PO about unresolved behavior.
                         Read dependent API schemas and align IDs. Walk each actor from entry to completion
                         and recovery. Which operation supplies every view field and authority? Distinguish

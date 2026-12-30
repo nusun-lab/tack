@@ -20,6 +20,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
             in this System's verified development namespace. An empty result or denied read is
             not a reason to probe guessed namespaces, other projects or unrelated pods.
             """;
+    public static final String SYSTEM = "developer-hub-system";
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
     public static final String PROVIDER = "developer-hub-provider";
 
@@ -61,7 +62,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(addCatalogRead(ToolProfile.builder(ID)).allowTool(SERVER, TECHDOCS).build(),
-                provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
+                provisioning(SYSTEM), provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
                 ToolProfile.builder(DRAFT)
                         .mcpServer(server).allowTool(SERVER, TASK_LOGS)
                         .mcpServer(scm.definition())
@@ -71,7 +72,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                                 Author on a branch of the generated API repository. A missing target belongs
-                                to platform. Never create a substitute repository via shell or SCM API.
+                                to contract discovery. Never create a substitute repository via shell or SCM API.
                                 """)
                         .allowTools(scm.id(), scm.authoringTools()).build(),
                 observations.addTo(delivery(PUBLICATION)).promptGuidance(PUBLICATION_READS)
@@ -113,7 +114,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
             String template = ref.substring(ref.lastIndexOf('/') + 1);
             if (PROVIDER.equals(id)) {
                 if (!"component-golden-path".equals(template)) {
-                    return "Use the platform focus for System and API provisioning.";
+                    return "Use platform for the System and contract for APIs.";
                 }
                 var values = request.path("values");
                 if (!values.path("implementsApi").isBoolean()) {
@@ -126,12 +127,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 } else if (values.hasNonNull("apiRef") || values.hasNonNull("providedApiVersion")) {
                     return "For a client omit apiRef and providedApiVersion. List dependencies in consumedApis.";
                 }
-            } else if ("openapi-specification-golden-path".equals(template)) {
+            } else if (GOLDEN_PATHS.equals(id)) {
+                if (!"openapi-specification-golden-path".equals(template)) {
+                    return "Only an API draft belongs in contract. Use platform for the System and provider for Components.";
+                }
                 if (request.path("values").hasNonNull("specificationFile")) {
                     return "Create the draft without specificationFile. Submit the contract through a reviewed API PR.";
                 }
             } else if (!"system-golden-path".equals(template)) {
-                return "Return the receipt now. Only the provider activity submits a Component.";
+                return "Only create the System here. Use contract for APIs and provider for Components.";
             }
             return null;
         } catch (JsonProcessingException | IllegalArgumentException invalid) {
