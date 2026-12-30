@@ -10,8 +10,19 @@ import java.util.List;
 @ApplicationScoped
 public class QualitySourceControlWriteToolProfile implements ToolProfileProvider {
     public static final String TEST_EDIT_ID = "quality-test-edit";
+    public static final String TEST_VERIFY_ID = "quality-test-verification";
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
+
+    private static final String PRODUCT_COMMAND = """
+            In the generated Cucumber suite use tests/ and npm ci once. npm test builds
+            TypeScript and selects the product profile. Bare npx cucumber-js bypasses
+            that setup and can report every binding undefined with exit code zero.
+            Check bindings with npm test -- --dry-run. This executes no assertions.
+            For a live case use the known APP_URL and API_URL, source /sandbox/browser-env.sh
+            if present and run npm test -- --tags '@yourTag'. Save output once. Inspect
+            the selected count and first failure in that output before repeating a run.
+            """;
 
     private static final String SYSTEM_SUITE = BrowserGuidance.COVERAGE + """
             Check the System checkout with git ls-files tests/ docs/testing.md. If no suite exists,
@@ -22,12 +33,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             Cucumber + TypeScript starter work in tests/. Reuse SystemWorld, named Playwright pages,
             API client, fixtureId and reports. Put Gherkin in features/ and steps in step_definitions/.
             Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
-            For the generated suite run npm ci once in tests/ and npm test -- --dry-run to check
-            step bindings offline. Avoid node_modules searches. For a targeted verification run
-            use the test tag and existing APP_URL, API_URL and browser setup. For example,
-            source /sandbox/browser-env.sh if present, then npm test -- --tags '@yourTag'.
-            Check the scenario count and first failure. A dry run executes no assertions.
-            """;
+            Avoid node_modules searches.
+            """ + PRODUCT_COMMAND;
 
     private static final String SYSTEM_CHECKS = BrowserGuidance.COVERAGE + """
             Execute actual product cases from the System's tests/ directory. The starter demo
@@ -81,6 +88,10 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.repositoryReads())
                         .promptGuidance(SYSTEM_SUITE)
+                        .build(),
+                ToolProfile.builder(TEST_VERIFY_ID)
+                        .allowTool("sandbox", "sandbox_exec")
+                        .promptGuidance(PRODUCT_COMMAND + BrowserGuidance.COVERAGE)
                         .build(),
                 testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
                         .allowTool("sandbox", "sandbox_exec")

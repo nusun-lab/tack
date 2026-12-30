@@ -444,11 +444,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-verify-coverage")
                 .routeId("qa-verify-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Verify this System diff. Check status and run the documented offline checks.
+                        Verify this System diff. Check status and run the project's test script first.
                         With known Routes and isolated fixtures run the changed scenario now and
                         save its output. Otherwise state the live coverage gap. Stay in the System
                         checkout. Leave Component source and product diagnosis to the engineer.
-                        Inspect the changed bindings. After switching users, whose page, record and
+                        Review only changed bindings and the first failure. After switching users, whose page, record and
                         state does the next assertion use? A missing required control must fail the
                         test. Repair test mistakes under tests/ and recheck the affected case.
                         A genuine failing product assertion is valid coverage. A broken harness,
@@ -476,7 +476,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-verification-pass")
                 .routeId("qa-verification-pass")
-                .to("tack:act?id=qa-verify-coverage&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EDIT_ID);
+                .to("tack:act?id=qa-verify-coverage&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_VERIFY_ID);
 
         from("direct:qa-submit-coverage")
                 .routeId("qa-submit-coverage")

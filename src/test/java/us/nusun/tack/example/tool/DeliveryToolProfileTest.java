@@ -306,6 +306,13 @@ class DeliveryToolProfileTest {
         assertFalse(edit.allowsTool("gitea", "pull_request_write"));
         assertFalse(edit.allowsTool("kaneo", "update_task_status"));
         assertFalse(edit.allowsTool("openshift", "pods_get"));
+        var verify = profiles.stream().filter(p -> QualitySourceControlWriteToolProfile.TEST_VERIFY_ID.equals(p.id()))
+                .findFirst().orElseThrow();
+        assertTrue(verify.allowsTool("sandbox", "sandbox_exec"));
+        assertFalse(verify.allowsTool("gitea", "get_file_contents"));
+        assertFalse(verify.allowsTool("github", "pull_request_write"));
+        assertFalse(verify.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(verify.allowsTool("openshift", "pods_get"));
         assertFalse(author.allowsTool("openshift", "pods_get"));
         assertTrue(execute.allowsTool("openshift", "pods_get"));
         assertTrue(execute.allowsTool("openshift", "pods_list_in_namespace"));
