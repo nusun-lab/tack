@@ -21,12 +21,17 @@ import java.util.List;
 import java.util.Map;
 
 final class PrimitivePrompts {
-    private static final String MEMORY_GUIDANCE = """
-            Write one short paragraph in `content` with Current state and Open conditions.
-            It replaces the previous prose. The framework retains verified references separately.
-            Keep relevant established facts unless new evidence warrants a correction. Incorporate relevant new observations.
-            Replace every retained value with its label. Drop any old locator inventory. Stop after the JSON object.
-            """.strip();
+    private static String memoryGuidance(ThoughtFrame target) {
+        return """
+                Write one short paragraph in `content` with Current state and Open conditions.
+                It replaces the previous prose. The framework retains verified references separately.
+                Fit the whole paragraph in %d characters (about %d tokens). Prioritize current responsibilities,
+                blockers, unresolved conditions and next actions. Compress completed history before omitting live work.
+                Keep relevant established facts unless new evidence warrants a correction.
+                Cite needed references by their displayed [number]. Use labels for new evidence. Never guess numbers.
+                Keep locator values out of prose. The separate reference allowance is %d characters.
+                """.formatted(target.semanticChars(), target.maxTokens(), target.referenceChars()).strip();
+    }
 
     private final ObjectMapper objectMapper;
     private final PersonaCatalog personas;
@@ -50,7 +55,7 @@ final class PrimitivePrompts {
                     """;
             case SYNTHESIS -> """
 
-                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose. Evaluate the latest act separately.
+                    Maintain the thought for the next step. Exact reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Cite displayed numbers or use labels in prose. Evaluate the latest act separately.
                     """;
             case DECISION -> """
 
@@ -68,7 +73,7 @@ final class PrimitivePrompts {
                     """;
             case CONSOLIDATION -> """
 
-                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Use their labels in prose.
+                    Maintain the parent's working memory using relevant evidence from the child. Exact parent and child reference values and lists belong outside `content`, even when the thought purpose asks for exact locators. Cite displayed numbers or use labels in prose.
                     """;
         };
     }
@@ -141,9 +146,6 @@ final class PrimitivePrompts {
                 %s
                 %s
 
-                ### Thought token budget
-                %s
-
                 ### Ancestor context
                 %s
 
@@ -160,10 +162,11 @@ final class PrimitivePrompts {
 
                 Update the existing thought with relevant new observations according to its purpose. Use ancestor context to interpret them and leave the ancestor's memory in its own frame.
                 %s
+                Each identifier value must be a single uninterrupted locator. Copy it exactly. Move descriptions, parenthetical notes, status and dates into the label or prose. Separate multiple locators.
                 Capture each newly verified, reusable locator in `identifiers`, even if old prose already mentions it. For orientation, check the verified scope, target resource, and acting identity separately. Keep each exact locator needed for later work.
                 Copy the complete canonical locator from the source tool result when it has one. Prefer a resource URL or scoped reference over a bare number or name. Keep the repository, project, or namespace association with that locator.
                 Attribute reported state to the source that establishes it. A message or comment is evidence of what its author said. A locator’s tool provenance identifies where the framework found it. It does not certify claims about the resource. Verify the underlying state with the authoritative tool when it affects a decision.
-                Use labels in `content` and keep the locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
+                Keep new locator entries in `identifiers`. If old prose conflicts with fresh evidence, use the verified value for capture and drop the unverified copy.
                 Return an empty array only when there is no new reusable locator. Omit credentials.
                 Use `invalidateIdentifiers` only for existing references superseded or disproved by evidence.
                 """.formatted(
@@ -172,13 +175,12 @@ final class PrimitivePrompts {
                 safeText(leaf.context()),
                 safeText(leaf.content()),
                 renderIdentifiers(leaf),
-                leaf.maxTokens(),
                 renderAncestorThoughts(ThoughtStack.on(exchange).frames()),
                 safeText(request.prompt()),
                 observedAt,
                 safeText(observations),
                 reportedChange,
-                MEMORY_GUIDANCE);
+                memoryGuidance(leaf));
     }
 
     String renderDecisionPrompt(Exchange exchange, DecideRequest request, List<String> choices) {
@@ -208,7 +210,7 @@ final class PrimitivePrompts {
                 safeText(request.id()),
                 String.join(", ", choices),
                 renderThoughtFramesForModel(ThoughtStack.on(exchange).frames()),
-                renderStepResultForModel(currentRun(exchange).latestStepResult()),
+                renderStepResultForModel(currentRun(exchange).latestStepResult(), ThoughtStack.on(exchange)),
                 safeText(request.prompt()));
     }
 
@@ -245,6 +247,7 @@ final class PrimitivePrompts {
         return """
                 %s
 
+                %s
                 ## Parent thought
                 name: %s
                 purpose: %s
@@ -265,11 +268,12 @@ final class PrimitivePrompts {
 
                 Start with the existing parent thought. Incorporate child evidence relevant to the parent's purpose.
                 %s
-                Keep references by default. Return empty arrays for `invalidateParentIdentifiers` and `excludeChildIdentifiers` unless there is a specific reason to remove an entry.
-                Invalidate a parent reference only when supplied evidence shows it is obsolete or incorrect. Exclude a child reference only when it is irrelevant to the parent's purpose.
-                Prose edits, duplicate entries and completed work do not by themselves justify removal. Keep uncertain entries. Use reference numbers, and omit internal thought identifiers.
+                In `invalidateParentIdentifiers` retire obsolete or superseded parent entries.
+                In `excludeChildIdentifiers` omit child entries unnecessary for the parent's remaining work.
+                Return empty arrays when none apply. Use reference numbers and omit internal thought identifiers.
                 """.formatted(
                 missionLevelContext(exchange),
+                renderAncestorReferences(ThoughtStack.on(exchange).frames()),
                 safeText(parent.name()),
                 safeText(parent.context()),
                 parent.maxTokens(),
@@ -280,7 +284,15 @@ final class PrimitivePrompts {
                 safeText(child.context()),
                 child.maxTokens(),
                 child.updatedAt(),
-                safeText(child.content()), renderIdentifiers(child), MEMORY_GUIDANCE);
+                safeText(child.content()), renderIdentifiers(child), memoryGuidance(parent));
+    }
+
+    private static String renderAncestorReferences(List<ThoughtFrame> frames) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < frames.size() - 2; i++) {
+            out.append(renderIdentifiers(frames.get(i)));
+        }
+        return out.isEmpty() ? "" : "### Inherited references (read only)\n" + out;
     }
 
     private String missionLevelContext(Exchange exchange) {
@@ -295,7 +307,8 @@ final class PrimitivePrompts {
                 %s
 
                 ### Routine context:
-                %s""".formatted(
+                %s
+                [?] marks an unavailable reference. Verify it before use.""".formatted(
                 mission == null ? "(none)" : safeText(mission.id()),
                 mission == null ? "(none)" : safeText(mission.goal()),
                 renderAgentRunInput(currentRun(exchange)),
@@ -363,13 +376,13 @@ final class PrimitivePrompts {
                 frame.identifiers().stream().map(ThoughtFrame.Identifier::display).toList()) + "\n";
     }
 
-    private String renderStepResultForModel(StepResult result) {
+    private String renderStepResultForModel(StepResult result, ThoughtStack stack) {
         if (result == null) {
             return "null";
         }
         LinkedHashMap<String, Object> compact = new LinkedHashMap<>();
         compact.put("actId", result.actId());
-        compact.put("summary", result.summary());
+        compact.put("summary", ThoughtBudget.visibleSummary(result.summary(), stack.frames()));
         compact.put("outcome", result.outcome());
         compact.put("durableProgress", result.durableProgress());
         compact.put("confidence", result.confidence());

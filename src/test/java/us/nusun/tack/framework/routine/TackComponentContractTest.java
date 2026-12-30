@@ -80,8 +80,8 @@ class TackComponentContractTest {
             assertTrue(synthesis.contains("one short paragraph in `content`"));
             assertTrue(synthesis.contains("It replaces the previous prose. The framework retains verified references separately"));
             assertTrue(synthesis.contains("Current state and Open conditions"));
-            assertTrue(synthesis.contains("Replace every retained value with its label"));
-            assertTrue(synthesis.contains("Drop any old locator inventory"));
+            assertTrue(synthesis.contains("800 characters (about 200 tokens)"));
+            assertTrue(synthesis.contains("reference allowance is 400 characters"));
             assertTrue(synthesis.contains("even if old prose already mentions it"));
             assertTrue(synthesis.contains("Copy the complete canonical locator from the source tool result"));
             assertTrue(synthesis.contains("A message or comment is evidence of what its author said"));
@@ -311,7 +311,7 @@ class TackComponentContractTest {
 
     @Test
     void actResultUsesTheThoughtThatFitsTheRetainedBudget() throws Exception {
-        String generated = "durable evidence ".repeat(12).strip();
+        String generated = "Act now. " + "history ".repeat(24) + "Check [5].";
         ScriptedLlm llm = new ScriptedLlm(request -> request.passType() == LlmPassType.ACTION
                 ? "evidence" : "{\"content\":\"" + generated + "\"}");
         try (var context = context(new ProjectionStore(), llm)) {
@@ -331,7 +331,10 @@ class TackComponentContractTest {
             StepResult completed = assertInstanceOf(StepResult.class, result.getMessage().getBody());
             String retained = result.getProperty(ThoughtStack.PROPERTY, ThoughtStack.class).leaf().content();
 
-            assertTrue(retained.endsWith(" [truncated]"));
+            assertTrue(retained.startsWith("Act now."));
+            assertTrue(retained.contains(" … "));
+            assertTrue(retained.endsWith("Check [?]."));
+            assertTrue(retained.length() <= 32);
             assertTrue(retained.length() < generated.length());
             assertEquals(retained, completed.thought());
             assertEquals(completed, result.getProperty("agentRun", AgentRun.class).latestStepResult());
@@ -445,6 +448,7 @@ class TackComponentContractTest {
                 consolidation++;
                 assertTrue(request.prompt().contains(locator));
                 assertTrue(request.prompt().contains("Start with the existing parent thought"));
+                assertTrue(request.prompt().contains("1200 characters (about 300 tokens)"));
                 assertTrue(request.prompt().contains("one short paragraph in `content`"));
                 assertTrue(request.prompt().contains("Current state and Open conditions"));
                 assertTrue(request.prompt().contains("Keep relevant established facts unless new evidence warrants a correction"));
@@ -539,7 +543,7 @@ class TackComponentContractTest {
         var calls = new AtomicInteger();
         var llm = new ScriptedLlm(job -> calls.getAndIncrement() == 0
                 ? "{\"content\":\"" + "Qp8".repeat(2800)
-                : "{\"content\":\"graduated parent\"}");
+                : "{\"content\":\"graduated parent [3]\"}");
         try (var context = context(FrameworkFixtures.projectionStore(), llm)) {
             context.addRoutes(new RouteBuilder() {
                 @Override public void configure() {
@@ -549,6 +553,8 @@ class TackComponentContractTest {
             context.start();
             Exchange seeded = seededExchange(context);
             var stack = ThoughtStack.on(seeded);
+            var ancestor = new ThoughtFrame.Identifier(3, "ancestor", "Id-19");
+            stack.push(new ThoughtFrame("r", "root", "root purpose", 100, "root", Instant.now(), List.of(ancestor)));
             var parentId = new ThoughtFrame.Identifier(1, "parent locator", "Id-20");
             var childId = new ThoughtFrame.Identifier(2, "child locator", "Id-21");
             stack.push(new ThoughtFrame("p", "parent", "parent purpose", 100, "parent", Instant.now(), List.of(parentId)));
@@ -557,15 +563,16 @@ class TackComponentContractTest {
             assertNull(result.getException());
             assertEquals(List.of(LlmPassType.CONSOLIDATION, LlmPassType.CONSOLIDATION),
                     llm.requests.stream().map(LlmJobEnvelope::passType).toList());
+            assertTrue(llm.requests.getLast().prompt().contains("[3] ancestor = Id-19"));
             assertTrue(llm.requests.getLast().prompt().contains("[1] parent locator = Id-20"));
             assertTrue(llm.requests.getLast().prompt().contains("[2] child locator = Id-21"));
             assertTrue(llm.requests.getLast().systemPrompt().contains("Exact parent and child reference values and lists belong outside"));
             assertTrue(llm.requests.getLast().prompt().contains("Return empty arrays"));
-            assertTrue(llm.requests.getLast().prompt().contains("only when supplied evidence shows it is obsolete or incorrect"));
-            assertTrue(llm.requests.getLast().prompt().contains("only when it is irrelevant to the parent's purpose"));
-            assertEquals("graduated parent", stack.leaf().content());
+            assertTrue(llm.requests.getLast().prompt().contains("obsolete or superseded"));
+            assertTrue(llm.requests.getLast().prompt().contains("unnecessary for the parent's remaining work"));
+            assertEquals("graduated parent [3]", stack.leaf().content());
             assertEquals(List.of(parentId, childId), stack.leaf().identifiers());
-            assertEquals(1, stack.frames().size());
+            assertEquals(2, stack.frames().size());
         }
     }
 

@@ -2,14 +2,15 @@ package us.nusun.tack.framework.routine;
 
 import org.apache.camel.Exchange;
 import us.nusun.tack.framework.inference.ActionEvidence;
+import us.nusun.tack.framework.routine.ThoughtFrame.Receipt;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.function.Predicate;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public class ThoughtStack {
@@ -21,7 +22,7 @@ public class ThoughtStack {
     private static final int MAX_DEFERRED_PER_FRAME = 4;
     private static final int MAX_DEFERRED_CHARS = 4_096;
 
-    private record DeferredObservation(String text, Predicate<String> verifies) {}
+    private record DeferredObservation(String text, Function<String, Optional<Receipt>> lookup) {}
 
     private static final Pattern SECRET_LABEL = Pattern.compile(
             "(?i)token|secret|password|credential|cookie|bearer|api[ _-]?key|private[ _-]?key");
@@ -79,7 +80,8 @@ public class ThoughtStack {
         for (int i = 0; i < frames.size(); i++) {
             ThoughtFrame frame = frames.get(i);
             if (frame.id().equals(id)) {
-                ThoughtFrame rewritten = updated(frame, content, frame.identifiers(), updatedAt);
+                ThoughtFrame rewritten = new ThoughtBudget(frame, frames.subList(0, i), null)
+                        .finish(content, updatedAt, 0);
                 frames.set(i, rewritten);
                 return rewritten;
             }
@@ -89,7 +91,7 @@ public class ThoughtStack {
 
     void deferAct(ThoughtFrame frame, String actId, String observations, ActionEvidence evidence) {
         defer(frame, new DeferredObservation("Act " + actId + " already ran. Observations:\n" + observations,
-                evidence::containsLocator));
+                value -> verified(evidence, value)));
     }
 
     void deferConsolidation(ThoughtFrame parent, ThoughtFrame child) {
@@ -100,7 +102,8 @@ public class ThoughtStack {
         }
         defer(parent, new DeferredObservation("Exited thought " + child.name() + " (consolidation deferred):\n"
                 + references + "\n" + child.content(),
-                value -> child.identifiers().stream().anyMatch(entry -> entry.value().equals(value))));
+                value -> child.identifiers().stream().filter(entry -> entry.value().equals(value))
+                        .map(ThoughtFrame.Identifier::receipt).findFirst()));
         pop();
     }
 
@@ -122,36 +125,38 @@ public class ThoughtStack {
         observations.add(new DeferredObservation(
                 (overflow ? "Older unsynthesized observations omitted. Recheck uncertain external state.\n" : "")
                         + clamp(observation.text(), MAX_DEFERRED_CHARS),
-                observation.verifies()));
+                observation.lookup()));
+    }
+
+    private static Optional<Receipt> verified(ActionEvidence evidence, String value) {
+        return evidence.locatorSource(value).map(source -> new Receipt(value, source));
     }
 
     ThoughtFrame synthesize(ThoughtFrame leaf, ActSynthesisResult result, ActionEvidence evidence, Instant updatedAt) {
-        var entries = surviving(leaf, result.invalidateIdentifiers());
-        int excluded = leaf.identifiers().size() - entries.size();
+        var budget = new ThoughtBudget(leaf, frames.subList(0, frames.size() - 1), result.invalidateIdentifiers());
         int rejected = 0;
-        for (var candidate : orEmpty(result.identifiers())) {
+        List<ActSynthesisResult.IdentifierCandidate> proposals = result.identifiers() == null
+                ? List.of() : result.identifiers();
+        for (var candidate : proposals) {
             if (candidate == null || !safeIdentifier(candidate.label(), candidate.value())) {
                 rejected++;
                 continue;
             }
-            var numbered = evidence.numberedLink(candidate.value());
-            String value = numbered.map(ActionEvidence.NumberedLink::value).orElse(candidate.value());
-            var source = numbered.map(ActionEvidence.NumberedLink::source).or(() -> evidence.locatorSource(value));
-            if (!safeIdentifier(candidate.label(), value) || (source.isEmpty()
-                    && deferred.getOrDefault(leaf.id(), List.of()).stream()
-                    .noneMatch(observation -> observation.verifies().test(value)))) {
+            String value = candidate.value();
+            var receipt = evidence.numberedLink(value)
+                    .map(link -> new Receipt(link.value(), link.source()))
+                    .or(() -> verified(evidence, value))
+                    .or(() -> deferred.getOrDefault(leaf.id(), List.of()).stream()
+                            .flatMap(observation -> observation.lookup().apply(value).stream()).findFirst());
+            if (receipt.isEmpty() || !safeIdentifier(candidate.label(), receipt.get().value())) {
                 rejected++;
                 continue;
             }
-            if (entries.stream().noneMatch(entry -> entry.value().equals(value)
-                    && Objects.equals(entry.source(), source.orElse(null)))
-                    && !retain(leaf, entries, new ThoughtFrame.Identifier(nextReference, candidate.label().strip(),
-                            value, source.orElse(null)))) {
-                rejected++;
+            if (budget.capture(nextReference, candidate.label().strip(), receipt.get())) {
+                nextReference++;
             }
         }
-        logIdentifiers(leaf, entries.size(), rejected, excluded);
-        ThoughtFrame updated = updated(leaf, result.content(), entries, updatedAt);
+        ThoughtFrame updated = budget.finish(result.content(), updatedAt, rejected);
         frames.set(frames.size() - 1, updated);
         deferred.remove(leaf.id());
         return updated;
@@ -163,78 +168,17 @@ public class ThoughtStack {
                 && !SECRET_LABEL.matcher(label).find() && !SECRET_VALUE.matcher(value).find();
     }
 
-    private boolean retain(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier entry) {
-        if (contains(entries, entry)) {
-            return true;
-        }
-        if (!fitsIdentifiers(frame, entries, entry)) {
-            return false;
-        }
-        entries.add(entry);
-        nextReference++;
-        return true;
-    }
-
     ThoughtFrame consolidate(ThoughtFrame parent, ThoughtFrame child, String content,
                              List<Integer> invalidateParent, List<Integer> excludeChild, Instant updatedAt) {
-        var entries = surviving(parent, invalidateParent);
-        var childEntries = surviving(child, excludeChild);
-        int excluded = parent.identifiers().size() - entries.size() + child.identifiers().size() - childEntries.size();
-        int rejected = 0;
-        for (var entry : childEntries) {
-            if (!contains(entries, entry)) {
-                if (fitsIdentifiers(parent, entries, entry)) {
-                    entries.add(entry);
-                } else {
-                    rejected++;
-                }
-            }
-        }
-        ThoughtFrame updated = updated(parent, content, entries, updatedAt);
+        var budget = new ThoughtBudget(parent, frames.subList(0, frames.size() - 2), invalidateParent);
+        budget.inherit(child, excludeChild);
+        ThoughtFrame updated = budget.finish(content, updatedAt, 0);
         frames.set(frames.size() - 2, updated);
         for (var observation : deferred.getOrDefault(child.id(), List.of())) {
             defer(parent, observation);
         }
         pop();
-        logIdentifiers(parent, entries.size(), rejected, excluded);
         return updated;
-    }
-
-    private static ArrayList<ThoughtFrame.Identifier> surviving(ThoughtFrame frame, List<Integer> excluded) {
-        return new ArrayList<>(frame.identifiers().stream()
-                .filter(entry -> !orEmpty(excluded).contains(entry.reference())).toList());
-    }
-
-    private static <T> List<T> orEmpty(List<T> entries) {
-        return entries == null ? List.of() : entries;
-    }
-
-    private static boolean contains(List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
-        return entries.stream().anyMatch(entry -> entry.label().equals(candidate.label())
-                && entry.value().equals(candidate.value())
-                && Objects.equals(entry.source(), candidate.source()));
-    }
-
-    private static boolean fitsIdentifiers(ThoughtFrame frame, List<ThoughtFrame.Identifier> entries, ThoughtFrame.Identifier candidate) {
-        // Reserve room for semantic working memory within the existing thought budget.
-        return entries.stream().mapToInt(entry -> entry.display().length() + 1).sum()
-                + candidate.display().length() + 1 <= (long) frame.maxTokens() * 2;
-    }
-
-    private static void logIdentifiers(ThoughtFrame frame, int retained, int rejected, int excluded) {
-        if (retained + rejected + excluded > 0) {
-            System.getLogger(ThoughtStack.class.getName()).log(System.Logger.Level.INFO,
-                    "Thought identifiers frame={0} retained={1} rejected={2} excluded={3}",
-                    frame.id(), retained, rejected, excluded);
-        }
-    }
-
-    private static ThoughtFrame updated(ThoughtFrame frame, String content, List<ThoughtFrame.Identifier> entries, Instant updatedAt) {
-        ThoughtFrame withIdentifiers = new ThoughtFrame(frame.id(), frame.name(), frame.context(), frame.maxTokens(),
-                content, updatedAt, entries);
-        int available = (int) Math.max(1, Math.min(Integer.MAX_VALUE,
-                (long) frame.maxTokens() * 4 - withIdentifiers.identifierChars()));
-        return withIdentifiers.withContent(clamp(content, available), updatedAt);
     }
 
     private static String clamp(String value, int maxChars) {
