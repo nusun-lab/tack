@@ -243,14 +243,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-review")
                 .routeId("qa-focus-test-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        One Test integration handoff: exact Test and SCM PR, verified head/base and merge,
-                        integrated automation and required behavioral execution still outstanding.
+                        One Test only: ID, verdict, outstanding checks and linked Defect disposition.
+                        Keep the Test's own automation PR and merge separate from any product repair.
                         """))
                 .to("tack:thought-enter?name=qa-test-review-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Reconcile one assigned Test. Read its Epic and latest execution comment.
+                        Reconcile only the selected Test. Read its Epic and latest execution comment.
+                        Verify any reported Defect by ticket. A comment alone leaves filing outstanding.
                         """ + REPORT_FAILURE + """
-                        Check any required System PR and reconcile the Test separately.
+                        Check only this Test's required automation. Leave other Tests and their
+                        PRs for separate reviews. Report any new Defect ID and who acts next.
                         For Final recheck required Stories. If scope changed during the run,
                         preserve partial findings and leave Final open until the new work is deployed.
                         A broken probe needs correction before judging the affected behavior.
@@ -261,8 +263,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Never rerun unchanged checks solely to obtain closure. Leave an open required
                         test-code PR in-review while waiting for integration. After verified integration, resume
                         in-progress when behavior still needs execution. Concrete source feedback or unmerged closure
-                        also returns it to in-progress for revision. Move to done only when required automation is
-                        integrated and actual required behavioral evidence is recorded. Record the exact merge and checks.
+                        also returns it to in-progress for revision. Record the exact merge and checks.
                         """))
                 .to("tack:act?id=qa-test-review&toolProfile=" + QualityManagementToolProfile.ID)
                 .to("tack:thought-exit?name=qa-test-review-focus");
@@ -511,14 +512,15 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         For API checks match status, media type, body and side effects to the pinned
                         operation. Check state after rejected, stale and concurrent writes. Include
                         malformed payloads and closed schema violations when testing input validation.
-                        Save results and record them on the Test while in view. Reuse an existing
+                        Your only write to Kaneo is the result on this Test. Reuse an existing
                         matching comment. Include the tested System revision, API version, commit
                         and image per service, time, Route, method, path, status and expected vs
                         actual results. Verify the saved identifiers. For local checks report only
                         their actual runtime and stop what you start.
                         A failing product check is valid evidence. Report the assessment as
                         SUCCEEDED if executed or PARTIAL if incomplete, with its separate verdict,
-                        new failure and outstanding checks. Review handles filing and status.
+                        new failure and outstanding checks. A comment is evidence. The following
+                        review files any Defect and updates status. Leave both pending.
                         """))
                 .to("direct:qa-execution-pass")
                 .filter(exchangeProperty("act.qa-test-engineering-step.budgetExhausted").isEqualTo(true))
