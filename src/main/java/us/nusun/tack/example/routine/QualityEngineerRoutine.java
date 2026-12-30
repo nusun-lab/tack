@@ -66,8 +66,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value QA focus. After acceptance, check the current
-                            project for a new Epic. Give each new Epic its own assessment and Final.
+                            An API-only assessment leaves the browser journey untested. For a merged
+                            client without an executed browser check, choose test-planning now to create or
+                            reuse that assessment. A planned Final stays separate. Never choose complete
+                            while a required Test is planned or the Epic is active.
+                            After acceptance, check the project for a new Epic. Give it its own assessment and Final.
                             An executed Test without an open required PR needs your closure now, before secondary work.
                             - defect-retest: a Defect has a merged fix. Retest independently of other
                               Stories, even if the ticket still says in-review or names the engineer.
@@ -75,7 +78,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               A starter's expected example responses are never grounds for a Defect.
                               Confirm a discrepancy in delivered behavior first. A planned Story or an in-flight
                               contract amendment is a dependency. Never duplicate it as a Defect.
-                            - test-review: reconcile a Test awaiting closure, PR merge or a review decision.
+                            - test-review: reconcile an open Test awaiting closure, PR merge or a review decision.
                               You own this even when a teammate says the PO or Architect must close your Test.
                             - foundation: fix any changes requested on your System PR first. You are the
                               author. ARCH reviews and merges. Waiting for the reviewer to edit your branch
@@ -86,7 +89,6 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               Run Final verification after all required Stories are done and deployed.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
                               has cleared, or scope, test ownership or regression needs changed.
-                              A first usable UI after an API-only assessment is a new risk. Explore it now.
                             - epic-evidence: publish results on the Epic once per material change.
                               After publication leave acceptance to PO. Never repost unchanged results.
                             - coordination: send a new verified finding or answer a fresh question that helps another role act.
@@ -97,7 +99,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               no repaired defect awaits retest, and no unresolved QA finding remains.
                             - secondary: seek independent coverage while your primary check is blocked.
                             Work from the most recent direct observations first. Coordination reports are leads for verification.
-                            An assigned ready Test on the current Epic takes precedence over blocked future work.
+                            A planned Final with unfinished Stories is ineligible for test-engineering or test-review.
                             Browser access is checked inside test-engineering with sandbox_exec. A read-only
                             planning or observation profile says nothing about that capability.
                             Choose test-engineering to verify a merged implementation for a selected Test.
@@ -140,8 +142,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         1. System assessment, to-do immediately. Build a reusable black-box suite in
                         the System, exercise available behavior early and record scope and limitations.
                         Split only for distinct fixtures, timing or risks that need separate evidence.
-                        If a UI arrives after an API-only assessment closed, reuse open browser coverage
-                        or plan one exploratory browser assessment. Exercise the first interaction across
+                        If a UI arrives after an API-only assessment closed, reuse an existing browser
+                        Test or create one exploratory assessment in to-do. Exercise the first interaction across
                         the live services. Keep Final separate and preserve the earlier API verdict.
                         2. Final verification, planned. Promote to to-do after required Stories are done
                         and their implementations deployed. Rerun after fixes or relevant release changes.

@@ -207,7 +207,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check docs/architecture.md and any open design PR first. Skip unchanged design.
+                        Work in the System repository only. Check docs/architecture.md and any open
+                        design PR first. Leave Component edits to assigned implementation. Skip unchanged design.
                         Open or update a System PR for a missing page or material new findings. Capture the
                         currently verified topology, a request from client to provider, ownership and
                         failure paths, tradeoffs and how the contract evolves. Use the known contract and
@@ -758,7 +759,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs a concrete answer.
                         - wait: only external dependencies remain. Name one and what will change.
-                        Do not recheck an unchanged review hold or repeat a completed investigation.
+                        Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
                         """))
                 .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,wait")
                 .setHeader(TackHeaders.DECISION, body())

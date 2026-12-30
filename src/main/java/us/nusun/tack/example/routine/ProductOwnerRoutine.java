@@ -66,18 +66,19 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setProperty("productReviewComplete", constant("no"))
                 .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Pick the next product decision. Resolve concrete blockers first.
+                            You accept Epics only. If a client change has merged since your last
+                            walkthrough, choose experience even while its Story is in-review.
+                            Resolve concrete product blockers first.
                             - project-setup: the mission project was just confirmed absent.
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - defect-triage: decide an untriaged Defect or restore an overturned disposition,
                               including an invalid defect back in the active queue. You own that correction.
-                            - experience: a client or service change merged since your last visit. Check what
-                              is actually live, even when the URL is unknown or a later Story is unfinished.
+                            - experience: try a new slice directly. You can discover its URL here.
                             - documentation: a verified user action or recovery path lacks a current System guide.
-                            - acceptance: required children finished, or verify a reported acceptance.
-                              Check for newer work first. The next investment review follows acceptance.
+                            - acceptance: a passing Final verification, all required children done
+                              and your own successful walkthrough, or confirmation of prior PO acceptance.
                             - coordination: share an established decision once with its affected owner.
                             - viability: a mission boundary needs Director judgment.
                             - refresh: one changed fact could unlock one of these actions.
@@ -116,7 +117,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         A deployed slice, in-review UI Story or QA browser finding is a reason to try the
                         product now. Identify the journey and choose experience even with an open Defect.
                         Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
-                        the pending dependency and stop. When ready, route to Epic acceptance.
+                        the pending dependency and stop.
                         """))
                 .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
@@ -292,9 +293,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-acceptance")
                 .routeId("po-epic-acceptance")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the selected Epic and its comments. Activate it with update_task_status if still to-do
-                        with assigned work. Accept only when current QA evidence demonstrates its Gherkin, required Story
-                        and Test children are done, and validated acceptance-blocking Defects are resolved with passing evidence.
+                        Read the selected Epic and get_task_relations first. If any required Story or
+                        Test is still open, stop before reviewing files. Return the ticket and owner,
+                        and identify a live slice to try if available. Accept only when current QA
+                        evidence demonstrates the Gherkin and all blocking Defects have passing evidence.
                         Identify the exact Final verification Test for this Epic. If missing, request it
                         from QA and stop. An early assessment or your own browser check cannot replace it.
                         For a disputed integration check the linked PR with pull_request_read (method get)
@@ -302,7 +304,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         deployed revision. Require both a passing Final and your own use, with fresh evidence
                         for failed cases and the full journey after repair. If your own evaluation is
                         missing, return to experience with the live Route before deciding.
-                        Use get_task_relations on this Epic now. Before accepting, read back every previously
+                        Before accepting, read back every previously
                         open required child by ID with get_task. A merge receipt cannot establish Done.
                         If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
                         in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
