@@ -1,10 +1,13 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import us.nusun.tack.framework.persona.PersonaAccounts;
 import us.nusun.tack.framework.tool.McpServerDefinition;
+import us.nusun.tack.framework.tool.ToolProfile;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -96,8 +99,30 @@ public class ScmMcpServer {
         return new String[]{github() ? "merge_pull_request" : "pull_request_write"};
     }
 
-    String[] integrationTools() {
-        return plus(plus(pullRequestReads(), mergeTools()), "get_repository_tree", "get_file_contents",
+    ToolProfile.Builder allowNormalMerges(ToolProfile.Builder profile, ObjectMapper mapper) {
+        profile.allowTools(id(), mergeTools());
+        if (github()) {
+            return profile;
+        }
+        return profile.rejectToolArguments(id(), "pull_request_write", arguments -> {
+            try {
+                var request = mapper.readTree(arguments);
+                if (request != null && request.isObject()) {
+                    var force = request.get("force_merge");
+                    if (force == null || (force.isBoolean() && !force.booleanValue())) {
+                        return null;
+                    }
+                    return "Omit force_merge. Resolve the reported prerequisite and review the current head.";
+                }
+            } catch (JsonProcessingException | IllegalArgumentException invalid) {
+                // Report the same guidance for invalid JSON and non-object input.
+            }
+            return "Supply pull request arguments as a JSON object.";
+        });
+    }
+
+    String[] integrationReads() {
+        return plus(pullRequestReads(), "get_repository_tree", "get_file_contents",
                 github() ? "get_commit" : "commit_read");
     }
 }

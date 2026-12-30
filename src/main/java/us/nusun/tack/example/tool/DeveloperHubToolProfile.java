@@ -59,7 +59,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(addCatalogRead(ToolProfile.builder(ID)).allowTool(SERVER, TECHDOCS).build(),
                 provisioning(GOLDEN_PATHS), provisioning(PROVIDER),
-                delivery(TASK).allowTool(SERVER, TASK_LOGS).allowTools(scm.id(), scm.mergeTools()).build(),
+                scm.allowNormalMerges(delivery(TASK).allowTool(SERVER, TASK_LOGS), mapper).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
                                 Author on a branch of the generated API repository. A missing target belongs

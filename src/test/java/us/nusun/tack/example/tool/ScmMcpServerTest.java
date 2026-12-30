@@ -1,5 +1,6 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +26,7 @@ class ScmMcpServerTest {
         assertTrue(developer.allowsTool("github", "fork_repository"));
         assertFalse(developer.allowsTool("github", "merge_pull_request"));
         assertFalse(developer.allowsTool("github", "create_repository"));
-        var merge = new IntegrationToolProfile(kaneo, scm, observation).toolProfiles().getFirst();
+        var merge = new IntegrationToolProfile(kaneo, scm, observation, new ObjectMapper()).toolProfiles().getFirst();
         assertTrue(merge.promptGuidance().contains("Spectral validation of this head"));
         assertTrue(merge.allowsTool("github", "merge_pull_request"));
         assertFalse(merge.allowsTool("github", "push_files"));

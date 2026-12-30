@@ -1,5 +1,6 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import us.nusun.tack.framework.tool.ToolProfileProvider;
@@ -14,20 +15,23 @@ public class IntegrationToolProfile implements ToolProfileProvider {
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
     private final OpenShiftObservationToolProfile observations;
+    private final ObjectMapper mapper;
 
     @Inject
     public IntegrationToolProfile(
             KaneoMcpServer kaneo,
             ScmMcpServer scm,
-            OpenShiftObservationToolProfile observations) {
+            OpenShiftObservationToolProfile observations,
+            ObjectMapper mapper) {
         this.kaneo = kaneo;
         this.scm = scm;
         this.observations = observations;
+        this.mapper = mapper;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(observations.addResourceReads(ToolProfile.builder(ID))
+        var profile = observations.addResourceReads(ToolProfile.builder(ID))
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
                 .allowTools(KaneoMcpServer.ID,
@@ -40,7 +44,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "get_task_by_ticket_id",
                         "get_task_relations",
                         "list_task_comments")
-                .allowTools(scm.id(), scm.integrationTools())
+                .allowTools(scm.id(), scm.integrationReads())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY
                         + RepositoryWritingGuidance.CLIENT_TARGET + BrowserGuidance.COVERAGE + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
@@ -67,8 +71,10 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           main into the same contribution branch and rerun checks. A branch update creates a
                           new head. Recheck the diff and validation against it. Renew API review for a changed head.
                           A method change, a recreated PR, or an approval comment leaves ancestry unchanged.
-                          Use only a normal merge of the verified head. Stop when the repository shows the PR closed or merged.
-                        """)
-                .build());
+                          Use a normal merge. Omit force_merge. A branch update alone cannot fix a failed
+                          assertion. Verify the actual correction in the reviewed file, including when a
+                          passing local copy differs from the PR. Stop when the PR is closed or merged.
+                        """);
+        return List.of(scm.allowNormalMerges(profile, mapper).build());
     }
 }

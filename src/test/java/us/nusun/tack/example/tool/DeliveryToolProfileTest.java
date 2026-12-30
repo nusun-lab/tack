@@ -42,11 +42,27 @@ class DeliveryToolProfileTest {
     void integrationCanLocateFilesOnTheReviewedHeadWithoutWritingSource() {
         var github = new ScmMcpServer("github", Optional.empty(), Optional.of(URL));
         for (var provider : java.util.List.of(scm, github)) {
-            var integration = new IntegrationToolProfile(kaneo, provider, observer).toolProfiles().getFirst();
+            var integration = new IntegrationToolProfile(kaneo, provider, observer, new ObjectMapper()).toolProfiles().getFirst();
             assertTrue(integration.allowsTool(provider.id(), "get_repository_tree"));
             assertTrue(integration.allowsTool(provider.id(), "get_file_contents"));
             assertFalse(integration.allowsTool(provider.id(), "push_files"));
             assertFalse(integration.allowsTool(provider.id(), "create_or_update_file"));
+        }
+    }
+
+    @Test
+    void integrationAndWiringKeepNormalMergesAndRejectForcedMerges() {
+        var integration = new IntegrationToolProfile(kaneo, scm, observer, new ObjectMapper()).toolProfiles().getFirst();
+        var task = hub.toolProfiles().stream().filter(p -> p.id().equals(DeveloperHubToolProfile.TASK))
+                .findFirst().orElseThrow();
+        for (var profile : java.util.List.of(integration, task)) {
+            var tool = "pull_request_write";
+            assertTrue(profile.allowsTool("gitea", tool));
+            assertNull(profile.argumentRejection("gitea", tool, "{\"method\":\"merge\",\"head_commit_id\":\"abc\"}"));
+            assertNull(profile.argumentRejection("gitea", tool, "{\"method\":\"merge\",\"force_merge\":false}"));
+            assertNull(profile.argumentRejection("gitea", tool, "{\"method\":\"update_branch\"}"));
+            assertNotNull(profile.argumentRejection("gitea", tool, "{\"method\":\"merge\",\"force_merge\":true}"));
+            assertNotNull(profile.argumentRejection("gitea", tool, "{\"method\":\"merge\",\"force_merge\":\"true\"}"));
         }
     }
 
@@ -405,7 +421,7 @@ class DeliveryToolProfileTest {
                 assertNull(p.argumentRejection("developer-hub", query, "{\"kind\":\"System\",\"name\":\"garden\"}"));
             }
         }
-        var integration = new IntegrationToolProfile(kaneo, scm, observer).toolProfiles().getFirst();
+        var integration = new IntegrationToolProfile(kaneo, scm, observer, new ObjectMapper()).toolProfiles().getFirst();
         assertTrue(integration.allowsTool("gitea", "get_file_contents"));
         assertTrue(integration.allowsTool("openshift", "resources_get"));
         assertTrue(integration.allowsTool("openshift", "resources_list"));
