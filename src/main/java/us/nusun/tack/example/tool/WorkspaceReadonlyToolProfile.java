@@ -13,6 +13,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String STATUS_ID = "team-status";
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
+    public static final String DEVELOPER_ID = "developer-orientation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
     private final KaneoMcpServer kaneo;
@@ -38,7 +39,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(readonly(ID).build(), observations.addTo(readonly(OBSERVATION_ID)).build(),
-                developerReview(), teamStatus(STATUS_ID).build(),
+                developerOrientation(), developerReview(), teamStatus(STATUS_ID).build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
@@ -53,19 +54,24 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY);
     }
 
+    private ToolProfile developerOrientation() {
+        return developerHub.addNamedCatalogRead(teamStatus(DEVELOPER_ID))
+                .allowTool(KaneoMcpServer.ID, "whoami")
+                .mcpServer(scm.definition())
+                .allowTools(scm.id(), scm.pullRequestReads())
+                .build();
+    }
+
     private ToolProfile developerReview() {
-        return observations.addTo(developerHub.addNamedCatalogRead(ToolProfile.builder(CONTRACT_REVIEW_ID)))
+        return ToolProfile.builder(CONTRACT_REVIEW_ID)
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
-                .mcpServer(mattermost.definition())
-                .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search", "get_project", "list_tasks",
-                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments",
-                        "create_task_comment")
-                .allowTools(scm.id(), scm.pullRequestReads())
-                .allowTool(scm.id(), "get_file_contents")
-                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_thread", "get_channel_messages")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY + """
-                        Use create_task_comment only for the independent API review on the mission Epic.
+                .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
+                        "list_task_comments", "create_task_comment")
+                .allowTools(scm.id(), "pull_request_read", "get_file_contents")
+                .promptGuidance("""
+                        Verify the Epic's project and read comments on that Epic before reviewing.
+                        Read a proposed file from the PR's head repository at the exact head SHA.
                         """)
                 .build();
     }

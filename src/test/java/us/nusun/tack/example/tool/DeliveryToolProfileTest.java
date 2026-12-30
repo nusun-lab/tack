@@ -315,7 +315,7 @@ class DeliveryToolProfileTest {
     }
 
     @Test
-    void developerOrientationCanReadTheDiffAndCommentOnEpicWithoutMergeOrStatusWrites() throws Exception {
+    void developerFindsWorkReadOnlyAndPublishesVerdictsOnlyDuringReview() throws Exception {
         var profiles = new WorkspaceReadonlyToolProfile(kaneo, scm, chat, observer, hub).toolProfiles();
         for (var p : profiles) {
             String query = "software-catalog-mcp-extras.query-catalog-entities";
@@ -339,14 +339,26 @@ class DeliveryToolProfileTest {
         assertFalse(status.allowsTool("gitea", "get_file_contents"));
         var review = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID.equals(p.id()))
                 .findFirst().orElseThrow();
+        var orientation = profiles.stream().filter(p -> WorkspaceReadonlyToolProfile.DEVELOPER_ID.equals(p.id()))
+                .findFirst().orElseThrow();
         try (var context = new DefaultCamelContext()) {
             context.addRoutes(new ApplicationDeveloperRoutine(new AgentRunStore()));
-            var route = context.getCamelContextExtension().getContextPlugin(Model.class)
-                    .getRouteDefinition("dev-orientation");
+            var model = context.getCamelContextExtension().getContextPlugin(Model.class);
+            var route = model.getRouteDefinition("dev-orientation");
             var action = assertInstanceOf(ToDefinition.class, route.getOutputs().getLast());
-            assertEquals("tack:act?id=dev-orientation&toolProfile=" + review.id(), action.getUri());
+            assertEquals("tack:act?id=dev-orientation&toolProfile=" + orientation.id(), action.getUri());
+            var assess = model.getRouteDefinition("dev-focus-review");
+            var verdict = assertInstanceOf(ToDefinition.class, assess.getOutputs().getLast());
+            assertEquals("tack:act?id=dev-contract-review&toolProfile=" + review.id(), verdict.getUri());
         }
-        assertTrue(review.allowsTool("openshift", "resources_get"));
+        assertTrue(orientation.allowsTool("kaneo", "whoami"));
+        assertTrue(orientation.allowsTool("kaneo", "list_tasks"));
+        assertTrue(orientation.allowsTool("gitea", "list_pull_requests"));
+        assertTrue(orientation.allowsTool("developer-hub", "software-catalog-mcp-extras.query-catalog-entities"));
+        assertFalse(orientation.allowsTool("kaneo", "create_task_comment"));
+        assertFalse(orientation.allowsTool("gitea", "get_file_contents"));
+        assertFalse(orientation.allowsTool("openshift", "resources_get"));
+        assertFalse(review.allowsTool("openshift", "resources_get"));
         assertFalse(review.allowsTool("openshift", "resources_create_or_update"));
         assertFalse(review.allowsTool("openshift", "pods_exec"));
         assertTrue(review.allowsTool("gitea", "pull_request_read"));
