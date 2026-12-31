@@ -135,8 +135,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                            Choose feedback to recheck a pending verdict when independent work is exhausted.
                            Change it for REQUEST CHANGES or a real contract defect. For a missing verdict
                            continue independent work. APPROVE on this head enables integration of API then wiring.
-                        3. For a missing pin, development namespace or clone TaskRun name after API
-                           wiring merged, choose publication before another provisioning attempt.
+                        3. After API wiring merges, use publication for a missing or disputed API pin
+                           before provisioning a provider or consumer.
                            Triggered is pending. Publication supplies cluster and Registry access.
                         4. With verified pins choose provider to scaffold the missing Component. It supplies
                            Scaffolder access. Continue with the next dependency-ready Component after wiring.
@@ -483,9 +483,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         draft needs contract work. Open System wiring needs integration after API merge.
                         Never use the shell to change Git or call the SCM write API here. Only integration
                         merges PRs. Only the Registry comparison below needs a shell.
-                        Find the next missing provider in this System. Check actual kind: Component entities and
-                        System Component wiring. Skip established providers. If all exist, return their service
-                        repositories and open PRs immediately. Never count an API repo as a Component.
+                        Identify the next missing Component from the System wiring and catalog.
+                        A client may need a publication check even when every provider exists.
+                        If all Components exist, return their service repos and open PRs.
+                        Never count an API repo as a Component.
                         For missing Components with merged API wiring, verify the needed API publications now.
                         Resolve the development namespace from System and Domain namespaceSuffix.
                         Use resources_list with apiVersion tekton.dev/v1, kind PipelineRun or
@@ -524,8 +525,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-component&maxTokens=850")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Last publication check: ${exchangeProperty.act.architect-publication.summary}
-                        Use this only for the matching API and System. Keep the verified namespace
-                        and clone TaskRun together for the next Component consuming this API.
+                        Reuse only matching verified API versions. Publication owns the Tekton
+                        and Registry checks. Component deployment is downstream of this task.
                         Submit ONE missing native Component with published contracts. Start with a
                         standalone provider when absent. Then serve the next planned boundary,
                         including independent consumers. Reuse the verified publication receipts.
@@ -540,13 +541,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A client-only Component sets implementsApi=false and omits both top-level API fields.
                         In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
-                        Before submission read each successful clone with resources_get, apiVersion
-                        tekton.dev/v1, kind TaskRun, namespace and name. Without both locators
-                        or on a denied read, stop and request a fresh publication check before
-                        submitting. Copy COMMIT directly from results.
-                        A teammate message or remembered SHA may have a transcription error. If a version failed
-                        retrieval, compare it to the actual result before retrying. Leave consumedApis empty
-                        when there are no dependencies.
+                        Copy the full version from the matching verified publication. Cross-check
+                        the exact SHA against the API PR merge commit or an existing Component's
+                        pinned dependency for that API in pom.xml. Neither source proves publication
+                        on its own. If absent or inconsistent, return to publication without submitting.
+                        Leave consumedApis empty when there are no dependencies.
                         End this activity on the execute-template reply. Return SUCCEEDED with
                         taskId, name and API pins. A Scaffolder task is in Developer Hub.
                         The next activity checks it and merges wiring. Never submit twice.
