@@ -106,7 +106,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
                               the PR is integrated before finishing. Other work may proceed independently.
-                            - coordination: a fresh delivery question or a specific PR scope mismatch needs an owner handoff.
+                            - coordination: a new decision, unanswered blocker or PR mismatch needs
+                              attention beyond the ticket. Routine assignments are visible in Kaneo.
                               Route contract PR review to DEV on the Epic and provider review and all merges to ARCH.
                               If a reviewer is missing ask the Director to staff that role.
                             - refresh: one project, work, or membership fact needs a targeted read before a decision.
@@ -251,7 +252,6 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Leave deployments, templates and other authors' pages alone. Share the PR with ARCH.
                         """))
                 .to("tack:act?id=pm-project-basics&toolProfile=" + ProjectDocumentationToolProfile.ID)
-                .to("direct:pm-awareness")
                 .to("tack:thought-exit?name=pm-project-basics-focus");
 
         from("direct:pm-focus-defect-flow")
@@ -295,9 +295,6 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .choice()
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("assign"))
                         .to("direct:pm-flow")
-                        .filter(exchangeProperty("act.pm-flow.outcome").isNotEqualTo("NOOP"))
-                            .to("direct:pm-awareness")
-                        .end().endChoice()
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
                         .delay(30000).endChoice()
                 .end()
@@ -432,7 +429,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-awareness")
                 .routeId("pm-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the current-mission shared channel. Send/reply once only when changed assignment, dependency,
+                        Use the known private mission channel. Read the relevant thread or recent
+                        messages once. If nothing changed, finish immediately. Send one message
+                        only when a changed assignment, dependency,
                         defect routing, merge reconciliation, QA handoff, blocker, or WIP pressure will help another
                         routine act sooner. For a selected PR mismatch, link the exact PR and ticket, state expected
                         versus changed behavior, and ask its owner and Architect to correct, re-scope, or hold it.
