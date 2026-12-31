@@ -32,7 +32,7 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         report BLOCKED for repair.
                         Match clone COMMIT to the merge or a later main containing it. Verify
                         IMAGE_DIGEST against a current ready Pod. Take the HTTPS Route from the
-                        cluster. Restrict file reads to a missing contract pin or entry point.
+                        cluster. Restrict file reads to a missing namespace, contract pin or entry point.
                         Only return SUCCEEDED with ticket, criteria, PR, merge, build, commit,
                         namespace, ready Pod, digest, URL and exact interaction to try. For a
                         non-service change identify the integrated evidence instead. Missing proof

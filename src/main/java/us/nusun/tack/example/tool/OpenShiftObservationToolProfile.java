@@ -20,9 +20,17 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
             If evidence is missing, report it. Never guess names or search the sandbox for credentials.
             """;
 
-    static final String RELEASE = POD_CHECK + """
-            Resolve the exact namespace from the System and Domain namespaceSuffix before a read.
-            A stage name like development is not a namespace locator. Avoid cluster-wide or Namespace lists.
+    static final String BUILD_NAMESPACE = """
+            For a missing development namespace, read catalog-info.yaml on main in the
+            Component or System repo. Follow its contract-first-idp.github.io/domain-org
+            and domain-repo annotations to catalog-info.yaml on main in the Domain repo.
+            Read spec.environments.build and look up that key in spec.environments.definitions.
+            Append its namespaceSuffix verbatim to the System name (without kind or namespace).
+            Pass the result as namespace on every resource read. Never list namespaces.
+            A 403 with a missing or wrong namespace says nothing about access to this System.
+            """;
+
+    static final String RELEASE = POD_CHECK + BUILD_NAMESPACE + """
             Use route.openshift.io/v1 Route
             (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
             Keep one receipt per Component. Select its PipelineRun by repository and merged revision.

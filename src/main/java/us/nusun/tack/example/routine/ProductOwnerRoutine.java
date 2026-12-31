@@ -124,9 +124,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         chat announcement. For a reported Defect, check its
                         priority, status and Epic parent in Kaneo. An acceptance blocker still
                         planned or missing its parent needs triage, even after a priority comment.
-                        If a specific PR is blocking your walkthrough,
-                        read its current state in the base repository. An in-review Story can already be
-                        merged. On merge choose experience to check the Route yourself. Leave code review
+                        Check the first untried user-facing change in its actual base repository.
+                        Refresh that PR even when another PR is open. A tracking page or recovery
+                        can be tried before all entry points exist. On merge choose experience
+                        to find the Route, even without a supplied URL or namespace. Leave code review
                         and integration to the engineers. Never repeat discovery while these identifiers work.
                         On later visits prioritize usable slices, decisions and missed guide work. Do not
                         list every PR, channel and task. Refresh just the named dependency, then return.
@@ -291,8 +292,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate one usable increment. Check the owning Story and release handoff.
-                        Without a verified development namespace and evidence of implementation
-                        return NOOP. Never search guessed namespaces or unrelated projects.
+                        Verify the implementation PR in its base repository. Resolve a missing
+                        namespace from the Component and Domain descriptors using tool guidance.
+                        Return NOOP if either prerequisite cannot be verified.
                         Confirm the HTTPS entry point and served revision with the named Route and
                         ready Pod if needed. Use the user-facing Component for a browser journey.
                         Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough

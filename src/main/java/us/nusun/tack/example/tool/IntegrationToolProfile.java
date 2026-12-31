@@ -46,7 +46,8 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         "list_task_comments")
                 .allowTools(scm.id(), scm.integrationReads())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY
-                        + RepositoryWritingGuidance.CLIENT_TARGET + BrowserGuidance.COVERAGE + """
+                        + RepositoryWritingGuidance.CLIENT_TARGET + OpenShiftObservationToolProfile.BUILD_NAMESPACE
+                        + BrowserGuidance.COVERAGE + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
                         - For an Architect-authored specification PR, first read list_task_comments on the Kaneo
                           Epic. Match Developer APPROVE to the exact current PR head. SCM reviews, mergeability

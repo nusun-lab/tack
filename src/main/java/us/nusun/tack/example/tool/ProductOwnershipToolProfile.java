@@ -43,9 +43,12 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::triageRejection)
                         .build(),
                 observer.addTo(ToolProfile.builder(ENTRY_ID))
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), "get_file_contents", "pull_request_read")
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments")
-                        .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + """
+                        .promptGuidance(OpenShiftObservationToolProfile.BUILD_NAMESPACE
+                                + OpenShiftObservationToolProfile.POD_CHECK + """
                                 Use the verified System namespace. List route.openshift.io/v1 Route there,
                                 match the owning service and use spec.host. Resolve the user path and
                                 served revision from delivery evidence. Never list across namespaces.

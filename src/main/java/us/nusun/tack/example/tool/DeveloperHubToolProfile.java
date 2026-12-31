@@ -74,7 +74,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                                 to contract discovery. Never create a substitute repository via shell or SCM API.
                                 """)
                         .allowTools(scm.id(), scm.authoringTools()).build(),
-                observations.addTo(delivery(PUBLICATION)).promptGuidance(PUBLICATION_READS)
+                observations.addTo(delivery(PUBLICATION))
+                        .promptGuidance(PUBLICATION_READS + OpenShiftObservationToolProfile.BUILD_NAMESPACE)
                         .allowTool("sandbox", "sandbox_exec").build());
     }
 
