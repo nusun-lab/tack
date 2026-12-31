@@ -72,9 +72,11 @@ public final class RepositoryWritingGuidance {
             again before publishing. A long edit can outlive its assignment. If archived, done,
             reassigned or superseded, preserve the checkout, report NOOP and stop. Never reopen
             it to match local edits. Return a conflict with the pinned contract to the PO.
-            Test one observable at the HTTP boundary first. For a consumer capture the exact upstream
-            method, path, query and headers in the fixture. For stateful behavior write a unique
-            value, then read it through the public operation a returning user or peer will call.
+            If your Story promises a browser or phone journey and no other Story owns the screen,
+            serve its controls here and try them locally. Verify the visible result as well as HTTP.
+            For a consumer capture the upstream method, path, query and headers in the fixture.
+            For stateful behavior write a unique value, then read it through the public operation
+            a returning user or peer will call.
             Assert that exact change and the correct visibility. A successful write or an
             in-process store assertion can miss an unimplemented read returning a mock example.
             Bind every operation needed by this slice. Preserve the generated fallback for others.

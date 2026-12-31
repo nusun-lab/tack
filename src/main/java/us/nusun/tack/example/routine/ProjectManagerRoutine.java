@@ -292,9 +292,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO sets priorities. You own decomposition and assignments. Separate
                         provider and client Stories can share a goal without duplicating work.
                         For assign, match one existing Story to the Component that owns
-                        that part of the interaction. A client can implement the screen while
-                        the underlying service Story remains planned. Never move the service
-                        responsibility onto that client. Give the ticket, owner and action.
+                        that part of the interaction. A provider can serve its own screens.
+                        A separate client can start from fixtures but cannot own the service.
+                        Give the ticket, owner and user action.
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
@@ -302,8 +302,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         For operations sharing state, leave dependent Stories planned until
                         the common implementation is usable. Prefer independent work in the
                         meantime. Use assign to verify a remembered merge dependency
-                        in SCM before deferring. Choose provision when only a missing Component
-                        could advance the next Story, including a System with only an API.
+                        in SCM before deferring. Choose provision for a missing provider or
+                        another missing Component in the actual design. A browser requirement
+                        alone does not imply a separate Component.
                         Otherwise defer for the unresolved prerequisite.
                         """))
                 .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
@@ -409,7 +410,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
                         Each Story needs one owning Component. Before provisioning describe the
                         responsibility and leave naming to ARCH. Reconcile the actual catalog name
-                        when assigning. Use the provider for service behavior and the consumer for UI.
+                        when assigning. Name who serves each screen. For a combined Component
+                        include the controls and the operation together. For separate owners
+                        link the UI Story to the operation it exercises.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
                         in-progress Epic when the contracts and owning repository are ready.
                         This activity has Kaneo only. Use known Component names and product acceptance criteria,
