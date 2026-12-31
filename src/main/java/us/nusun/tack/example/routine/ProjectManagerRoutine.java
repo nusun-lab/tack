@@ -80,10 +80,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             ${header.pmRoster}
 
                             Keep a small executable queue for this Epic. Remember what each engineer
-                            owns now and one useful ready successor. An unclaimed to-do already
-                            fills that slot. Serve a free engineer first. Leave later work planned
+                            owns now and one useful ready successor. Only an assigned to-do fills
+                            that slot. Hand unowned ready work to a free engineer first. Leave later work planned
                             until capacity opens, except for urgent repairs or independent investigation.
-                            Rebalance only unclaimed work and verify the live owner before changing it.
+                            Rebalance only unclaimed work. Verify the owner and notify both on a change.
                             If only chat setup is pending, serve an uncovered Epic or assign ready
                             work first. After a merge, deployment checks belong to engineering
                             and QA. Prefer secondary over repeating the same handoff.
@@ -299,9 +299,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
                         Either engineer can implement either side. Defer if both have ready work.
-                        Two operations that both change the same data need a shared implementation
-                        first. Queue the dependent work for that owner. Assign an independent
-                        investigation if useful. Use assign to verify a remembered merge dependency
+                        For operations sharing state, leave dependent Stories planned until
+                        the common implementation is usable. Prefer independent work in the
+                        meantime. Use assign to verify a remembered merge dependency
                         in SCM before deferring. Choose provision when only a missing Component
                         could advance the next Story, including a System with only an API.
                         Otherwise defer for the unresolved prerequisite.
@@ -339,15 +339,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         is incomplete or an edit depends on unfinished changes, keep it planned.
                         Preserve review capacity for ARCH. In-review frees coding capacity.
                         Keep changes to shared state with one owner.
-                        Replace planning placeholders in the Story description with the verified
-                        Component and exact repository. Preserve acceptance criteria. Leave PR
-                        receipts to engineering. Edit the description only. Use update_task_assignee,
-                        promote with update_task_status to to-do and read back.
-                        Rebalance only unclaimed to-do work and notify both once. Stop on a claim.
-                        Engineers own claims, implementation, build checks and closure. Never infer
-                        missing write access during read-only review. Leave Epic, Test and Defect
-                        changes to their owners. Stop after one assignment or report the precise
-                        unmet prerequisite. No repeated comments on unchanged waits.
+                        Use the same single Story ID for every write. Preserve acceptance criteria,
+                        replacing only the placeholders in its description with Component and repo.
+                        Set the owner with update_task_assignee, then promote that assigned ticket
+                        with update_task_status to to-do. Stop on a claim. Engineers own progress
+                        and closure. Leave sibling statuses untouched.
+                        Read back get_task_relations on the Epic. Report actual status and owner
+                        for the handoff and any unassigned to-do. An assignee-filtered list
+                        cannot show unowned work. Return any further handoff to selection.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 
@@ -495,10 +494,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks. Report the current ticket and
-                        ready successor for each engineer. Prioritize an unassigned validated
-                        Defect. If a queue has room, identify the first independent planned
-                        Story that can fill it. If both queues are full, report that and
+                        Use one project-scoped list_tasks. Pair each active ticket with its
+                        recorded assignee. Prioritize an unassigned validated Defect or ready
+                        unowned Story. If a queue has room, identify the first independent
+                        planned Story that can fill it. If both queues are full, report that and
                         the next change to watch. Leave source and documentation review
                         for a specific handoff.
                         """))
