@@ -26,8 +26,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
             release against the required journey or pinned API. An unreachable user action
             counts even if the handler works. Separate product failures from broken checks,
             expected rejections, mock behavior and work still awaiting implementation.
-            If an open Story or Defect covers the failure, give its owner the new evidence
-            once. Otherwise file a planned Defect with defect label and no-priority.
+            A broken test, wrong target or missing fixture leaves coverage incomplete.
+            Keep it on the Test and take it to foundation yourself. Stop before filing.
+            Only for a demonstrated product failure, give the covering Story or Defect
+            owner the evidence once, or file a planned Defect with defect label and no-priority.
             Include expected vs observed behavior, steps, release and Test evidence.
             Link the originating Test as related. Leave Epic, priority and assignment
             to triage. Do this before waiting for automation or another deployment.
@@ -83,7 +85,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             Final stays separate. Never choose complete
                             while a required Test is planned or the Epic is active.
                             After acceptance, check the project for a new Epic. Give it its own assessment and Final.
-                            An executed Test without an open required PR needs your closure now, before secondary work.
+                            A test harness failure needs your System correction via foundation,
+                            even during Final. Close an executed assessment once its PR is merged.
                             - defect-retest: a Defect has a merged fix. Retest independently of other
                               Stories, even if the ticket still says in-review or names the engineer.
                             - defect-feedback: an implemented revision has reproducible product-failure evidence.
@@ -232,14 +235,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Confirm an open assessment on this Epic by ID. If absent, done or only
-                        Final remains, return NOOP. The Epic and System are enough to write the
-                        first scenario. Only live execution needs a deployed implementation.
+                        Confirm an open assessment on this Epic by ID, or a specific broken
+                        check on an active Final. Without either return NOOP. The Epic and
+                        System are enough to write the first scenario. Final execution stays gated.
                         List the System's open PRs once. Ignore wiring and other
                         authors. If your PR is open and only review is pending, return NOOP.
                         Carry requested changes forward from the Test or review handoff.
                         Leave review lookup to test-review and unpublished work to the checkout.
-                        Claim your to-do assessment once. For an in-progress assessment return
+                        Claim your to-do Test once. For an in-progress Test return
                         SUCCEEDED with the Test ID, System, known branch or PR, contract locator
                         and one case to check. An unpublished branch is normal. The next step
                         inspects the actual checkout, including any uncommitted changes.
@@ -264,7 +267,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         PRs for separate reviews. Report any new Defect ID and who acts next.
                         For Final recheck required Stories. If scope changed during the run,
                         preserve partial findings and leave Final open until the new work is deployed.
-                        A broken probe needs correction before judging the affected behavior.
+                        A broken probe leaves this Test in-progress for foundation. Correct
+                        and rerun the affected checks before judging the behavior.
                         If the scoped checks ran against the applicable revision and required automation is
                         integrated, close the Test now with update_task_status and read it back. Record the
                         verdict separately. FAIL still completes an executed assessment and needs defect handling.
@@ -374,7 +378,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                           For a retest, check that the running image contains the fix first.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
-                        - author: required coverage is missing or your open test PR needs a correction.
+                        - author: required coverage is missing, your harness failed or your PR needs a correction.
                           Feedback for you takes priority even when live testing is blocked.
                         - build-failed: a named implementation PipelineRun has a failed build step.
                           A behavioral FAIL belongs to defect-feedback or retest.
@@ -508,8 +512,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Execute the selected Test on the just-verified release. Start with its
                         product checks in the System checkout. Use the published version and
-                        release receipts already supplied. If the Pod changed, stop for a new
-                        receipt. Leave source diagnosis to the engineer.
+                        release receipts already supplied. Match each base URL to the role
+                        it serves. Prove setup and one real interaction before expanding a new
+                        suite. If the Pod changed, stop for a new receipt. Diagnose test code
+                        yourself and leave product internals to engineering.
                         For a fresh report first reproduce just the interaction and its postcondition.
                         On a shared stateful service check that the fixture is still in the required
                         phase. Separate a missing precondition from an observed rule violation.
