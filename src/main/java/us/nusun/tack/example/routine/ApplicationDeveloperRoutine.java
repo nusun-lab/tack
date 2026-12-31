@@ -167,24 +167,27 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
                 .delay(30000)
-                .to("direct:dev-refresh")
-                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
-                    .to("direct:engineering-reconcile-assignment")
-                .end();
+                .to("direct:dev-refresh");
 
         from("direct:dev-refresh")
                 .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Match the latest Architect request on the Epic to your own posted
-                        review by repository, PR and full SHA. If missing, return that request
-                        immediately for review. A previous head's verdict cannot cover a new head.
-                        Check the known API repo for new PRs, leaving inspection to review.
-                        Otherwise list your assignments by projectId and assigneeId across
-                        statuses. Pair any ready successor with the in-review ticket. Check open
-                        PRs in its repo. A changed or missing PR needs reconciliation. While it
-                        awaits review, advance independent work. Skip unchanged handoffs and chat.
+                        Find an outstanding release check. List assignments with this projectId
+                        and your assigneeId across statuses. For an in-review ticket check its
+                        exact PR. A merge still needs your live verification until the Story
+                        is done, even if the PR has not changed since the previous check.
+                        Return SUCCEEDED only for an in-review assignment with a merge, review
+                        feedback or missing PR. Name ticket, repo, PR, head and any ready successor.
+                        Otherwise return NOOP with the next independent assignment or review.
+                        Check the latest Architect request against your posted Epic verdict by
+                        repo, PR and full SHA. Check the known API repo for new PRs. Leave
+                        any new head for independent review.
                         """))
-                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+                .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID)
+                .filter(and(exchangeProperty("act.dev-refresh.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.dev-refresh.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:engineering-reconcile-assignment")
+                .end();
 
         from("direct:dev-focus-refresh")
                 .routeId("dev-focus-refresh")
