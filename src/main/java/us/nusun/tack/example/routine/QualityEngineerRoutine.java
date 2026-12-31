@@ -172,10 +172,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.PLANNING)
                 .removeProperty("decision.qa-plan-next.result")
                 .choice()
-                    // A new test plan is enough to start authoring. The foundation
-                    // check verifies an open assessment before touching the suite.
+                    // On the first successful plan, check for an open assessment
+                    // before editing. Later planning can redirect to a retest or Final.
                     .when(and(exchangeProperty("act.qa-test-planning.outcome").isEqualTo("SUCCEEDED"),
-                            exchangeProperty("act.qa-test-planning.durableProgress").isEqualTo(true)))
+                            exchangeProperty("act.qa-test-planning.interrupted").isNotEqualTo(true),
+                            exchangeProperty("act.qa-foundation-context.outcome").isNull()))
                         .to("direct:qa-focus-foundation")
                     .otherwise()
                         .to("direct:qa-after-planning")
