@@ -235,6 +235,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Develop one compelling reason for the intended users to return. Start from
                         the most recent walkthrough or QA observation. Before delivery, label your
                         assumption and choose a concrete experiment for the first usable slice.
+                        If only part of the journey works, update the outlook with what that part
+                        proved and the remaining question. A planned fix is not a future opportunity.
                         Who would still need a workaround after this Epic? Walk their next visit,
                         mistake or handoff. Compare two ways to remove the friction, including
                         simplifying a step. Pick the better outcome and explain the tradeoff.
@@ -324,8 +326,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         getting stuck and whether that changes the next investment. Record the
                         release and observation once as a short Epic comment. Separate acceptance gaps from
                         future opportunities. Reuse unchanged evidence without duplicating comments.
-                        Report any affected Defect by ticket. This visit can record observations
-                        only. Leave priority, status and routing explicitly pending for triage.
+                        Report any affected Defect by ticket. Leave Defect triage to its own activity.
                         """))
                 .to("tack:act?id=po-experience&toolProfile=" + ProductOwnershipToolProfile.EXPERIENCE_ID)
                 .filter(or(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"),
@@ -337,13 +338,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-after-walkthrough")
                 .routeId("po-after-walkthrough")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify this visit. Current product issues take precedence over future value.
+                        Judge only what shipped. A pending Story outside this release is neither
+                        a failure nor a reason to discard what you learned from a working interaction.
                         - ticket: product issue with an identified Defect number or ID. Include that ticket
                           even when already described as triaged, prioritized, routed or addressed.
-                        - report: product issue without a specific Defect. A Test, Story, Epic or promise to
-                          file one is still a report.
-                        - learn: the experience confirms, challenges or reveals a concrete
-                          improvement beyond today's promise. Give the observation and affected user.
+                        - report: a demonstrated failure of delivered behavior without a Defect.
+                        - learn: a real attempt now lets you test or refine the leading hypothesis.
+                          Include the observed user effort and what would still be hard after all
+                          planned Stories ship. Prefer a better journey to incidental polish.
                         - guide: usable behavior to document without new product insight.
                         - none: no observation.
                         """))
