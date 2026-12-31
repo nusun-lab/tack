@@ -22,7 +22,9 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Confirm get_task matches your account and project. No match means NOOP now,
                         before any comment, PR or deployment lookup. Merging a teammate's PR never
                         transfers their assignment. For your ticket, verify the exact PR.
-                        No assignment, unmerged PR awaiting review or unchanged external hold: NOOP.
+                        No assignment, open PR awaiting review or unchanged external hold: NOOP.
+                        Waiting for QA Final or PO acceptance is circular. Verify your Story now.
+                        An earlier release receipt without a live check still needs that check.
                         For requested changes or an unmerged closure, record the feedback, return
                         the ticket to in-progress and report BLOCKED for repair.
                         For a merge, check the matching Component PipelineRun once. If absent,
@@ -79,7 +81,8 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         For a reproduced mismatch include the URL, action, expected and actual result
                         and return the ticket to in-progress for repair. A failed probe alone or
                         missing evidence leaves the assignment open. Name what still needs checking.
-                        Match every criterion to actual evidence before closing a Story. HTTP tests
+                        When the released change meets every Story criterion, move it to done now.
+                        Your Story check enables independent QA Final and Epic acceptance. HTTP tests
                         with a simulated service cannot establish a browser journey. For a verified
                         merged Defect return it to in-progress for QA retest. QA owns Defect closure.
                         Read back any change. Leave coding and further investigation to implementation.

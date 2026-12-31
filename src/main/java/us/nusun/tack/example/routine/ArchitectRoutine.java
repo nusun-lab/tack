@@ -115,7 +115,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         Choose reconcile to check a reported mismatch with your own merged Story's criteria.
-                        Test work may delay closure, never the engineering check. Skip unchanged holds.
+                        You close your own verified Stories before QA Final. A merged change
+                        waiting only for QA or PO still needs your release check. Skip unchanged PR holds.
                         Choose exactly one highest-value Architect focus. Each focus grants its own tools.
                         Only a failed operation in the owning focus establishes an access problem.
                         A missing Component is your provisioning responsibility even without an assigned Story.
@@ -588,8 +589,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Return that review target first, leaving the diff and merge to integration.
                         Skip unchanged holds and closed PRs. Otherwise use your authenticated Kaneo
                         ID to select assigned work. Prioritize actionable Defects before Stories and
-                        in-progress before to-do within each kind. Skip in-review,
-                        integration-only waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
+                        in-progress before to-do within each kind. Prefer the action that makes
+                        the first user journey possible. Skip in-review work here, integration-only
+                        waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
                         and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
                         done incoming prerequisites. Claim one eligible architecture task with the dedicated status tool.
                         A runtime behavior ticket pointing to the API publication repository needs a corrected assignment.
@@ -625,12 +627,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         .when(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
                                 exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
                             .to("direct:architect-review")
-                        // Check handoffs before spending another tool budget on the same edit.
-                        .when(and(exchangeProperty("decision.architect-work-kind.result").isEqualTo("implementation"),
-                                exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true)))
-                            .to("direct:architect-check-queue")
+                        // A failed validation or interrupted edit can outlast a teammate's handoff.
                         .otherwise()
-                            .to("direct:architect-awareness")
+                            .to("direct:architect-check-queue")
                     .end()
                 .end();
 
@@ -646,12 +645,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-work-implementation")
                 .routeId("architect-work-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work only on the selected ticket. Verify its criteria, ownership, current checkout,
-                        branch and unfinished work. Keep the pinned contract and generated delivery setup.
-                        For a client, first check its running entry point if deployed. If the page is
-                        broken, make that one failure your entire change. Exercise the real entry point
-                        against a local provider fixture and assert the rendered result. Hand off that
-                        repair before adding another interaction. Otherwise implement one testable behavior.
+                        Work in the selected ticket's repository only. Verify ownership, branch
+                        and unfinished work. Solve one testable behavior. Keep necessary wiring
+                        with the interaction it enables. Hand other repositories to their owners.
+                        A starter has no working interaction yet. For a client, exercise its entry
+                        against a local fixture of the published API and assert the rendered result.
                         Resume unfinished edits from the diff and last check. Run a focused test.
                         Fix the first failure and retest. If still blocked, name the missing
                         observation. Preserve the checkout, branch, edits, result and next action. Leave full
@@ -722,9 +720,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         First match the target to the exact System named in the mission. Check the
                         catalog-info.yaml name for a System, spec.system for a Component or API, or the
                         activation path for a Domain PR. A mismatch ends this review without writes.
-                        Review one actionable PR. When returning from your own packaging, first
-                        check the implementation handoffs in Kaneo. Review an earlier prerequisite
-                        PR before your own dependent change. For stacked changes integrate the
+                        When returning from packaging, first check for teammate implementation
+                        handoffs since checkout. Review the oldest eligible handoff before your
+                        own independent change. A prerequisite takes precedence. For stacked changes integrate the
                         base first and refresh the remaining diff. Skip closed PRs and unchanged holds. This activity has merge tools even when observation
                         reported no write access. Check related System API wiring immediately after API merge.
                         When a different repo is blocked, handle independent ready PRs first.
@@ -853,11 +851,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-consider-work")
                 .routeId("architect-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
-                        Use the latest work check before taking secondary work. Serve an uncovered
-                        implementation boundary or an assigned ticket before handbook work.
+                        A newly eligible review takes precedence over secondary work. Check your
+                        merged assignments before beginning a new edit or handbook work.
                         - provider: a planned Component is missing and its API pins are ready.
                         - publication: verify missing pins after the API wiring merged.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
+                        - reconcile: your merged assignment needs release verification or closure.
                         - implementation: assigned to-do or in-progress work.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
@@ -866,7 +865,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - wait: only other external dependencies remain. Name one and what will change.
                         Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
                         """))
-                .to("tack:decide?id=architect-capacity&choices=provider,publication,integration,implementation,design,coordination,feedback,wait")
+                .to("tack:decide?id=architect-capacity&choices=provider,publication,integration,reconcile,implementation,design,coordination,feedback,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 

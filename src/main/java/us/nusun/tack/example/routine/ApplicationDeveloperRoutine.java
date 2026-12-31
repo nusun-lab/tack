@@ -59,12 +59,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Never take over contract authoring or infer a defect from an empty draft.
                             - review: an open API specification PR needs your independent verdict on its current
                               head. Give the Epic ID and PR coordinates. Review before starting new source work.
-                            - reconcile: your own in-review Story or Defect merged, has review feedback, or
-                              a Done Story you own failed. Others check their own releases.
-                              A pending build leaves capacity for another assignment. Recheck it on
-                        a new release signal, after other work or after waiting. Never loop
-                        immediately on the same running build.
-                        - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
+                            - reconcile: review feedback, your own merge or a failed delivered Story.
+                              You verify and close your Stories before QA Final. A hold for QA or PO
+                              alone needs your own check now. While a build runs take other work,
+                              then return after a change or wait.
+                            - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
@@ -171,16 +170,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-refresh")
                 .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the current Epic comments first. A new Architect review request
-                        without your verdict for that exact head takes precedence. Report the
-                        repository, PR number, SHA and Epic for immediate review. A missing
-                        Component or assignment is irrelevant to contract review. Otherwise
-                        check your assigned queue once. For an unclaimed Story with a placeholder
-                        repository read that Story's comments for the assignment before deferring.
-                        Return the exact Component and repository. For in-review work recheck the oldest
-                        pending PR in its exact Component repo. A PR number alone is ambiguous.
-                        A merged assignment needs reconciliation even if the next PR is open.
-                        Leave design, investigation and chat to other acts.
+                        Before contract approval, check the Epic for an outstanding review request.
+                        Later check the known API repo for new open PRs. For an unreviewed head
+                        give the repo, PR, SHA and Epic for review. Otherwise check your own
+                        assignment queue once. Return the next actionable ticket, Component and
+                        repository. For an in-review assignment check the PR in its own repo.
+                        A merge needs reconciliation even if a later PR is open. Leave release
+                        checks to reconcile. Skip unchanged comment histories and chat.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
 
