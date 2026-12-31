@@ -111,32 +111,20 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-refresh")
                 .routeId("po-orientation")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Reuse the verified Kaneo project from thought or the PM’s kickoff. If unknown, search once for
-                        the current Mission ID. When no project matches, work out acceptance criteria from the mission
-                        and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
-                        scoped query. An empty project is actionable, even while the collaboration channel is pending.
-                        Use the known project, Epic and channel IDs directly. On a to-do Epic
-                        check the first Story for assignment. If assigned, return both IDs
-                        for the Epic transition to in-progress in refine-epic.
-                        Once active, track the earliest interaction you can try, its Story and
-                        repository. Refresh the owner’s release handoff there, even without a
-                        chat announcement. For a reported Defect, check its
-                        priority, status and Epic parent in Kaneo. An acceptance blocker still
-                        planned or missing its parent needs triage, even after a priority comment.
-                        Check the first untried user-facing change in its actual base repository.
-                        Refresh that PR even when another PR is open. A tracking page or recovery
-                        can be tried before all entry points exist. On merge choose experience
-                        to find the Route, even without a supplied URL or namespace. Leave code review
-                        and integration to the engineers. Never repeat discovery while these identifiers work.
-                        On later visits prioritize usable slices, decisions and missed guide work. Do not
-                        list every PR, channel and task. Refresh just the named dependency, then return.
-                        A deployed slice, in-review UI Story or QA browser finding is a reason to try the
-                        product now. Identify the journey and choose experience even with an open Defect.
-                        Experience can find the Route. You need no final QA verdict to evaluate it. If no other work can advance, record
-                        the pending dependency and stop.
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        If the project ID is missing, search for the Mission ID and return its match.
+                        Check the project queue once. Report the first change that needs you.
+                        For a to-do Epic, any assigned implementation Story triggers refine-epic now.
+                        Return the Epic and Story IDs. Either engineer can start first.
+                        For an active Epic, surface a new Defect or unresolved product question.
+                        Otherwise check the earliest untried interaction. For in-review work read
+                        the owning Story comments or its specific Component PR. A merge or release
+                        handoff calls for experience. Leave Route verification to that activity.
+                        For an unchanged queue check only the known pending question or channel.
+                        Skip System PR sweeps, roster and workspace discovery. Return a short delta
+                        or the exact dependency still pending. Recover a missing ID by name.
                         """))
-                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
