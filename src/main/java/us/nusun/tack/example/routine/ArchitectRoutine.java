@@ -623,6 +623,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         .when(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
                                 exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
                             .to("direct:architect-review")
+                        // Check handoffs before spending another tool budget on the same edit.
+                        .when(and(exchangeProperty("decision.architect-work-kind.result").isEqualTo("implementation"),
+                                exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true)))
+                            .to("direct:architect-check-queue")
                         .otherwise()
                             .to("direct:architect-awareness")
                     .end()
@@ -646,29 +650,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         broken, make that one failure your entire change. Exercise the real entry point
                         against a local provider fixture and assert the rendered result. Hand off that
                         repair before adding another interaction. Otherwise implement one testable behavior.
-                        Run a focused check and fix the first failure. Preserve your edits in the checkout.
-                        Return the exact path, branch, edits, test result and remaining gap. Leave full
+                        Resume unfinished edits from the diff and last check. Run a focused test.
+                        Fix the first failure and retest. If still blocked, name the missing
+                        observation. Preserve the checkout, branch, edits, result and next action. Leave full
                         validation, commit and PR to the next activities.
                         """))
-                .to("direct:architect-edit")
-                .filter(exchangeProperty("act.architect-implementation-step.interrupted").isEqualTo(true))
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Resume the same edits. Inspect the existing branch, diff and last check before
-                            acting. Verify uncertain writes. Reproduce one failure in a focused test.
-                            Make a source edit and rerun that test. If the probe cannot discriminate
-                            between causes, state the missing observation and stop. Skip further library
-                            searches and decompilation. Hand off a runnable slice for verification.
-                            """))
-                    .to("direct:architect-edit")
-                .end()
-                .to("direct:architect-after-edit");
-
-        from("direct:architect-edit")
-                .routeId("architect-edit")
-                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
-
-        from("direct:architect-after-edit")
-                .routeId("architect-after-edit")
+                .to("tack:act?id=architect-implementation-step&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID)
                 .filter(and(exchangeProperty("act.architect-implementation-step.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.architect-implementation-step.outcome").in("SUCCEEDED", "PARTIAL")))
                     .to("direct:architect-verify")
@@ -884,13 +871,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
                 .delay(45000)
+                .to("direct:architect-check-queue");
+
+        from("direct:architect-check-queue")
+                .routeId("architect-check-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Return a pending publication for publication focus. For a pending
                         independent review check the Epic comments only, then stop. Approval
                         goes to integration for a fresh head check. A missing verdict goes to
                         feedback. Never poll SCM status or wait for CI on an unmerged API.
-                        Otherwise check open PRs in the known System and Component repositories.
-                        Include documentation and tests. Stop at the first reviewable change.
+                        Check open PRs in known Component repositories first, then System docs
+                        and tests. Stop at the first reviewable change. Keep your own checkout
+                        intact across reviews. Resume an interrupted edit when the queue clears.
                         Return owner, repo, number and title. Leave disposition to integration.
                         On a held contract compare only the current head and Developer verdict.
                         Otherwise check your assigned queue. For a merged Story check the latest
