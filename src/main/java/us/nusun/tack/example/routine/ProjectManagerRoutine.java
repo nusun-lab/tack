@@ -92,8 +92,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Compare the current roster with the last verified members. Prioritize this when a teammate
                               has a handoff to make or receive, including anyone staffed during kickoff.
                             - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
-                            - planning: decompose the highest-priority uncovered active Epic. Plan later
-                              Epics after the first engineering handoff. While the earliest planned Story
+                            - planning: decompose an uncovered PO Epic yourself. No additional
+                              approval is required. While the earliest planned Story
                               awaits a Component, choose active-flow to recheck it before more planning.
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
@@ -320,7 +320,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Selected handoff: ${body.reason}
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
-                        Verify and assign this one Story only. Check the proposed owner's to-do
+                        Verify an existing story-labeled child of the Epic before writing. Without
+                        one, return to planning. Never repurpose or assign its parent.
+                        For this Story only, check the proposed owner's to-do
                         and in-progress work. If this handoff already exists, the Story is
                         claimed or the owner has a ready successor, stop. Use the Epic
                         child relations and check the chosen ticket. Preserve separate provider and
@@ -335,7 +337,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Keep changes to shared state with one owner.
                         Replace planning placeholders in the Story description with the verified
                         Component and exact repository. Preserve acceptance criteria. Leave PR
-                        receipts to engineering. Edit without status. Assign the engineer,
+                        receipts to engineering. Edit the description only. Use update_task_assignee,
                         promote with update_task_status to to-do and read back.
                         Rebalance only unclaimed to-do work and notify both once. Stop on a claim.
                         Engineers own claims, implementation, build checks and closure. Never infer

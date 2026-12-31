@@ -61,17 +61,19 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                 + "then create a planned Story beneath it with the story label. If none exists, return to onboarding or wait.";
     }
 
-    private String checkEdit(String arguments) {
+    private String checkEdit(String profile, String arguments) {
         try {
             var request = mapper.readTree(arguments);
-            if (request != null && request.isObject() && !request.has("status")) {
+            if (request != null && request.isObject() && !request.has("status")
+                    && !request.has("userId") && !request.has("assigneeId")
+                    && (PLANNING.equals(profile) || !request.has("title"))) {
                 return null;
             }
         } catch (JsonProcessingException ignored) {
             return "Supply valid Kaneo task fields.";
         }
-        return "Omit status from update_task. Only assignment may promote with update_task_status to to-do. "
-                + "Leave claims and closure to the assignee.";
+        return "Edit existing Story content only. Leave titles to planning. Omit status and assignee fields. "
+                + "Use dedicated assignment tools for promotion to to-do. Leave claims and closure to engineers.";
     }
 
     private String checkPromotion(String arguments) {
@@ -105,7 +107,7 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "create_task_relation",
                         "create_task_comment",
                         "delete_task_relation")
-                .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::checkEdit)
+                .rejectToolArguments(KaneoMcpServer.ID, "update_task", args -> checkEdit(id, args))
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
                         + (ID.equals(id) ? RepositoryWritingGuidance.OWNERSHIP : "") + """
                         - Only create planned Stories under an existing PO-owned Epic. Use a behavior title
