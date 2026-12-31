@@ -30,9 +30,10 @@ public class ProjectDocumentationToolProfile implements ToolProfileProvider {
                         If the repo is unknown, look up the mission System by name via the SCM tools.
                         Reuse your checkout, branch and existing PR after interruptions. A merged PR needs
                         a fresh branch from upstream main for any revision. Inspect only the relevant pages
-                        and the System wiring. Use a single shell command to check the diff and local links.
-                        Confirm kind System in catalog-info.yaml. Write only your assigned pages and navigation.
-                        Write only for a material change in user steps, system design, navigation or recovery.
+                        and the System wiring. Confirm kind System in catalog-info.yaml.
+                        In docs/ the PO owns product.md, ARCH owns architecture.md, PM owns
+                        project-basics.md and navigation. Keep your diff to your own files.
+                        Refer stale guidance on another page to its owner.
                         Describe current behavior, decisions, limitations and how to repeat the checks.
                         Skip status updates, release chronology and suite counts. Batch related corrections.
                         Explain how to find the running revision. Pod names, build receipts, test reports
