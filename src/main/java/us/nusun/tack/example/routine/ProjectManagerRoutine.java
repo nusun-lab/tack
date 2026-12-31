@@ -289,12 +289,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
-                        PO sets priorities. You own decomposition and assignments. Separate
-                        provider and client Stories can share a goal without duplicating work.
-                        For assign, match one existing Story to the Component that owns
-                        that part of the interaction. A provider can serve its own screens.
-                        A separate client can start from fixtures but cannot own the service.
-                        Give the ticket, owner and user action.
+                        For assign, match one existing Story to its Component and engineer.
+                        Name the user action and visible result. Serving an API does not exclude
+                        serving the screen. Only separate a client with its own Story and owner.
+                        A separate client can start from fixtures.
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
@@ -329,10 +327,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         For this Story only, check the proposed owner's to-do
                         and in-progress work. If this handoff already exists, the Story is
                         claimed or the owner has a ready successor, stop. Use the Epic
-                        child relations and read the chosen ticket. Check whether it owns
-                        the operation or calls it. If the proposed repo has the opposite role,
-                        leave the Story planned and identify the independent sibling for flow.
-                        Leave changed scope and duplicate analysis to planning.
+                        child relations and read the chosen ticket. Assign its whole outcome,
+                        including promised controls and visible results. If it spans different
+                        owners, leave it planned and return to planning to split the work.
+                        The ticket is the handoff. Do not restate or narrow it in a comment.
                         Check catalog-info.yaml on main in the annotated repository. Verify the
                         Component, System and provided or consumed API. A client can code against
                         a published contract with a fixture. If blocked on a PR, confirm its head,
