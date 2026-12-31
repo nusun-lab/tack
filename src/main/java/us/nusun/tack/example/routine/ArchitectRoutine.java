@@ -485,10 +485,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         draft needs contract work. Open System wiring needs integration after API merge.
                         Never use the shell to change Git or call the SCM write API here. Only integration
                         merges PRs. Only the Registry comparison below needs a shell.
-                        Identify the next missing Component from the System wiring and catalog.
-                        A client may need a publication check even when every provider exists.
-                        If all Components exist, return their service repos and open PRs.
-                        Never count an API repo as a Component.
+                        For each API authored by this System, name its implementing Component
+                        from providesApis in catalog or System wiring. If absent the provider is
+                        the missing target. A consuming client proves only the caller exists.
+                        After providers, consider other planned boundaries. Distinguish external
+                        APIs already served elsewhere. Exclude Component builds from this check.
                         For missing Components with merged API wiring, verify the needed API publications now.
                         Resolve the development namespace from System and Domain namespaceSuffix.
                         Use resources_list with apiVersion tekton.dev/v1, kind PipelineRun or
@@ -509,11 +510,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Publication result: ${exchangeProperty.act.architect-publication.summary}
-                        Choose provision for one missing Component with every required contract verified
-                        against its published version. Choose pending when wiring just merged and
-                        publication is starting, running or has yet to appear. A Registry miss
-                        during rollout needs a fresh publication check, not another integration.
-                        Otherwise choose other and preserve the exact unresolved prerequisite.
+                        Choose provision for a missing implementation or client with verified
+                        publications. Name the target, APIs served and APIs called. Choose pending
+                        only for a specific unpublished API after wiring. A Component deployment
+                        cannot change API publication. Otherwise choose other and give the reason.
                         """))
                 .to("tack:decide?id=architect-publication-next&choices=provision,pending,other");
 
@@ -529,15 +529,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Last publication check: ${exchangeProperty.act.architect-publication.summary}
                         Reuse only matching verified API versions. Publication owns the Tekton
                         and Registry checks. Component deployment is downstream of this task.
-                        Submit ONE missing native Component with published contracts. Start with a
-                        standalone provider when absent. Then serve the next planned boundary,
-                        including independent consumers. Reuse the verified publication receipts.
+                        Submit ONE missing native Component. First cover any unimplemented
+                        API owned here. A provider can itself consume other APIs. Then serve
+                        independent clients using the verified publication receipts.
                         Read the System, exact API entities and template metadata once. Check for
                         pending wiring and existing repositories. Use the exact componentName
                         verified available in the catalog, including the System prefix.
                         Require separate verified publication receipts for every API. If missing, return the missing
-                        API and next stage without submitting anything. A backend owning requests provides its own
-                        requests contract and consumes the inventory contract. Never reverse or duplicate those roles.
+                        API and next stage without submitting anything.
                         Submit component-golden-path with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
                         A provider sets implementsApi=true, apiRef and providedApiVersion for its own contract.
@@ -553,7 +552,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         taskId, name and API pins. A Scaffolder task is in Developer Hub.
                         The next activity checks it and merges wiring. Never submit twice.
                         """))
-                .to("tack:act?id=architect-provider&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
+                .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
                 .filter(or(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"),
                         exchangeProperty("act.architect-provider.interrupted").isEqualTo(true)))
                     .to("direct:architect-observe-submission")
@@ -834,10 +833,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-check-coverage")
                 .routeId("architect-check-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one list_tasks on the current project. Match the first planned journey
-                        to the known wired Components. For the first uncovered action return its
-                        ticket, proposed boundary and API dependencies, or identify the existing
-                        owner PM should use. Include your open assignments, even unclaimed to-do.
+                        First account for each locally authored API. If you cannot name a wired
+                        provider, return the missing implementation and its verified publication
+                        now, even if every client exists. Otherwise check the first journey with
+                        one list_tasks. Identify its first uncovered action or existing owner and
+                        your own open assignments. Component rollout is independent of this check.
                         Treat proposed names as intent. Provisioning will verify them in the catalog.
                         """))
                 .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);

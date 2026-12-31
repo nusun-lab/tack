@@ -291,7 +291,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
                         PO sets priorities. You own decomposition and assignments. Separate
                         provider and client Stories can share a goal without duplicating work.
-                        For assign, name one Story, owner and the user action it unlocks.
+                        For assign, match one existing Story to the Component that owns
+                        that part of the interaction. A client can implement the screen while
+                        the underlying service Story remains planned. Never move the service
+                        responsibility onto that client. Give the ticket, owner and action.
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
@@ -325,9 +328,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         For this Story only, check the proposed owner's to-do
                         and in-progress work. If this handoff already exists, the Story is
                         claimed or the owner has a ready successor, stop. Use the Epic
-                        child relations and check the chosen ticket. Preserve separate provider and
-                        client ownership even if their acceptance examples overlap. Leave changed
-                        scope and duplicate analysis to planning.
+                        child relations and read the chosen ticket. Check whether it owns
+                        the operation or calls it. If the proposed repo has the opposite role,
+                        leave the Story planned and identify the independent sibling for flow.
+                        Leave changed scope and duplicate analysis to planning.
                         Check catalog-info.yaml on main in the annotated repository. Verify the
                         Component, System and provided or consumed API. A client can code against
                         a published contract with a fixture. If blocked on a PR, confirm its head,
@@ -383,7 +387,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         privileged tools or an unexplained link? Cover each missing step.
                         Prioritize this path. When client and service can start independently,
                         give each its own Story for that journey, with
-                        one repository and one owner each. A guard belongs with its operation.
+                        one repository and one owner each. Distinguish them in the titles
+                        and criteria: who implements the contract and who calls it?
+                        A guard belongs with its operation.
                         Give the first writer responsibility for the public read that shows
                         the result. Name both in the Story. A screen cannot supply missing
                         service behavior. Keep transitions and their guards together.
