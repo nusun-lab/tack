@@ -47,13 +47,13 @@ public class TeamChatToolProfile implements ToolProfileProvider {
                         "get_channel_messages",
                         "get_thread",
                         "post_message",
-                        "update_message",
                         "get_user",
                         "get_user_by_username")
                 .promptGuidance(DISCOVERY + """
                         Use at most three short sentences in post_message. Lead with the change or question,
                         name the next owner and action if needed, and give one relevant ticket or PR link.
                         Keep verification lists, identifiers, status recaps and internal reasoning out of chat.
+                        A successful post finishes the handoff. Never resend it for wording changes.
                         The act report format applies only to your final response after the tool returns.
                         """)
                 .build());

@@ -162,7 +162,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Promote the single current, product-ready Epic to to-do. Activate it when its
                         first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
                         outlook while required delivery remains open. Resolve a reopened gap first.
-                        Edit only the Epic. Replace superseded text in place. Keep delivery status,
+                        Edit only the Epic. PM links Stories and QA links Tests. Leave those
+                        relations alone. Replace superseded text in place. Keep delivery status,
                         task lists, checklists and dated progress out of its description. Leave the
                         implementation backlog to PM. Leave Defect edits to triage-ticket. A confirmed blocker still planned needs
                         that handoff even if the Epic already documents it. PM owns Story decomposition.
@@ -279,6 +280,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate one usable increment. Check the owning Story and release handoff.
+                        Without a verified development namespace and evidence of implementation
+                        return NOOP. Never search guessed namespaces or unrelated projects.
                         Confirm the HTTPS entry point and served revision with the named Route and
                         ready Pod if needed. Use the user-facing Component for a browser journey.
                         Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough
@@ -468,10 +471,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .choice()
                     .when(exchangeProperty("act.po-discovery.outcome").isNull())
                         .to("direct:po-focus-discovery")
-                    .when(exchangeProperty("act.po-walkthrough-target.outcome").isNull())
-                        .to("direct:po-focus-experience")
-                    .when(exchangeProperty("act.po-documentation.outcome").isNull())
-                        .to("direct:po-documentation-entry")
                     .otherwise()
                         .to("direct:po-consider-work")
                 .end();
@@ -482,9 +481,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Your proposed independent work: ${body.reason}
                         If it is still useful, select its activity. A delivery blocker alone does not prevent product work.
                         Which independent contribution can you finish while delivery proceeds?
-                        - experience: only this activity can check OpenShift for a pending rollout.
-                          If a merged change awaits an image, verify it yourself. Look up the ready
-                          image and Route, then try the new slice without waiting for a handoff.
+                        - experience: a merged implementation or live QA observation warrants
+                          checking the owning Component and trying it. Before the first merge
+                          skip cluster and guide work. No waiting for a teammate to send a URL.
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
                         - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
                         - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
