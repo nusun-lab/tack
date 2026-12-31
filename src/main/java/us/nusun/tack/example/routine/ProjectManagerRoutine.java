@@ -79,9 +79,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             Current active team
                             ${header.pmRoster}
 
-                            Choose by what PM can actually change. For active-flow name one specific
-                            unassigned, wrongly assigned or newly unblocked Story. Check whether an available
-                            engineer can take an independent unclaimed Story from a busy engineer's queue.
+                            Keep a small executable queue for this Epic. Remember what each engineer
+                            owns now and one useful ready successor. Refill when a ticket is claimed
+                            or moves to review. Prefer giving an idle engineer a first task over
+                            assigning a second. Count actual dependencies and review load. No quotas.
+                            Rebalance only unclaimed work and verify the live owner before changing it.
                             After a merge handoff, waiting for deployment evidence is owned by engineering
                             and QA. Prefer secondary over repeating the same handoff.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
@@ -138,10 +140,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         ${header.pmRoster}
 
                         Refresh the current Epic first. An empty board at kickoff expires as soon as
-                        PO starts work. Read list_tasks once with the project ID, including planned tasks.
+                        PO starts work. For a missing Epic use list_tasks once with the project ID.
                         If the first active Epic lacks Stories return its ID for planning immediately.
-                        Check the first unassigned Story for an available engineer before revisiting
-                        work that already has an owner. Reuse the verified
+                        Use get_task_relations for a known Epic. Inspect a newly ready Story,
+                        an unassigned priority Defect or a missing successor for either engineer.
+                        Do not reread the project when checking a specific dependency. Reuse the verified
                         project, channel, owner IDs and repository map. Compare the active contacts with
                         your last verified onboarding. A new contact needs onboarding.
                         Check child relations only for a changed acceptance target or a delivery gap.
@@ -153,7 +156,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Leave Test status to QA. Stop when the relevant dependency is unchanged.
                         """ + engineeringIdentities))
                 .removeHeader("pmRoster")
-                .to("tack:act?id=pm-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=pm-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:pm-focus-bootstrap")
                 .routeId("pm-focus-bootstrap")
@@ -260,8 +263,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-active-flow-focus&maxTokens=500")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the earliest unassigned Story for the current journey. After planning,
-                        prioritize the first independently implementable behavior over later work.
+                        Read the current Epic's child relations for Story IDs and states. Inspect
+                        only the missing assignment. First serve an engineer with no ready work.
+                        After the first provider assignment, check the first independent client or
+                        second service before another Story in that provider. If a dependency
+                        blocks the first planned task, check an independent one. With both queues
+                        covered stop. Never turn planned backlog depth into simultaneous claims.
                         With no candidate return NOOP. For behavior, query the exact System once
                         with verbose=true. No hasPart of kind Component means provisioning is pending.
                         Stop there without trying guessed names. Otherwise follow the exact Component
@@ -297,8 +304,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Promote only a planned Story. Leave Defect status to its owners. If a rejected
                         Defect reappears in the queue, refer it to PO triage once. Moving it to to-do
                         invites another engineer to claim it. A closed PR cannot reverse a disposition.
-                        Keep the first usable journey ahead of secondary work. Count
-                        in-review outside coding capacity. Leave correctly assigned executable work for the engineer to claim.
+                        Prefer one active assignment plus one ready successor per engineer where
+                        useful. In-review work frees coding capacity. An engineer still owns
+                        release checks. Rebalance an unclaimed to-do if it would unblock an
+                        idle engineer. Recheck status before reassigning and notify both once.
                         After assignment verify the owner and to-do status.
                         An engineer may already have claimed it. Never move claimed work back to to-do.
                         Never claim or close another role's work, even with PASS evidence. Leave all Test edits
@@ -310,7 +319,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         verified Component owner/repo on the ticket. Leave planned work unassigned until then.
                         You own assignment. DEV and ARCH are both engineers. When DEV is implementing
                         a provider, prioritize the independent client over queuing more work for DEV.
-                        Assign its first ready Story to ARCH against the published API. ARCH retains
+                        Give ARCH the independent client against the published API before a parallel
+                        edit to DEV's service. Reserve review time for ARCH. ARCH retains
                         integration authority. Follow repository review requirements. This needs no
                         Director ruling. Otherwise give the ready Story to the available engineer.
                         Respect existing assignments and review load. Both engineers have source
@@ -366,8 +376,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         In this activity cover the full journey before promotion. Create planned behavior Stories
                         even when the provider does not yet exist. Split by independently testable user
                         outcomes, risk and delivery order. A repository can support several Stories.
-                        Group changes that only make sense together. Keep one coherent edit-test cycle
-                        per Story. Put edge cases with their behavior. Use independent browser sessions
+                        Plan the smallest useful end-to-end journey first. Pair independent
+                        client and service Stories that can begin against the reviewed contract.
+                        Keep transitions and their guards together. Include stale writes and failure
+                        cases in the owning behavior. Avoid splitting an invariant across PRs.
+                        Aim for a coherent edit-test cycle per Story. Use independent browser sessions
                         to demonstrate multiple users. Require specific engines only for an explicit
                         compatibility goal. Verify the team's available test environment first.
                         Keep additional roles and admin features out unless required. Even a required

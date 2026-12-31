@@ -77,6 +77,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
+                            Prioritize a concrete reported failure over extending the test plan.
                             An API-only assessment leaves the browser journey untested. For a merged
                             client without an executed browser check, choose explore now. A planned
                             Final stays separate. Never choose complete
@@ -496,6 +497,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         release receipts already supplied. If the Pod changed, stop for a new
                         receipt. Leave source diagnosis to the engineer.
                         For a fresh report first reproduce just the interaction and its postcondition.
+                        On a shared stateful service check that the fixture is still in the required
+                        phase. Separate a missing precondition from an observed rule violation.
                         Otherwise run the relevant scenario first. Save output to a file.
                         Stop at a demonstrated mismatch and record it immediately, even if more
                         cases remain. If the required regression is missing and there is no fresh
@@ -537,7 +540,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-execution-pass")
                 .routeId("qa-execution-pass")
-                .to("tack:act?id=qa-test-engineering-step&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
+                .to("tack:act?id=qa-test-engineering-step&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_EXECUTION_ID);
 
         from("direct:qa-focus-defect-feedback")
                 .routeId("qa-focus-defect-feedback")
