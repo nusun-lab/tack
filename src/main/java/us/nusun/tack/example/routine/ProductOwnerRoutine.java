@@ -117,14 +117,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         What changed for the user? Read get_task_relations once on the current Epic.
                         It includes child status and assignee. Use project-scoped list_tasks for a
                         missing Epic or new Defects. Check the Epic itself for new product questions.
-                        Leave child comments to the activity handling that ticket.
-                        Report the first actionable change with its IDs: a question, a Defect,
-                        the first assigned Story on a to-do Epic, or Final ready to assess.
-                        For user-facing work in review or done, name the interaction for experience,
-                        including a pending release worth rechecking. Otherwise give the dependency
-                        and stop. Planned Stories awaiting provisioning are normal.
+                        Report a question, Defect, first assignment on a to-do Epic or Final ready
+                        to assess. For an untried interaction in review or done, use its Story
+                        comments to locate the implementation PR. Recheck that base PR with
+                        pull_request_read method=get. An unchanged ticket cannot confirm a PR
+                        is still open. Give experience the merged change or return the exact
+                        pending dependency. Leave cluster and product checks to experience.
                         """))
-                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")

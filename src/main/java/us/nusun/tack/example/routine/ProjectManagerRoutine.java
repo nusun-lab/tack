@@ -469,9 +469,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Look ahead one handoff. For the next user-visible result which prerequisite
                         changed, who can act independently, and which dependency is only assumed?
-                        - active-flow: a planned Story could start if a Component now exists.
-                          Check the catalog even when ARCH has not replied. A generated client
-                          can use the contract before the provider implementation merges.
+                        - active-flow: a Component or merge could unlock a Story. Check before
+                          waiting for a reply. A client can start against the published contract.
                         - planning: changed requirements, risk or a missing journey require replanning.
                         - documentation: update System navigation for new pages or changed project basics.
                         - coordination: a concrete unresolved product, design, guide or coverage gap
@@ -495,13 +494,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks. Pair each active ticket with its
-                        recorded assignee. Prioritize an unassigned validated Defect or ready
-                        unowned Story. If a queue has room, identify the first independent
-                        planned Story that can fill it. If both queues are full, report that and
-                        the next change to watch. Leave source and documentation review
-                        for a specific handoff.
+                        Use one project-scoped list_tasks. Report the current assignment and
+                        ready successor for DEV and ARCH separately. QA Tests occupy neither.
+                        In-review leaves room for coding. Identify the first unowned validated
+                        Defect or Story that could advance the journey. If a merge is the
+                        dependency, use the Story handoff and pull_request_read method=get
+                        on that base PR now. In-review can persist through deployment.
+                        Report the changed prerequisite or exact remaining dependency.
                         """))
-                .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
+                .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
     }
 }
