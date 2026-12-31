@@ -168,10 +168,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .filter(exchange -> unstaffed(exchange.getProperty("agentRun", AgentRun.class), QualityEngineerRoutine.ID))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Check QA's repository prerequisite only. Query the mission System by its
-                            exact lowercase product name with verbose=true. Return its annotated source
+                            exact lowercase product name and verbose=true once. Empty means pending.
+                        Never probe alternative kinds or name variants. Return its annotated source
                             owner/repo, or pending if absent. No further discovery.
                             """))
-                    .to("tack:act?id=director-system&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
+                    .to("tack:act?id=director-system&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .end();
 
         from("direct:director-focus-staffing")

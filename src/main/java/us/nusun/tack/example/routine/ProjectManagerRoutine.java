@@ -275,24 +275,20 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         """))
                 .to("tack:thought-enter?name=pm-active-flow-focus&maxTokens=500")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the current Epic's child relations for Story IDs and states. Inspect
-                        only the missing assignment. First serve an engineer with no ready work.
-                        After the first provider assignment, check the first independent client or
-                        second service before another Story in that provider. If a dependency
-                        blocks the first planned task, check an independent one. With both queues
-                        covered stop. Never turn planned backlog depth into simultaneous claims.
-                        With no candidate return NOOP. For behavior, query the exact System once
-                        with verbose=true. No hasPart of kind Component means provisioning is pending.
-                        Stop there without trying guessed names. Otherwise follow the exact Component
-                        providing or consuming the API and read its annotated repo descriptor on main.
-                        Report ticket, kind, System, owner/repo and API relationship. An API publication
-                        alone leaves provisioning with ARCH. If missing, name the gap and stop.
+                        Check the catalog for the next implementation target. Query the mission
+                        System by name with verbose=true once. List its hasPart Component refs.
+                        If none exist, report provisioning pending and stop immediately. An
+                        API entity cannot receive implementation. A client can consume an API
+                        without providing one. For an available Component return its name,
+                        System, provided or consumed APIs and annotated repository URL.
+                        Leave assignment, source verification and project reads to flow.
                         """))
-                .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
-                        Choose assign for behavior in a verified Component or for a concrete independent
-                        investigation. Choose provision for a missing Component (including kind API only).
+                        Choose assign for a candidate Component with unserved work or an independent
+                        technical investigation. Choose provision when only a missing Component
+                        could advance the next Story, including a System with only an API.
                         Otherwise defer for the unresolved prerequisite.
                         """))
                 .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
@@ -310,9 +306,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-flow")
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Verified target: ${exchangeProperty.act.pm-readiness.summary}
-                        Resolve one Story, dependency, handoff or engineer queue gap. Read its verified
-                        locator and relevant Epic child relations. Stop after that intervention. Skip a board-wide audit.
+                        Catalog: ${exchangeProperty.act.pm-readiness.summary}
+                        Read the current Epic's child relations for Story IDs and states. Choose one
+                        ready Story for the first useful journey. Serve a free engineer first.
+                        Check a consumer or independent service before a second provider assignment.
+                        For behavior, verify kind Component, System and matching providesApis or
+                        consumesApis in catalog-info.yaml on main in its annotated repo. Stop
+                        before assignment if the target is absent or wrong. Leave provisioning to
+                        ARCH. Resolve one queue gap. Skip a board-wide audit.
                         Promote only a planned Story. Leave Defect status to its owners. If a rejected
                         Defect reappears in the queue, refer it to PO triage once. Moving it to to-do
                         invites another engineer to claim it. A closed PR cannot reverse a disposition.
