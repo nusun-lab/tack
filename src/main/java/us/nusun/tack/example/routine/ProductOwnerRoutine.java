@@ -60,7 +60,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         locators, acceptance intent, QA evidence, open Defects, and viability findings. Keep unanswered
                         product questions with their source and affected Epic until decided. Track the current milestone,
                         the strongest observed opportunity, the next user outcome and the evidence for investing or resting.
-                        Keep the System repository, guide PR, last user journey tried and next unanswered question.
+                        Keep the System repo, guide PR, last release tried, friction observed,
+                        strongest next outcome and the user action that would confirm or challenge it.
                         Retain a short accepted history by ticket. Keep the current Epic distinct from past increments.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=950")
@@ -68,8 +69,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setProperty("productReviewComplete", constant("no"))
                 .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            You accept Epics only. If a client change has merged since your last
-                            walkthrough, choose experience even while its Story is in-review.
+                            Protect the first working journey. Decide open product questions and triage
+                            confirmed failures first. For a new merged slice, choose experience now,
+                            even for an in-review Story. Use it before drafting instructions or adding
+                            further hypotheses. Revisit a changed journey after a repair. A missing
+                            link in chat cannot establish that the deployment is unavailable.
                             An unfiled failure goes to coordination unless QA reproduction was already requested.
                             If requested, choose experience, documentation or secondary.
                             - project-setup: the mission project was just confirmed absent.
@@ -89,7 +93,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               Check the dependency after waiting. Each focused activity can verify its own evidence.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
-                    .to("tack:decide?id=po-focus&lane=low-pass&choices=triage-ticket,acceptance,refine-epic,create-epic,"
+                    .to("tack:decide?id=po-focus&choices=triage-ticket,acceptance,refine-epic,create-epic,"
                             + "project-setup,qa-feedback,viability,coordination,experience,documentation,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
                             "refine-epic", "create-epic", "qa-feedback", "coordination", "triage-ticket"))
@@ -158,7 +162,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Promote the single current, product-ready Epic to to-do. Activate it when its
                         first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
                         outlook while required delivery remains open. Resolve a reopened gap first.
-                        Leave Defect edits to triage-ticket. A confirmed blocker still planned needs
+                        Edit only the Epic. Replace superseded text in place. Keep delivery status,
+                        task lists, checklists and dated progress out of its description. Leave the
+                        implementation backlog to PM. Leave Defect edits to triage-ticket. A confirmed blocker still planned needs
                         that handoff even if the Epic already documents it. PM owns Story decomposition.
                         """))
                 .to("tack:act?id=po-epic-work&toolProfile=" + ProductOwnershipToolProfile.EPIC_WORK_ID);
@@ -189,7 +195,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         For each privileged action give an ordinary participant everything shared for entry.
                         Why must their attempt still fail? Resolve any contradiction before publishing.
                         State explicit Given/When/Then examples. Do not defer these decisions to implementation.
-                        Leave optional enhancements out.
+                        Leave optional enhancements out. Keep the Epic short enough for every role
+                        to use. Write each rule once. No status report, test script or project plan.
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
@@ -224,19 +231,20 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-discovery")
                 .routeId("po-focus-discovery")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Develop the product beyond the first successful transaction. Read the current Epic
-                        and relevant feedback. Pick an underserved user and walk through a realistic day:
-                        returning, collaborating, making a mistake or recovering from an interruption.
-                        Challenge the leading proposal against another way to improve that journey.
-                        Which change would make people choose this product again? Separate evidence from
-                        assumptions. For the best candidate define the current workaround, intended behavior,
-                        happy and failure examples, tradeoff and the cheapest way to disprove its value.
-                        Resolve decisions you can make now. Identify the specific question only users can answer.
-                        In Kaneo refine the existing Epic's ranked outlook. Preserve current scope and history.
-                        Keep a well-developed next outcome and short, distinct alternatives. Replace weak ideas.
-                        If a gap violates the current promise, flag it for refinement now. Do not activate
-                        future work, invent feedback or repeat an unchanged proposal. Retain the next check.
-                        Leave Route and browser checks to experience. Discovery cannot decide those tools are missing.
+                        Develop one compelling reason for the intended users to return. Start from
+                        the most recent walkthrough or QA observation. Before delivery, label your
+                        assumption and choose a concrete experiment for the first usable slice.
+                        Who would still need a workaround after this Epic? Walk their next visit,
+                        mistake or handoff. Compare two ways to remove the friction, including
+                        simplifying a step. Pick the better outcome and explain the tradeoff.
+                        On the existing Epic keep a single compact outlook. Replace that section,
+                        preserving the current promise. Next needs a user, observed problem or
+                        hypothesis, current workaround, better journey, failure example and a
+                        measurable check. Keep at most two shorter alternatives. Revise or retire
+                        an idea when evidence contradicts it. Skip a write when nothing changed.
+                        Never add a progress diary or activate the next Epic here. A broken current
+                        promise goes to its existing owner now. Separate real feedback from your
+                        observations. Retain the next question to try on the actual product.
                         """))
                 .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID);
 
@@ -297,8 +305,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         expected behavior, URL, release and observed result on the Epic. If this
                         contradicts an open Story, give its assigned engineer the reproduction on
                         that Story now. Ask QA for independent confirmation. Stop there.
-                        If successful, try a return visit or recovery from a mistake. Record evidence
-                        and the strongest improvement on the Epic. Separate acceptance gaps from
+                        If successful, test the leading assumption from the outlook. Try a
+                        return visit, interruption, mistake or second user's perspective.
+                        Describe what you actually tried, what the person sees, the cost of
+                        getting stuck and whether that changes the next investment. Record the
+                        release and observation once as a short Epic comment. Separate acceptance gaps from
                         future opportunities. Reuse unchanged evidence without duplicating comments.
                         Report any affected Defect by ticket. This visit can record observations
                         only. Leave priority, status and routing explicitly pending for triage.
@@ -313,21 +324,27 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-after-walkthrough")
                 .routeId("po-after-walkthrough")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Classify the finding on this visit, regardless of actions already taken.
+                        Classify this visit. Current product issues take precedence over future value.
                         - ticket: product issue with an identified Defect number or ID. Include that ticket
                           even when already described as triaged, prioritized, routed or addressed.
                         - report: product issue without a specific Defect. A Test, Story, Epic or promise to
                           file one is still a report.
-                        - guide: usable behavior to document, no product issue.
+                        - learn: the experience confirms, challenges or reveals a concrete
+                          improvement beyond today's promise. Give the observation and affected user.
+                        - guide: usable behavior to document without new product insight.
                         - none: no observation.
                         """))
-                .to("tack:decide?id=po-visit-next&lane=low-pass&choices=ticket,report,guide,none")
+                .to("tack:decide?id=po-visit-next&choices=ticket,report,learn,guide,none")
                 .choice()
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("ticket"))
                         .setHeader(TackHeaders.DECISION, body())
                         .to("direct:po-focus-triage-ticket")
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("report"))
                         .to("direct:po-product-awareness")
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("learn"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:po-focus-discovery")
+                        .to("direct:po-documentation-entry")
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("guide"))
                         .to("direct:po-documentation-entry")
                 .end();
@@ -493,17 +510,20 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-product-review&maxTokens=500")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Review the accepted product, not the completed checklist. Read the latest Epic and
-                        your actual use, QA findings and Director feedback. Verify that no newer Epic is active.
+                        Read the latest Epic. Revisit the ranked next outcome against what you and
+                        QA actually experienced and any Director feedback. Which assumption changed?
+                        Use that evidence to advance, replace or retire the proposal. Verify that no newer Epic is active.
                         Imagine the next regular user. Why would they return, struggle, abandon it or prefer
                         an alternative? Contrast two plausible improvements, including removing a limitation.
                         Weigh observed pain, breadth, value, cost and risk. Favor a substantial, testable
                         improvement over polish for its own sake. Preserve the mission's audience and constraints.
-                        In Kaneo update the latest Epic's product outlook once. Preserve its acceptance history.
+                        In Kaneo replace the outlook in place if priorities changed. Preserve its acceptance history.
                         Choose the strongest next outcome, its evidence and a measurable before/after journey.
                         Keep a small ranked set of alternatives. Retire weak or overlapping ideas.
-                        A violated requirement is a gap to address on its owning Epic. A bounded commission ends
-                        at its requested deliverable. For ongoing development invest while real user value remains.
+                        A violated requirement is a gap to address on its owning Epic. Respect an
+                        explicit stopping point. The first list of features alone does not set one.
+                        Invest when a real improvement within scope can be tested independently.
+                        Stop for user research when the choice genuinely depends on external evidence.
                         When returns diminish, say what evidence would justify resuming. Report your recommendation.
                         """))
                 .to("tack:act?id=po-product-review&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
