@@ -386,13 +386,14 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Claim just this selection: ${exchangeProperty.act.dev-work-selection.summary}
-                            Recheck live assignment and status. For behavior, verify the selected repo's main
-                            descriptor says kind Component for this System. Stop on API, System or mismatch.
+                            Use get_task to recheck ownership and status. For behavior require the
+                            selection's verified Component, System and repository. Stop on missing
+                            evidence or mismatch. Leave source inspection to the checkout.
                             Move your to-do ticket or verified in-review repair to in-progress once.
                             Confirm in-progress and report the ticket, acceptance target and owner/repo.
                             Already in progress is ready. Return SUCCEEDED only for a confirmed claim.
                             """))
-                    .to("tack:act?id=dev-claim&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.ID)
+                    .to("tack:act?id=dev-claim&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.HANDOFF)
                     .filter(exchangeProperty("act.dev-claim.outcome").isNotEqualTo("SUCCEEDED"))
                         .setProperty("decision.developer-work-kind.result", constant("none"))
                     .end()
