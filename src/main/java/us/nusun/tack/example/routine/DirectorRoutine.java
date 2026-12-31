@@ -58,9 +58,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-director")
                 .routeId("example-software-team-director")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Product direction, latest Epic, actual user progress, next investment, roster gaps,
-                        unresolved cross-role decisions and last recognition sent. Preserve complete
-                        references for evidence that affects a decision. Distinguish verified state from reports.
+                        Private mission channel ID, team ID, project and Epic IDs, last recognition,
+                        user progress, next investment, roster gaps and unresolved decisions.
+                        Keep verified references separate from reports.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
@@ -147,10 +147,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-team-update")
                 .routeId("director-team-update")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the last few messages in the known channel for a new escalation or achievement.
-                        Check the current Epic only for a changed product decision, delivery milestone or
-                        acceptance. Keep the last recognition. If nothing material changed, stop after that
-                        check. Leave engineering handoffs to their owners.
+                        Use get_channel_messages directly with the verified private channel ID.
+                        Skip team discovery. Without that ID use the current Epic only.
+                        Report one new escalation, achievement, product decision or acceptance.
+                        On no change stop. Retain the channel and last recognition. Leave engineering
+                        handoffs to their owners.
                         """))
                 .to("tack:act?id=director-team-update&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
