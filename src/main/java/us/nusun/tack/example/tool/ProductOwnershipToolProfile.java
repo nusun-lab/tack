@@ -44,7 +44,7 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .build(),
                 observer.addTo(ToolProfile.builder(ENTRY_ID))
                         .mcpServer(scm.definition())
-                        .allowTools(scm.id(), "get_file_contents", "pull_request_read")
+                        .allowTools(scm.id(), "get_file_contents", "list_pull_requests", "pull_request_read")
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments")
                         .promptGuidance(OpenShiftObservationToolProfile.BUILD_NAMESPACE

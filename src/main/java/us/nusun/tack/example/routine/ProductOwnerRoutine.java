@@ -117,14 +117,16 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         For a to-do Epic, any assigned implementation Story triggers refine-epic now.
                         Return the Epic and Story IDs. Either engineer can start first.
                         For an active Epic, surface a new Defect or unresolved product question.
-                        Otherwise check the earliest untried interaction. For in-review work read
-                        the owning Story comments or its specific Component PR. A merge or release
-                        handoff calls for experience. Leave Route verification to that activity.
+                        For the earliest untried interaction check the owning Story comments.
+                        If the release is unclear, list PRs once (state=all) in that Component
+                        repository. No matching PR means implementation is pending. Stop there.
+                        A merged implementation or release handoff calls for experience with
+                        the repo and real PR number. Leave Route verification to that activity.
                         For an unchanged queue check only the known pending question or channel.
                         Skip System PR sweeps, roster and workspace discovery. Return a short delta
                         or the exact dependency still pending. Recover a missing ID by name.
                         """))
-                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PRODUCT_UPDATES_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
@@ -281,7 +283,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate one usable increment. Check the owning Story and release handoff.
-                        Verify the implementation PR in its base repository. Resolve a missing
+                        Verify the implementation PR by its actual number in the base repository.
+                        If unknown, list PRs once with state=all. No match means NOOP. Avoid
+                        branch guesses and unrelated System or contract PRs. Resolve a missing
                         namespace from the Component and Domain descriptors using tool guidance.
                         Return NOOP if either prerequisite cannot be verified.
                         Confirm the HTTPS entry point and served revision with the named Route and

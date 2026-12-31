@@ -15,6 +15,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String SYSTEM_ID = "system-lookup";
     public static final String VERDICT_ID = "contract-verdict";
     public static final String PLANNING_ID = "team-planning";
+    public static final String PRODUCT_UPDATES_ID = "product-updates";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String RELEASE_ID = "release-observation";
     public static final String UPDATES_ID = "engineering-updates";
@@ -58,6 +59,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         .promptGuidance(KaneoWorkGuidance.PROJECT).build(),
                 ToolProfile.builder(VERDICT_ID)
                         .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),
+                teamStatus(PRODUCT_UPDATES_ID).mcpServer(scm.definition())
+                        .allowTool(scm.id(), "list_pull_requests").build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())
                         .allowTools(scm.id(), "list_pull_requests", "pull_request_read").build());
     }
