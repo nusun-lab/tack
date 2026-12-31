@@ -413,15 +413,16 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         concurrency and state isolation. Hand System regression coverage to QA on the
                         Epic's Test. Never assign it as a Component Story deliverable. Avoid separate Stories for contracts,
                         provisioning, wiring or build observation. ARCH handles those prerequisites directly.
-                        Each Story needs one owning Component. Use the actual API
-                        owner for service behavior and the consumer for UI. An API repo is never a Component.
+                        Each Story needs one owning Component. Before provisioning describe the
+                        responsibility and leave naming to ARCH. Reconcile the actual catalog name
+                        when assigning. Use the provider for service behavior and the consumer for UI.
                         Do not block development on downstream acceptance, QA, another Story's Done state or an
                         in-progress Epic when the contracts and owning repository are ready.
-                        This activity has Kaneo only. Use Component names and product acceptance criteria,
+                        This activity has Kaneo only. Use known Component names and product acceptance criteria,
                         never guess repository locators. Create unassigned planned Stories with story labels
                         and subtask relations beneath the Epic. Verify each relationship once. Add blocks
                         only for genuine dependencies. Reuse existing tickets. No assignment or status changes
-                        here. Report Story IDs and intended Component names for active-flow to verify later.
+                        here. Report Story IDs and boundaries for active-flow to verify later.
                         """))
                 .to("tack:act?id=pm-planning&toolProfile=" + DeliveryManagementToolProfile.PLANNING);
 

@@ -84,6 +84,10 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 ? observations.addResourceGet(addNamedCatalogRead(ToolProfile.builder(id)))
                         .mcpServer(scm.definition()).allowTools(scm.id(), scm.pullRequestReads())
                         .promptGuidance("""
+                                Choose a unique Component name by responsibility. In the build namespace each
+                                API X owns the Tekton names X-api and X-api-release. A Component uses its
+                                own name and a -release binding. Check all System APIs before submitting, including
+                                for clients. Use a different name if a proposed Story name collides.
                                 Copy namespace and clone TaskRun name from publication. Use resources_get
                                 with both values to verify the pin. Return missing evidence to publication.
                                 """)
