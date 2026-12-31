@@ -93,7 +93,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-focus-reconcile")
                 .to("direct:engineering-reconcile-assignment")
                 .choice()
-                    .when(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("NOOP"))
+                    .when(exchangeProperty("act.engineering-story-reconcile.outcome").in("NOOP", "PARTIAL"))
                         .to("direct:dev-between-releases")
                     .otherwise()
                         .to("direct:dev-work-closeout-no-source")
@@ -164,7 +164,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
                 .delay(30000)
-                .to("direct:dev-refresh");
+                .to("direct:dev-refresh")
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
+                    .to("direct:engineering-reconcile-assignment")
+                .end();
 
         from("direct:dev-refresh")
                 .routeId("dev-refresh")

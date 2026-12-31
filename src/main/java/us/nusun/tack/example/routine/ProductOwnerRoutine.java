@@ -287,21 +287,19 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose one interaction implemented in a specific release. For a browser
-                        journey start with the UI Story. A backend merge cannot establish UI
-                        readiness. If only the service is ready, return NOOP for that journey.
+                        Check one interaction on the Component responsible for it. For a browser
+                        journey identify the screen owner, which may also provide the API.
+                        Recheck a pending PR or rollout against live evidence, even on an unchanged Story.
                         Check the Story comments for the implementing engineer's handoff.
                         A PM assignment or a wiring receipt only establishes setup. Without an
                         implementation handoff return NOOP. No issue to report. Copy its exact
                         Component repository and PR number together. Preserve repeated names.
-                        Verify that PR in its own repository only. Resolve a missing
-                        namespace from the Component and Domain descriptors using tool guidance.
-                        Return NOOP if either prerequisite cannot be verified.
-                        Match the HTTPS Route's Component to its own implementation merge and
-                        ready image using engineering or QA evidence or the current rollout.
-                        A different service's digest is insufficient. Return NOOP for an unverified
-                        release, a starter, a pending rollout or an unchanged visit with no new
-                        question. On success give the URL, served revision, Epic, Story and
+                        Read that PR in its own repository. If open, return PARTIAL with that
+                        precise pending review. For a merge match the HTTPS Route to its ready
+                        image using engineering or QA evidence or the current rollout. A build
+                        or rollout still pending is PARTIAL. Keep that dependency for next time.
+                        Return NOOP for a starter alone, missing evidence or an unchanged visit
+                        with no new question. On success give the URL, served revision, Epic, Story and
                         one supported interaction. Leave other Stories for their own releases.
                         """))
                 .to("tack:act?id=po-walkthrough-target&toolProfile=" + ProductOwnershipToolProfile.ENTRY_ID)
@@ -528,7 +526,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
                 .delay(120000)
-                .to("direct:po-focus-refresh");
+                .to("direct:po-focus-refresh")
+                .filter(exchangeProperty("act.po-walkthrough-target.outcome").isEqualTo("PARTIAL"))
+                    .to("direct:po-focus-experience")
+                .end();
 
         // Only the main delivery loop expands scope. An explicit acceptance subroutine stays bounded.
         from("direct:po-product-review")

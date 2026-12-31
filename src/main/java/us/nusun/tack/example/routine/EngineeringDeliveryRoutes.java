@@ -28,8 +28,9 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         For requested changes or an unmerged closure, record the feedback, return
                         the ticket to in-progress and report BLOCKED for repair.
                         For a merge, check the matching Component PipelineRun once. If absent,
-                        running or rolling out, leave in-review and return NOOP with the pending
-                        prerequisite. Never poll. A failed build needs a single comment naming run,
+                        running or rolling out, leave in-review and return PARTIAL with the merge
+                        and pending build or rollout. A PR receipt cannot verify delivery. Never
+                        poll within this check. A failed build needs a single comment naming run,
                         revision and failed step. Move the ticket to in-progress, verify it and
                         report BLOCKED for repair.
                         Match clone COMMIT to the merge or a later main containing it. Verify

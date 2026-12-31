@@ -562,7 +562,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
                 .to("direct:engineering-reconcile-assignment")
-                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isNotEqualTo("NOOP"))
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").in("SUCCEEDED", "BLOCKED", "FAILED"))
                     .to("direct:architect-awareness")
                 .end();
 
@@ -870,7 +870,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
                 .delay(45000)
-                .to("direct:architect-check-queue");
+                .to("direct:architect-check-queue")
+                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
+                    .to("direct:engineering-reconcile-assignment")
+                .end();
 
         from("direct:architect-check-queue")
                 .routeId("architect-check-queue")
