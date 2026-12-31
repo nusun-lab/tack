@@ -136,11 +136,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                            Choose feedback to recheck a pending verdict when independent work is exhausted.
                            Choose author for REQUEST CHANGES on the current head. While pending,
                            review independent PRs. APPROVE enables integration of API then wiring.
-                        3. After API wiring merges, use publication for a missing or disputed API pin
-                           before provisioning a provider or consumer.
-                           Triggered is pending. Publication supplies cluster and Registry access.
-                        4. With verified pins choose provider to scaffold the missing Component. It supplies
-                           Scaffolder access. Continue with the next dependency-ready Component after wiring.
+                        3. After reviewed API and wiring merge, publication verifies all required
+                           versions and continues directly into one missing Component submission.
+                           A client may start while its provider builds. Repeat for the next missing boundary.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
                         or extract services only for demonstrated needs. Preserve required deployment boundaries.
                         - design: publish the design in the System. Correct stale architecture guidance
@@ -154,10 +152,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - author: edit a verified API draft or correct an authored PR with concrete findings.
                           Use one API per service boundary. Group operations for the same responsibility.
                           Keep System API wiring pending until API merge.
-                        - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
-                        - provider: submit one missing Component after verifying publication of every API it serves or
-                          calls. A client-only Component needs only its dependencies. Check the planned
-                          boundary. A separately planned client can start while its provider is building.
+                        - publication: provision a missing provider or client after API wiring.
+                          A client-only Component needs only its consumed APIs.
                           For a shared UI owner give PM the exact existing Component instead.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
@@ -188,7 +184,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,author,feedback,publication,provider,repository-architecture,reconcile,integration,"
+                        + "platform,task,contract,author,feedback,publication,repository-architecture,reconcile,integration,"
                         + "implementation,design,coordination,refresh,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
@@ -224,7 +220,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         For pending API publication, use tekton.dev/v1 PipelineRun and TaskRun only in
                         the verified System build namespace. Do not search infrastructure namespaces.
                         Use its TaskRun for a missing source revision. Return the publication status and evidence
-                        after that check, so the provider focus can proceed. Record a 403 as a denied read and retain
+                        after that check for publication focus. Record a 403 as a denied read and retain
                         the exact namespace for the next check. For pending System activation, check the generated PR in the
                         Domain repository. For pending API or Component wiring, check the System repository.
                         Use narrow queries for assigned work, runtime blockers, disputed closure, or a Product Owner
@@ -466,12 +462,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-publication")
                 .routeId("architect-focus-publication")
                 .to("direct:architect-check-publication")
-                .filter(exchangeProperty("decision.architect-publication-next.result").isEqualTo("pending"))
+                .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-publication.outcome").isEqualTo("PARTIAL")))
                     .delay(30000)
                     .to("direct:architect-check-publication")
                 .end()
-                .filter(exchangeProperty("decision.architect-publication-next.result").isEqualTo("provision"))
-                    .to("direct:architect-focus-provider")
+                .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-publication.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:architect-submit-component")
                 .end();
 
         from("direct:architect-check-publication")
@@ -502,20 +500,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
                         Include the verified development namespace and clone TaskRun name in the summary
                         alongside each API ref, repository, PR, clone COMMIT, published version and
-                        comparison. Separate provided and consumed pins for each Component. Stop there.
+                        comparison. SUCCEEDED starts provisioning: name one missing Component with
+                        verified pins for every provided and consumed API. A PR head is not a publication.
+                        PARTIAL only for publication in flight after merged wiring. NOOP for pending
+                        review or no missing target. BLOCKED for failed or unverifiable publication.
                         """))
-                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Publication result: ${exchangeProperty.act.architect-publication.summary}
-                        Choose provision for a missing implementation or client with verified
-                        publications. Name the target, APIs served and APIs called. Choose pending
-                        only for a specific unpublished API after wiring. A Component deployment
-                        cannot change API publication. Otherwise choose other and give the reason.
-                        """))
-                .to("tack:decide?id=architect-publication-next&choices=provision,pending,other");
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
 
-        from("direct:architect-focus-provider")
-                .routeId("architect-focus-provider")
+        from("direct:architect-submit-component")
+                .routeId("architect-submit-component")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         One Component submission and its outcome. Keep the API refs, clone commits and the
                         exact taskId from execute-template through the task check. Report the repository
@@ -526,9 +519,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Last publication check: ${exchangeProperty.act.architect-publication.summary}
                         Reuse only matching verified API versions. Publication owns the Tekton
                         and Registry checks. Component deployment is downstream of this task.
-                        Submit ONE missing native Component. First cover any unimplemented
-                        API owned here. A provider can itself consume other APIs. Then serve
-                        independent clients using the verified publication receipts.
+                        Submit only the missing Component named in this publication check.
+                        A provider can itself consume other APIs.
                         Read the System, exact API entities and template metadata once. Check for
                         pending wiring and existing repositories. Use the exact componentName
                         verified available in the catalog, including the System prefix.
@@ -810,7 +802,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         repository architecture, integration result, conflict, product question, QA finding, or DEV unblock
                         will help another routine act sooner. Route unresolved intended behavior to PO with technical evidence.
                         An API repository cannot receive provider code. If a Component is missing, take ownership of
-                        provisioning it through publication and provider next. Never declare an API merge alone ready.
+                        provisioning it through publication next. Never declare an API merge alone ready.
                         Chat is awareness only and never establishes merge authority
                         or an approval gate. Missing channel access is onboarding work, not a reason
                         to use a DM. Avoid generic status.
@@ -851,8 +843,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         A newly eligible review takes precedence over secondary work. Check your
                         merged assignments before beginning a new edit or handbook work.
-                        - provider: a planned Component is missing and its API pins are ready.
-                        - publication: verify missing pins after the API wiring merged.
+                        - publication: a planned Component is missing and its API wiring has merged.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
                         - reconcile: your merged assignment needs release verification or closure.
                         - implementation: assigned to-do or in-progress work.
@@ -863,7 +854,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - wait: only other external dependencies remain. Name one and what will change.
                         Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
                         """))
-                .to("tack:decide?id=architect-capacity&choices=provider,publication,integration,reconcile,implementation,design,coordination,feedback,wait")
+                .to("tack:decide?id=architect-capacity&choices=publication,integration,reconcile,implementation,design,coordination,feedback,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 
