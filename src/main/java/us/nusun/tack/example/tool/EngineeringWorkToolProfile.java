@@ -39,10 +39,10 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                         .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
                                 "list_task_comments", "create_task_comment", "update_task_status")
                         .promptGuidance(KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
-                                Record only your selected assignment. Packaging already verified the PR.
-                                Check the live owner, status and existing receipt. Cite the verified head,
-                                scope and checks once. Missing proof goes back to engineering.
-                                Leave all review and integration to the review activity.
+                                Record the supplied engineering evidence on your assignment only.
+                                Check the live owner, status and existing receipt. Cite the verified
+                                revision, scope and checks once. Return gaps to engineering.
+                                Leave review and integration to the review activity.
                                 """)
                         .build(),
                 observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search")

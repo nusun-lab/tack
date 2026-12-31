@@ -89,6 +89,6 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         merged Defect return it to in-progress for QA retest. QA owns Defect closure.
                         Read back any change. Leave coding and further investigation to implementation.
                         """))
-                .to("tack:act?id=engineering-live-result&toolProfile=" + EngineeringWorkToolProfile.ID);
+                .to("tack:act?id=engineering-live-result&toolProfile=" + EngineeringWorkToolProfile.HANDOFF);
     }
 }
