@@ -29,11 +29,12 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             start a small executable check in tests/ with configurable URLs, isolated fixtures,
             assertions, a documented command and locked dependencies when needed. Include a
             browser check for a UI. Use the existing suite and its command when present.
-            If tests/package.json and docs/testing.md exist, read them first. For the generated
-            Cucumber + TypeScript starter work in tests/. Reuse SystemWorld, named Playwright pages,
-            API client, fixtureId and reports. Put Gherkin in features/ and steps in step_definitions/.
+            If present read tests/package.json and docs/testing.md. In the Cucumber starter reuse
+            SystemWorld, Playwright sessions, API client and reports. Use features/ and step_definitions/.
+            On a shared service, make test data distinct with fixtureId where allowed. Track
+            server-issued IDs across steps. A display label or a fresh browser cannot isolate
+            shared state. Check ordering prerequisites before writes. Leave other users' data alone.
             Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
-            Avoid node_modules searches.
             """ + PRODUCT_COMMAND;
 
     private static final String SYSTEM_CHECKS = BrowserGuidance.COVERAGE + """
