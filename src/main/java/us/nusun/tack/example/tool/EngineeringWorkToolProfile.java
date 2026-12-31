@@ -1,5 +1,7 @@
 package us.nusun.tack.example.tool;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import us.nusun.tack.framework.tool.ToolProfileProvider;
@@ -18,10 +20,12 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     private final OpenShiftObservationToolProfile observer;
     private final KaneoMcpServer kaneo;
     private final ScmMcpServer scm;
+    private final ObjectMapper mapper;
 
     @Inject
     public EngineeringWorkToolProfile(
-            KaneoMcpServer kaneo, ScmMcpServer scm, OpenShiftObservationToolProfile observer) {
+            KaneoMcpServer kaneo, ScmMcpServer scm, OpenShiftObservationToolProfile observer, ObjectMapper mapper) {
+        this.mapper = mapper;
         this.observer = observer;
         this.kaneo = kaneo;
         this.scm = scm;
@@ -41,13 +45,28 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                                 Leave all review and integration to the review activity.
                                 """)
                         .build(),
-                observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search").build(),
+                observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search")
+                        .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::checkRepair)
+                        .build(),
                 observer.addPodReads(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())
                         .allowTool(KaneoMcpServer.ID, "get_task")
                         .allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + BrowserGuidance.JOURNEY)
                         .build());
+    }
+
+    private String checkRepair(String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request != null && "in-progress".equals(request.path("status").asText())) {
+                return null;
+            }
+        } catch (JsonProcessingException ignored) {
+            return "Supply a valid task ID and in-progress status for repair.";
+        }
+        return "Reconciliation can only return work to in-progress for repair. "
+                + "Report the ready release for the live check. Closure follows verification.";
     }
 
     private ToolProfile.Builder work(String id) {

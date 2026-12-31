@@ -51,21 +51,22 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                 .routeId("engineering-live-check")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Release handoff: ${exchangeProperty.act.engineering-story-reconcile.summary}
-                        Check only this change. Use get_task to read the assigned criterion from
-                        the verified ticket. Confirm the same Pod and digest with pods_get.
+                        Read the assigned criteria with get_task. Confirm the same Pod and
+                        digest with pods_get. Use the release handoff for source and build
+                        identity. Exercise the running application outside local checkouts.
                         A changed release or missing prerequisite is BLOCKED. For a non-service
                         change report the integrated evidence instead.
                         Run your own check before QA retest. Use the sandbox and unique inputs.
-                        For UI use a phone browser. Follow the real control, check what the form
-                        will submit and verify the visible result. HTTP alone cannot prove a UI fix.
-                        Test a provider independently of downstream UI. For a state change verify
+                        For assigned screens start in a phone browser. Missing promised
+                        controls are a mismatch even if the API works. Check an API alone
+                        when a separate Story owns the screen. For a state change verify
                         its observable consequence through a fresh public read where available.
                         Match the unique input and expected viewer. A write response alone leaves
                         read-back unproven. Stop on the first mismatch.
                         Report ticket, revision, URL, action, expectation, observation and untested
                         criteria. Reproducing a failure completes the check. Leave diagnosis to repair.
                         """))
-                .to("tack:act?id=engineering-live-check&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.LIVE)
+                .to("tack:act?id=engineering-live-check&toolProfile=" + EngineeringWorkToolProfile.LIVE)
                 .filter(and(exchangeProperty("act.engineering-live-check.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.engineering-live-check.outcome").in("SUCCEEDED", "PARTIAL")))
                     .to("direct:engineering-live-result")
