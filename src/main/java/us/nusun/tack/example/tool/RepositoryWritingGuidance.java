@@ -73,8 +73,10 @@ public final class RepositoryWritingGuidance {
             reassigned or superseded, preserve the checkout, report NOOP and stop. Never reopen
             it to match local edits. Return a conflict with the pinned contract to the PO.
             The assigned Story's criteria take precedence over a partial handoff. If it owns
-            a screen, deliver its controls here, even in an API provider. Exercise the rendered
-            interaction locally. A passing HTTP test covers only the API.
+            a screen, deliver its controls here, even in an API provider. When the diff touches
+            a page, load the changed build locally, capture browser page errors and exercise the
+            affected controls. Include inline scripts after merges. Report what actually ran
+            separately from API tests. A script parse error blocks submission.
             For a consumer capture the upstream method, path, query and headers in the fixture.
             For stateful behavior write a unique value, then read it through the public operation
             a returning user or peer will call.
