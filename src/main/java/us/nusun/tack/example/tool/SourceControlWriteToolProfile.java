@@ -56,6 +56,9 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
             failures and return the contract error. Set HTTP status, declared Content-Type and
             writeValueAsString output explicitly. Verify filters, malformed and trailing inputs over HTTP.
             Use platform-http for extra UI routes. In providers preserve contract dispatch.
-            Keep missing operations mocked. Do not duplicate provider paths with Rest DSL mappings.
+            A new test against an unimplemented operation should fail. A mock response, even
+            an empty 204, is expected before its direct: route exists. Write that handler
+            and rerun the same test before diagnosing dependencies. Preserve the fallback
+            for other operations and avoid duplicate provider paths with Rest DSL mappings.
             """;
 }
