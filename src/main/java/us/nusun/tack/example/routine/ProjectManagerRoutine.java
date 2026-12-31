@@ -99,9 +99,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
                             - active-flow: ready independent work before an engineer finishes.
-                              When DEV builds a service and a client
-                              Component consumes its published API, assign the client to ARCH now. Local fixtures
-                              enable parallel development. Only live verification needs a deployed implementation.
+                              Either engineer can build a client from a published API. Check that
+                              opportunity whenever a provider PR frees an engineer. Preserve ARCH
+                              review time when teammates have handed off implementation PRs.
                               Otherwise resolve a real dependency or route new review evidence once.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
@@ -307,6 +307,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Read the current Epic's child relations for Story IDs and states. Choose one
                         ready Story for the first useful journey. Serve a free engineer first.
                         Check a consumer or independent service before a second provider assignment.
+                        A consumer with a published contract and its own checkout can start
+                        against a fixture. The running provider gates live checks. If another PR
+                        truly blocks coding, name what is missing from the contract or checkout.
                         For behavior, verify kind Component, System and matching providesApis or
                         consumesApis in catalog-info.yaml on main in its annotated repo. Stop
                         before assignment if the target is absent or wrong. Leave provisioning to
@@ -329,15 +332,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
                         Promote the existing planned Story to to-do once dependencies are met. Include the
                         verified Component owner/repo on the ticket. Leave planned work unassigned until then.
-                        You own assignment. DEV and ARCH are both engineers. When DEV is implementing
-                        a provider, prioritize the independent client over queuing more work for DEV.
-                        If the client boundary is unclear, ask ARCH once on its Story to confirm
-                        the owning Component. Use that answer for the existing Story. Reserve
-                        ARCH for independent code and review. ARCH retains
-                        integration authority. Follow repository review requirements. This needs no
-                        Director ruling. Give independent work to the available engineer.
-                        Respect existing assignments and review load. Both engineers have source
-                        writes during implementation. Require an actual failed write there before
+                        DEV and ARCH can each implement providers and consumers. Prefer DEV
+                        when ARCH has reviews pending, even if DEV owns a provider in review.
+                        Give ARCH independent work when DEV is busy. For an unclear boundary
+                        ask ARCH on the Story once. Recheck the catalog even without a reply.
+                        ARCH owns integration. Both engineers have writes during implementation.
+                        Require an actual failed write there before
                         moving claimed work for lack of access. A read-only review is normal. The named
                         engineer claims the work. A missing live owner is a staffing signal for Director.
                         Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.

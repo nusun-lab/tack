@@ -732,8 +732,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         First match the target to the exact System named in the mission. Check the
                         catalog-info.yaml name for a System, spec.system for a Component or API, or the
                         activation path for a Domain PR. A mismatch ends this review without writes.
-                        Review one actionable PR. Recheck the selected PR first. If already closed, or a prior
-                        hold still stands, leave it alone. This activity has merge tools even when observation
+                        Review one actionable PR. When returning from your own packaging, first
+                        check the implementation handoffs in Kaneo. Review an earlier prerequisite
+                        PR before your own dependent change. For stacked changes integrate the
+                        base first and refresh the remaining diff. Skip closed PRs and unchanged holds. This activity has merge tools even when observation
                         reported no write access. Check related System API wiring immediately after API merge.
                         When a different repo is blocked, handle independent ready PRs first.
                         Include platform-generated Domain and System wiring PRs and team-authored PRs. Inspect which
