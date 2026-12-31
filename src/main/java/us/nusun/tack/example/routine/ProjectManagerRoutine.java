@@ -330,7 +330,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         can implement either side. Prefer DEV while ARCH has reviews. Keep changes
                         to shared state with one owner. In-review frees coding capacity. Aim for
                         one ready successor per busy engineer on independent work.
-                        Record the exact repo on the Story, promote to to-do, assign and read back.
+                        Replace planning placeholders in the Story description with the verified
+                        Component and exact repository. Preserve acceptance criteria. Leave PR
+                        receipts to engineering. Promote to to-do, assign and read back.
                         Rebalance only unclaimed to-do work and notify both once. Stop on a claim.
                         Engineers own claims, implementation, build checks and closure. Never infer
                         missing write access during read-only review. Leave Epic, Test and Defect
@@ -370,8 +372,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         In this activity cover the full journey before promotion. Create planned behavior Stories
                         even when the provider does not yet exist. Split by independently testable user
                         outcomes, risk and delivery order. A repository can support several Stories.
-                        Plan the smallest useful end-to-end journey first. Pair independent
-                        client and service Stories that can begin against the reviewed contract.
+                        Plan the smallest useful end-to-end journey first. When client and service
+                        can start independently, give each its own Story for that journey, with
+                        one repository and one owner each. A guard belongs with its operation.
                         Give the first writer responsibility for the public read that shows
                         the result. Name both in the Story. A screen cannot supply missing
                         service behavior. Keep transitions and their guards together.

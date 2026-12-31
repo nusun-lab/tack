@@ -118,10 +118,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         For a to-do Epic, any assigned implementation Story triggers refine-epic now.
                         Return the Epic and Story IDs. Either engineer can start first.
                         For an active Epic, surface a new Defect or unresolved product question.
-                        Read the Story comments for the first untried user interaction.
-                        For a browser product look for the UI handoff, even if a service
-                        merged first. Report its exact repo and PR for experience.
-                        Experience checks for merge and deployment. A Test PR is independent.
+                        For an in-review or done Story, check its comments for an engineer's
+                        implementation PR in the Component repository. Setup, wiring and Test
+                        PRs do not deliver behavior. For a browser journey follow the UI handoff.
+                        Report its exact repo and PR. Experience confirms merge and deployment.
                         For an unchanged queue check only the known pending question or channel.
                         Skip System PR sweeps, roster and workspace discovery. Return a short delta
                         or the exact dependency still pending. Recover a missing ID by name.
@@ -288,11 +288,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Choose one interaction implemented in a specific release. For a browser
                         journey start with the UI Story. A backend merge cannot establish UI
                         readiness. If only the service is ready, return NOOP for that journey.
-                        Copy the exact base repository from the engineering handoff in the
-                        Story comments. Preserve repeated names. If missing, stop without SCM
-                        guesses. Verify the implementation PR by its actual number there.
-                        If unknown, list PRs once with state=all. No match means NOOP. Avoid
-                        branch guesses and unrelated System or contract PRs. Resolve a missing
+                        Check the Story comments for the implementing engineer's handoff.
+                        A PM assignment or a wiring receipt only establishes setup. Without an
+                        implementation handoff return NOOP. No issue to report. Copy its exact
+                        Component repository and PR number together. Preserve repeated names.
+                        Verify that PR in its own repository only. Resolve a missing
                         namespace from the Component and Domain descriptors using tool guidance.
                         Return NOOP if either prerequisite cannot be verified.
                         Match the HTTPS Route's Component to its own implementation merge and
