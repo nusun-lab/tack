@@ -587,23 +587,24 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A teammate may have handed off a change during your last review. For a new
                         implementation handoff, confirm the open PR and head in its base repository.
                         Return that review target first, leaving the diff and merge to integration.
-                        Skip unchanged holds and closed PRs. Otherwise use your authenticated Kaneo
-                        ID to select assigned work. Prioritize actionable Defects before Stories and
-                        in-progress before to-do within each kind. Prefer the action that makes
-                        the first user journey possible. Skip in-review work here, integration-only
-                        waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
-                        and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
-                        done incoming prerequisites. Claim one eligible architecture task with the dedicated status tool.
-                        A runtime behavior ticket pointing to the API publication repository needs a corrected assignment.
-                        Report that mismatch for PM and leave the task unclaimed. The first executable assigned Story can
-                        start under a to-do Epic.
+                        Skip closed PRs and unchanged holds. Otherwise list your in-progress
+                        and to-do assignments by projectId, whoami assigneeId and status.
+                        Prefer actionable repairs, then the missing entry to the user journey.
+                        Verify get_task still names you and is ready. An unassigned, planned
+                        or other owner's item is never yours to claim. QA owns System tests,
+                        including harness repairs. Skip items awaiting QA retest.
+                        Check labels, parent Epic and actual prerequisites. A to-do Epic allows
+                        development. Report a misrouted ticket to PM without changes.
+                        Claim only your own eligible to-do item with update_task_status.
+                        Return the verified in-progress ticket, assignee, outcome, repository,
+                        criteria and validation target. Otherwise return NOOP.
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose integration first for a newly handed-off open implementation PR.
                         Give the repository, number and head. Otherwise choose implementation
-                        for a valid assigned in-progress ticket with a known
-                        repository and a required file change. Choose investigation if verified findings
+                        for your own in-progress ticket with a verified assignee and a
+                        required file change outside the QA suite. Choose investigation if verified findings
                         alone satisfy the selected task. Choose none for missing scope or ownership.
                         """))
                 .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=integration,investigation,implementation,none")
