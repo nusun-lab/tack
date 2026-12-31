@@ -84,7 +84,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             or moves to review. Prefer giving an idle engineer a first task over
                             assigning a second. Count actual dependencies and review load. No quotas.
                             Rebalance only unclaimed work and verify the live owner before changing it.
-                            After a merge handoff, waiting for deployment evidence is owned by engineering
+                            If only chat setup is pending, serve an uncovered Epic or assign ready
+                            work first. After a merge, deployment checks belong to engineering
                             and QA. Prefer secondary over repeating the same handoff.
                             - bootstrap: the Kaneo project, default lifecycle verification, or shared channel is missing.
                             - onboarding: an active teammate's channel membership is unverified, missing, or denied.
@@ -165,6 +166,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-bootstrap")
                 .routeId("pm-bootstrap")
                 .removeProperty("pmAdmissionsChecked")
+                .removeProperty("act.pm-bootstrap.outcome")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Kaneo workspace/project IDs and slug, lifecycle columns, Mattermost team/channel IDs and provisioning gaps."))
                 .to("tack:thought-enter?name=pm-bootstrap-focus&maxTokens=400")
@@ -173,14 +175,24 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         and reuse only a project whose description contains it. When creating a project, choose a short
                         unused slug and immediately record the Mission ID in its description with update_project.
                         If a previous create returned this mission's project ID, finish marking it before creating another.
-                        Use the project slug for this mission's private Mattermost channel in Nusun Labs. Check for
-                        name collisions before choosing a new slug. Record the Mission ID in the channel purpose.
-                        If an exact channel ID is known, verify its purpose with get_channel and reuse it.
-                        Add the verified channel link or exact ID to the project description if missing.
-                        Keep its mission marker. Verify default project columns and return the project link
-                        and channel ID. Onboarding handles members and kickoff using the latest roster.
+                        Verify default columns and return SUCCEEDED with workspace ID, project ID,
+                        slug and link. The PO can start now. Leave chat to the next activity.
                         """))
-                .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
+                .to("tack:act?id=pm-project&toolProfile=" + WorkspaceCoordinationToolProfile.PROJECT_ID)
+                .filter(exchangeProperty("act.pm-project.outcome").isEqualTo("SUCCEEDED"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Verified project: ${exchangeProperty.act.pm-project.summary}
+                            Connect its private Mattermost channel in Nusun Labs. Reuse an existing
+                            verified channel. Otherwise resolve the team with list_teams({}) once.
+                            Omit team_id entirely. If rejected, stop and report the error.
+                            Use the project slug, check collisions and record the Mission ID in the
+                            channel purpose. Preserve the project description and its mission marker
+                            when adding a missing channel ID. Return the project link and both IDs.
+                            Onboarding handles members and kickoff. Channel delays leave work in
+                            Kaneo available for planning and assignment.
+                            """))
+                    .to("tack:act?id=pm-bootstrap&toolProfile=" + WorkspaceCoordinationToolProfile.ID)
+                .end()
                 .to("tack:thought-exit?name=pm-bootstrap-focus");
 
         // New admissions can arrive after kickoff. Check channel membership once per

@@ -9,6 +9,7 @@ import java.util.List;
 
 @ApplicationScoped
 public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
+    public static final String PROJECT_ID = "mission-project";
     public static final String ID = "workspace-coordination";
     public static final String ONBOARDING_ID = "team-onboarding";
 
@@ -25,19 +26,15 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(ToolProfile.builder(PROJECT_ID)
                 .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "whoami", "list_workspaces", "search",
+                        "get_project", "create_project", "update_project", "list_project_columns")
+                .promptGuidance(KaneoWorkGuidance.PROJECT)
+                .build(), ToolProfile.builder(ID)
+                .mcpServer(kaneo.definition())
+                .allowTools(KaneoMcpServer.ID, "get_project", "update_project")
                 .mcpServer(mattermost.definition())
-                .allowTools(KaneoMcpServer.ID,
-                        "whoami",
-                        "list_workspaces",
-                        "list_workspace_members",
-                        "search",
-                        "get_project",
-                        "list_tasks",
-                        "create_project",
-                        "update_project",
-                        "list_project_columns")
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",
                         "list_teams",
@@ -45,7 +42,7 @@ public class WorkspaceCoordinationToolProfile implements ToolProfileProvider {
                         "get_channel",
                         "get_channel_by_name",
                         "create_channel")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + TeamChatToolProfile.DISCOVERY)
+                .promptGuidance(TeamChatToolProfile.DISCOVERY)
                 .build(), ToolProfile.builder(ONBOARDING_ID)
                 .mcpServer(kaneo.definition())
                 .mcpServer(mattermost.definition())
