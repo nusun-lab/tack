@@ -55,7 +55,10 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Run your own check before QA retest. Use the sandbox and unique inputs.
                         For UI use a phone browser. Follow the real control, check what the form
                         will submit and verify the visible result. HTTP alone cannot prove a UI fix.
-                        Test a provider independently of downstream UI. Stop on the first mismatch.
+                        Test a provider independently of downstream UI. For a state change verify
+                        its observable consequence through a fresh public read where available.
+                        Match the unique input and expected viewer. A write response alone leaves
+                        read-back unproven. Stop on the first mismatch.
                         Report ticket, revision, URL, action, expectation, observation and untested
                         criteria. Reproducing a failure completes the check. Leave diagnosis to repair.
                         """))

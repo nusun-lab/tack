@@ -509,6 +509,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Follow actual UI controls on a phone viewport. Confirm the intended choice
                         is enabled and selected before submit. Verify the same user's resulting
                         state after reload and in any independent session required by this Test.
+                        For the first state change, read it back through the public contract
+                        with a unique value. Verify the observer's view and privacy. A static
+                        example on a required path cannot demonstrate delivered behavior.
                         For API checks match status, media type, body and side effects to the pinned
                         operation. Check state after rejected, stale and concurrent writes. Include
                         malformed payloads and closed schema violations when testing input validation.

@@ -73,8 +73,12 @@ public final class RepositoryWritingGuidance {
             reassigned or superseded, preserve the checkout, report NOOP and stop. Never reopen
             it to match local edits. Return a conflict with the pinned contract to the PO.
             Test one observable at the HTTP boundary first. For a consumer capture the exact upstream
-            method, path, query and headers in the fixture. For a provider assert the response and resulting
-            state. Start from the generated README, pinned specification and one relevant source file.
+            method, path, query and headers in the fixture. For stateful behavior write a unique
+            value, then read it through the public operation a returning user or peer will call.
+            Assert that exact change and the correct visibility. A successful write or an
+            in-process store assertion can miss an unimplemented read returning a mock example.
+            Bind every operation needed by this slice. Preserve the generated fallback for others.
+            Start from the generated README, pinned specification and one relevant source file.
             Prefer one failing assertion over decompiling dependencies, searching JARs or fetching framework
             sources. Inspect the first relevant failure and change the hypothesis before another run.
             Keep each command's output short. Reuse the known checkout, reports and fixture.

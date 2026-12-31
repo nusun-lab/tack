@@ -378,8 +378,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         outcomes, risk and delivery order. A repository can support several Stories.
                         Plan the smallest useful end-to-end journey first. Pair independent
                         client and service Stories that can begin against the reviewed contract.
-                        Keep transitions and their guards together. Include stale writes and failure
-                        cases in the owning behavior. Avoid splitting an invariant across PRs.
+                        Give the first writer responsibility for the public read that shows
+                        the result. Name both in the Story. A screen cannot supply missing
+                        service behavior. Keep transitions and their guards together.
+                        Include stale writes and failure cases in the owning behavior. Avoid splitting an invariant across PRs.
                         Aim for a coherent edit-test cycle per Story. Use independent browser sessions
                         to demonstrate multiple users. Require specific engines only for an explicit
                         compatibility goal. Verify the team's available test environment first.

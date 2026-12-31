@@ -716,6 +716,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and applicable repository requirements. Return withdrawn work to its author without
                         merging. For a behavior change compare the proposed
                         response and state change to the pinned operation, including rejection cases.
+                        Trace the first write through the public read that makes it useful.
+                        Check the read binding and a test retrieving the new value through HTTP.
+                        Hold a required read still serving an example. Unrelated starter operations
+                        can remain mocked until their owning slice.
                         A defect report cannot amend a published contract. Check media types and closed schemas. A default test that
                         calls another service on localhost must start its own fixture for the clean build pod.
                         For a client verify the runtime target at this head, even when the default host
