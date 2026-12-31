@@ -401,7 +401,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Preserve a head awaiting review unless there is a concrete defect or change request.
                         If the descriptor or ownership does not match,
                         return to contract discovery without writes. Read the product-ready Epic including identity,
-                        authorization and state transitions before authoring. Ask PO about unresolved behavior.
+                        authorization and state transitions before authoring. Raise any conflict with
+                        explicit mission requirements to PO before encoding the disputed rule.
                         Read dependent API schemas and align IDs. Walk each actor from entry to completion
                         and recovery. Which operation supplies every view field and authority? Distinguish
                         what each caller receives from what the view renders. Shared entry information

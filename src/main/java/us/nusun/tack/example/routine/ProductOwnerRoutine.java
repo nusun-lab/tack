@@ -190,12 +190,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Keep handbook and test evidence as acceptance responsibilities on this Epic. Name
                         the owners explicitly. PO writes the user guide, ARCH the maintainer guide, PM the
                         System index and QA the System tests. Leave these out of Component decomposition.
-                        Record initial product assumptions that need validation with a user. Decide all authority
-                        and identity rules now before moving to to-do. Walk each actor through the first use,
-                        a mistake, recovery and return. Decide what each can observe and change at each step.
-                        For each privileged action give an ordinary participant everything shared for entry.
-                        Why must their attempt still fail? Resolve any contradiction before publishing.
-                        State explicit Given/When/Then examples. Do not defer these decisions to implementation.
+                        Check each explicit mission constraint against a concrete acceptance example.
+                        Walk the same person through first use, a mistake, recovery and return under
+                        the conditions they asked for. What must still hold? Try to break your proposed
+                        rules. An assumption cannot waive a requested outcome. Resolve contradictions
+                        before marking ready. State only genuine unknowns for user validation.
+                        Keep identity and authority as simple as the mission allows. Where privileges
+                        differ, show why a participant with shared entry information cannot act as owner.
                         Leave optional enhancements out. Keep the Epic short enough for every role
                         to use. Write each rule once. No status report, test script or project plan.
                         """))

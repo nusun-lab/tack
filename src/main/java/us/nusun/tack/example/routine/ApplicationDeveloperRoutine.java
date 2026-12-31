@@ -222,7 +222,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Read the diff, specification.yaml at head and Spectral receipt. Verify the validated
                         SHA and warning count. Warnings alone do not block. Reject webhook URLs in servers.
                         An API can omit servers until deployment. Compare operations, schemas, examples,
-                        statuses and media types with the Epic. Check dependent operation IDs, every
+                        statuses and media types with the Epic and the original mission. If the Epic
+                        weakens an explicit requirement, give PO and Architect the failing user example
+                        and request changes. Check dependent operation IDs, every
                         actor's journey and refresh, private data boundaries and stale-operation hazards.
                         Recheck that the PR is open at the same head before commenting. On the verified Epic
                         record owner/repo#PR, full SHA, material findings and APPROVE or REQUEST CHANGES
