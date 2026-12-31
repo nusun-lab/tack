@@ -531,8 +531,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Submit ONE missing native Component with published contracts. Start with a
                         standalone provider when absent. Then serve the next planned boundary,
                         including independent consumers. Reuse the verified publication receipts.
-                        Read the System, exact API entities and template metadata once. Check for an
-                        existing Component, repository or pending wiring before submitting.
+                        Read the System, exact API entities and template metadata once. Check for
+                        pending wiring and existing repositories. Use the exact componentName
+                        verified available in the catalog, including the System prefix.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything. A backend owning requests provides its own
                         requests contract and consumes the inventory contract. Never reverse or duplicate those roles.

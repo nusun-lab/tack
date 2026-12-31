@@ -85,7 +85,12 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                         .mcpServer(scm.definition()).allowTools(scm.id(), scm.pullRequestReads())
                         .allowTool(scm.id(), "get_file_contents")
                         .promptGuidance("""
-                                Choose a unique Component name by responsibility. In the build namespace each
+                                Component identity is shared across Systems in a catalog namespace.
+                                Use a short System-qualified responsibility name. Query kind Component,
+                                name equal to the proposed componentName and verbose=true. A match in a
+                                different System requires a new name and check. A matching responsibility
+                                here calls for reconciliation. Never shorten the checked name at submission.
+                                In the build namespace each
                                 API X owns the Tekton names X-api and X-api-release. A Component uses its
                                 own name and a -release binding. Check all System APIs before submitting, including
                                 for clients. Use a different name if a proposed Story name collides.
