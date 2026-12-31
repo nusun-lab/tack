@@ -11,6 +11,7 @@ import java.util.List;
 public class EngineeringWorkToolProfile implements ToolProfileProvider {
     public static final String ID = "engineering-work";
 
+    public static final String HANDOFF = "engineering-handoff";
     public static final String RECONCILE = "engineering-reconcile";
     public static final String LIVE = "engineering-live-check";
 
@@ -29,6 +30,17 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(work(ID).build(),
+                ToolProfile.builder(HANDOFF)
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
+                                "list_task_comments", "create_task_comment", "update_task_status")
+                        .promptGuidance(KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
+                                Record only your selected assignment. Packaging already verified the PR.
+                                Check the live owner, status and existing receipt. Cite the verified head,
+                                scope and checks once. Missing proof goes back to engineering.
+                                Leave all review and integration to the review activity.
+                                """)
+                        .build(),
                 observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search").build(),
                 observer.addPodReads(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())

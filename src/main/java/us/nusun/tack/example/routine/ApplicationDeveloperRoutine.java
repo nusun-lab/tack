@@ -58,10 +58,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               head. Give the Epic ID and PR coordinates. Review before starting new source work.
                             - reconcile: your own in-review Story or Defect merged, has review feedback, or
                               a Done Story you own failed. Others check their own releases.
-                              This activity verifies builds, Routes and images and can update status. A pending build from a
-                              previous turn needs a fresh check here, even without a new message. Only a build just
-                              observed running in this turn warrants another ready task or secondary work.
-                            - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
+                              A pending build leaves capacity for another assignment. Recheck it on
+                        a new release signal, after other work or after waiting. Never loop
+                        immediately on the same running build.
+                        - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
@@ -90,8 +90,29 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-reconcile")
                 .routeId("dev-focus-reconcile")
                 .to("direct:engineering-reconcile-assignment")
-                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isNotEqualTo("NOOP"))
-                    .to("direct:dev-work-closeout-no-source")
+                .choice()
+                    .when(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("NOOP"))
+                        .to("direct:dev-between-releases")
+                    .otherwise()
+                        .to("direct:dev-work-closeout-no-source")
+                .end();
+
+        from("direct:dev-between-releases")
+                .routeId("dev-between-releases")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Pending: ${exchangeProperty.act.engineering-story-reconcile.summary}
+                        Check your own to-do and in-progress assignments once with assigneeId.
+                        Return SUCCEEDED with one independent assigned ticket ready to advance,
+                        including a repair. If an earlier change is merged, work from current main
+                        while it deploys. Never disturb an unfinished checkout. If nothing is
+                        executable return NOOP. Skip PR, pipeline and chat checks.
+                        """))
+                .to("tack:act?id=dev-ready-work&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID)
+                .choice()
+                    .when(exchangeProperty("act.dev-ready-work.outcome").isEqualTo("SUCCEEDED"))
+                        .to("direct:dev-focus-implementation")
+                    .when(exchangeProperty("act.dev-ready-work.outcome").isEqualTo("NOOP"))
+                        .to("direct:dev-focus-wait")
                 .end();
 
         from("direct:dev-focus-implementation")
@@ -342,7 +363,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one assignment for verification. Use your existing project and whoami ID.
-                        Read assigned in-progress and to-do work only. Planned work belongs to PM even when
+                        Read assigned in-progress and to-do work only. Filter by projectId, assigneeId
+                        and status. Use the selected task and its parent once. Skip previous deliveries. Planned work belongs to PM even when
                         assigned. Prefer a reproduced repair, then a PO-validated Defect, then a Story.
                         Read the ticket, parent Epic and blocking relations. Skip pending prerequisites,
                         open PRs awaiting review and items awaiting deployment or QA. Preserve an explicit
@@ -353,7 +375,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         providesApis or consumesApis. Stop at the descriptor. A kind API holds the contract.
                         If no Component exists, return the missing prerequisite now. No checkout or design.
                         """))
-                .to("tack:act?id=dev-work-selection&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
+                .to("tack:act?id=dev-work-selection&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Selection: ${exchangeProperty.act.dev-work-selection.summary}
                         none: planned, blocked, no assignment, pending review, or behavior without a
@@ -458,7 +480,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                         the PR, required behavior and actual diff. Keep such work in-progress
                                         and surface it to Architect and PM. Cite only observed access failures.
                                         """))
-                                .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.ID)
+                                .to("tack:act?id=dev-task-evidence-update&toolProfile=" + EngineeringWorkToolProfile.HANDOFF)
                                 .filter(exchangeProperty("act.dev-task-evidence-update.durableProgress").isEqualTo(true))
                                     .setProperty("devImplementationMadeProgress", constant(true))
                                     .setProperty("devImplementationStepProgress", constant(true))

@@ -160,6 +160,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           and resolve it now. Other engineers keep their assignments.
                         - integration: review, merge or recover a conflict. Name the repository
                           and number. Ready integration outranks new implementation.
+                          After packaging, check the other engineer's pending PR before taking new work.
+                          Reconcile your own merged assignment as soon as its build is ready.
                         - implementation: an assigned Story or Defect is actionable in its verified owning
                           repository. This activity provides checkout, editing and PR submission even
                           when your current review or planning tools are read-only. Build an assigned
@@ -319,6 +321,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-task")
                 .routeId("architect-focus-task")
                 .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the latest submission even when interrupted. If its UUID is missing,
+                        inspect existing repository and wiring before considering a retry. Never repeat
+                        creation for an existing repo. Report unresolved evidence without guessing.
                         Resolve one submitted task using get-scaffolder-task-logs. Copy the UUID from the verified
                         execute-template taskId. A bracketed reference number is a local index. Never send it
                         or guess an ID. A failed log read does not establish submission failure. Inspect
@@ -522,11 +527,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A teammate message or remembered SHA may have a transcription error. If a version failed
                         retrieval, compare it to the actual result before retrying. Leave consumedApis empty
                         when there are no dependencies.
-                        Return SUCCEEDED only for a submitted Component with taskId, name and API
-                        pins. Stop on submission. The next activity verifies results and merges wiring.
+                        End this activity on the execute-template reply. Return SUCCEEDED with
+                        taskId, name and API pins. A Scaffolder task is in Developer Hub.
+                        The next activity checks it and merges wiring. Never submit twice.
                         """))
                 .to("tack:act?id=architect-provider&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
-                .filter(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"))
+                .filter(or(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"),
+                        exchangeProperty("act.architect-provider.interrupted").isEqualTo(true)))
                     .to("direct:architect-observe-submission")
                 .end()
                 .to("tack:thought-exit?name=architect-component");
@@ -572,20 +579,15 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .removeProperty("act.architect-package.outcome")
                     .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Leave closed, archived or reassigned tasks unchanged. For current work
-                            record exact owner/repo/PR, head and criteria demonstrated or still open.
-                            Move it to in-review when the open PR matches its stated task scope and has relevant validation.
-                            Record a mismatch with the PR, required behavior and actual diff. Keep it in-progress and notify PM.
-                            Leave System regression work to QA. Reconcile after merge in the separate focus.
-                            For an investigation, record verified findings for PM. A Story whose sole evidence
-                            objective is fulfilled can be done without a PR.
+                            Record the selected investigation or packaging result on your ticket only.
+                            Leave closed, archived or reassigned work unchanged. For a matching validated
+                            PR record repository, number, head and coverage. Move the ticket to in-review.
+                            Report mismatches to PM and leave unfinished work in-progress. A completed
+                            investigation with verified findings as its sole deliverable can go to done.
                             """))
-                    .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.ID)
-                    .filter(and(
-                            and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
-                                    exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)),
-                            and(exchangeProperty("act.architect-work-evidence.outcome").isEqualTo("SUCCEEDED"),
-                                    exchangeProperty("act.architect-work-evidence.interrupted").isNotEqualTo(true))))
+                    .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.HANDOFF)
+                    .filter(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
                         .to("direct:architect-review")
                     .end()
                     .to("direct:architect-awareness")
@@ -662,7 +664,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Reread the live task. Match the validated commit and diff to its assignment, branch and clean
                         checkout. With gaps, unverified changes or a changed head stop and report the issue.
                         Otherwise push this commit and open or update the existing upstream PR. Verify the
-                        actual head and base. Record ticket, covered behavior and test receipt. Do not merge.
+                        actual head and base. Return SUCCEEDED with the repository, PR number, head,
+                        ticket, covered behavior and test receipt only for that verified handoff.
+                        Do not merge here.
                         """))
                 .to("tack:act?id=architect-package&toolProfile=" + ArchitectSourceControlWriteToolProfile.ID);
 

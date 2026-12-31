@@ -16,7 +16,9 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                 .routeId("engineering-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Use whoami and list_tasks with this projectId, your assigneeId and in-review.
-                        Pick one assignment. Include a Done Story only for new failure evidence.
+                        Prioritize an outstanding merged assignment over PRs awaiting review.
+                        Check the last pending build first, including a predecessor superseded
+                        by a newer rollout. Include a Done Story only for new failure evidence.
                         Confirm get_task matches your account and project. No match means NOOP now,
                         before any comment, PR or deployment lookup. Merging a teammate's PR never
                         transfers their assignment. For your ticket, verify the exact PR.
