@@ -53,12 +53,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setProperty("decision.application-developer-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            An empty API draft belongs to the Architect. Before the first reviewed
-                            contract, check the Epic for a review request. If it is pending
-                            and you have no assignment, wait. Wake-up checks that Epic first.
-                            Never take over contract authoring or infer a defect from an empty draft.
-                            - review: an open API specification PR needs your independent verdict on its current
-                              head. Give the Epic ID and PR coordinates. Review before starting new source work.
+                            Leave API drafting to the Architect. With no assignment or authored PR,
+                            wait for the first review request on the Epic.
+                            - review: an API PR or correction needs your independent review before new work.
+                              Give the Epic ID and PR coordinates. Only your posted Epic comment on
+                              that exact head settles it. A private conclusion still needs review.
                             - reconcile: review feedback, your own merge or a failed delivered Story.
                               You verify and close your Stories before QA Final. A hold for QA or PO
                               alone needs your own check now. While a build runs take other work,
@@ -170,13 +169,13 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-refresh")
                 .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Before contract approval, check the Epic for an outstanding review request.
-                        Later check the known API repo for new open PRs. For an unreviewed head
-                        give the repo, PR, SHA and Epic for review. Otherwise check your own
-                        assignment queue once. Return the next actionable ticket, Component and
-                        repository. For an in-review assignment check the PR in its own repo.
-                        A merge needs reconciliation even if a later PR is open. Leave release
-                        checks to reconcile. Skip unchanged comment histories and chat.
+                        Match the latest Architect request on the Epic to your own posted
+                        review by repository, PR and full SHA. If missing, return that request
+                        immediately for review. A previous head's verdict cannot cover a new head.
+                        Check the known API repo for new PRs, leaving inspection to review.
+                        Otherwise check your assignments once. For an in-review ticket list PRs
+                        in its repo. Return a changed or missing PR to reconcile for a live check.
+                        Skip unchanged handoffs and chat.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
 
@@ -197,8 +196,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read list_task_comments on the Epic for the latest Architect request.
                         Look up the open API PR by owner and repo. Discard System wiring PRs, even if named in your handoff.
-                        Return owner/repo, number, head and Epic ID for an outstanding review immediately.
-                        Leave the diff, full file and verdict to review. A verdict on this head stands.
+                        Return owner/repo, number, requested SHA and Epic ID immediately unless
+                        your posted verdict matches that request. Review will verify the live head.
                         Otherwise resolve your project and whoami once, then list assigned work including
                         in-review Stories and Defects. Return the first actionable ticket and linked PR.
                         Work selection will verify the Component. Reconciliation will check delivery.
@@ -215,8 +214,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         the Architect's request. Confirm this PR changes specification.yaml in the API
                         repo. A System PR adding API wiring is never a contract. If closed, merged or
                         only wiring, stop without posting. Return the outstanding API request if present.
-                        Read the parent Epic and list_task_comments on the Epic itself. An existing verdict
-                        for this head stands. Do not renew it after a restart. A new head needs fresh review.
+                        Read the parent Epic. Match your prior verdict by exact SHA in those comments.
+                        Skip a matching head even after restart. On a new head recheck fixes and regressions.
                         Read the diff, specification.yaml at head and Spectral receipt. Verify the validated
                         SHA and warning count. Warnings alone do not block. Reject webhook URLs in servers.
                         An API can omit servers until deployment. Compare operations, schemas, examples,
@@ -227,7 +226,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Recheck that the PR is open at the same head before commenting. On the verified Epic
                         record owner/repo#PR, full SHA, material findings and APPROVE or REQUEST CHANGES
                         once. Be concise. Give specific fixes for blockers. Skip a recap of the contract.
-                        Confirm the comment. The Architect owns integration. Preserve native host requirements.
+                        Confirm the comment ID and SHA. If posting is unresolved, leave review outstanding.
+                        The Architect owns integration. Preserve native host requirements.
                         """))
                 .to("tack:act?id=dev-contract-review&toolProfile=" + WorkspaceReadonlyToolProfile.CONTRACT_REVIEW_ID);
 

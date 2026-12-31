@@ -78,7 +78,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID, "whoami", "list_tasks", "get_task", "list_task_comments")
                 .mcpServer(scm.definition())
-                .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
+                .allowTool(scm.id(), "list_pull_requests")
                 .mcpServer(mattermost.definition())
                 .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread")
                 .promptGuidance("""
@@ -96,7 +96,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
         return teamStatus(DEVELOPER_ID)
                 .allowTool(KaneoMcpServer.ID, "whoami")
                 .mcpServer(scm.definition())
-                .allowTools(scm.id(), scm.pullRequestReads())
+                .allowTool(scm.id(), "list_pull_requests")
                 .build();
     }
 
