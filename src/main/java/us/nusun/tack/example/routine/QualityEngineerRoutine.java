@@ -79,11 +79,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .setProperty("decision.qa-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.qa-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Prioritize a concrete reported failure over extending the test plan.
-                            An API-only assessment leaves the browser journey untested. For a merged
-                            client without an executed browser check, choose explore now. A planned
-                            Final stays separate. Never choose complete
-                            while a required Test is planned or the Epic is active.
+                            Verify a repair before adding more scenarios. For a merged product
+                            fix choose defect-retest to check deployment, even if the last build
+                            was pending. For a merged harness repair choose test-engineering to
+                            rerun the affected case. Keep active Epics and required Tests in scope.
                             After acceptance, check the project for a new Epic. Give it its own assessment and Final.
                             A test harness failure needs your System correction via foundation,
                             even during Final. Close an executed assessment once its PR is merged.
@@ -102,8 +101,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                               Choose this to publish required reruns that exist only in your sandbox.
                             - test-engineering: run available black-box checks or explore changed behavior.
                               Run Final verification after all required Stories are done and deployed.
-                            - explore: try a newly available journey or reproduce a PO walkthrough
-                              failure while Final is gated. This activity can open an early assessment.
+                            - explore: try a newly available browser journey or reproduce a PO
+                              finding. API checks leave the UI untested. You can open an early assessment.
                             - test-planning: an Epic lacks an assessment or Final verification, a dependency
                               has cleared, or scope, test ownership or regression needs changed. An unchanged
                               plan with a gated Final calls for secondary work, not replanning.
@@ -124,7 +123,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                             The release activity can recover missing build evidence. A digest first observed
                             after merge could already be the intended release. Never wait for a second rollout.
                             """))
-                    .to("tack:decide?id=qa-focus&lane=low-pass&choices=defect-retest,defect-feedback,test-review,test-engineering,explore,"
+                    .to("tack:decide?id=qa-focus&choices=defect-retest,defect-feedback,test-review,test-engineering,explore,"
                             + "foundation,test-planning,epic-evidence,coordination,refresh,complete,secondary")
                     .toD("direct:qa-focus-${exchangeProperty.decision.qa-focus.result}")
                 .end()
@@ -315,10 +314,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose the next step for the selected Test and Epic.
-                        - revise: a required System scenario is missing or needs correction.
-                          Author it directly unless a new failure needs immediate reproduction.
-                        - release: check the deployment for behavioral execution, including an
-                          unexecuted assessment whose automation is in review.
+                        - release: check deployment to run an available case, including one in review.
+                          Recheck a repaired scenario before writing unrelated coverage.
+                        - revise: the selected case itself is missing or needs correction.
                         - none: no actionable Test was selected.
                         """))
                 .to("tack:decide?id=qa-next-test-step&lane=low-pass&choices=revise,release,none")
