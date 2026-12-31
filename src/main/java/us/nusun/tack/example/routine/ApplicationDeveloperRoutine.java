@@ -175,8 +175,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         without your verdict for that exact head takes precedence. Report the
                         repository, PR number, SHA and Epic for immediate review. A missing
                         Component or assignment is irrelevant to contract review. Otherwise
-                        check your assigned queue once and return the actionable ticket or
-                        pending dependency. Leave design, investigation and chat to other acts.
+                        check your assigned queue once. For in-review work recheck the oldest
+                        pending PR in its exact Component repo. A PR number alone is ambiguous.
+                        A merged assignment needs reconciliation even if the next PR is open.
+                        Leave design, investigation and chat to other acts.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
 

@@ -287,7 +287,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
                         Choose assign for a candidate Component with unserved work or an independent
-                        technical investigation. Choose provision when only a missing Component
+                        technical investigation. A client with its published contract can start
+                        against a fixture. Use assign to verify a remembered merge dependency
+                        in SCM before deferring. Choose provision when only a missing Component
                         could advance the next Story, including a System with only an API.
                         Otherwise defer for the unresolved prerequisite.
                         """))
@@ -309,7 +311,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Check a consumer or independent service before a second provider assignment.
                         A consumer with a published contract and its own checkout can start
                         against a fixture. The running provider gates live checks. If another PR
-                        truly blocks coding, name what is missing from the contract or checkout.
+                        truly blocks coding, refresh it in the exact base repo and name what
+                        is missing from the contract or checkout.
                         For behavior, verify kind Component, System and matching providesApis or
                         consumesApis in catalog-info.yaml on main in its annotated repo. Stop
                         before assignment if the target is absent or wrong. Leave provisioning to
