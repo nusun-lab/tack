@@ -78,7 +78,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             If requested, choose experience, documentation or secondary.
                             - project-setup: the mission project was just confirmed absent.
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
-                            - refine-epic: repair scope, ownership or priority. Activate a ready Epic with assigned work.
+                            - refine-epic: a new decision changes scope, ownership or priority, or
+                              the first assigned Story enables activation. Name the change.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
@@ -115,8 +116,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         the current Mission ID. When no project matches, work out acceptance criteria from the mission
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
-                        Once active, use the known project, Epic and channel IDs directly. Check one
-                        changed dependency or recent question. For a reported Defect, check its
+                        Use the known project, Epic and channel IDs directly. On a to-do Epic
+                        check the first Story for assignment. If assigned, return its ID for
+                        activation in refine-epic.
+                        Once active, track the earliest interaction you can try, its Story and
+                        repository. Refresh the owner’s release handoff there, even without a
+                        chat announcement. For a reported Defect, check its
                         priority, status and Epic parent in Kaneo. An acceptance blocker still
                         planned or missing its parent needs triage, even after a priority comment.
                         If a specific PR is blocking your walkthrough,
@@ -144,13 +149,15 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the same Epic and its discussion. Revisit the initial product assumptions against the
-                        latest contract review, prototype, builder questions and test findings. Put material
+                        Read the selected Epic and verify the specific change. If the only change is
+                        the first Story assignment, activate the Epic and stop. Otherwise identify
+                        the new question, contract change or observed behavior that changes a decision.
+                        Without one return NOOP. Preserve settled criteria. Put material
                         decisions from chat into Kaneo so they survive the conversation. Recheck what a user
                         can do when something goes wrong. Do not invent progress or repeat earlier comments.
-                        Preserve the ranked outlook and every required user outcome. Resolve one ambiguity
-                        or usability gap with examples. Update the same Epic and describe any impact on
-                        Stories and Tests. Use discovery to develop a distinct future outcome.
+                        Preserve the ranked outlook and every required user outcome. Clarify
+                        only the affected rule with a concrete example. Tell PM and QA
+                        which Stories and Tests are affected. Leave the outlook to discovery.
                         If evidence supports the existing decision leave it alone. Clarify
                         and reprioritize Epics. Combine duplicates, split separate outcomes or retire
                         superseded scope with rationale, links and a PM handoff. Never drop required work.
@@ -238,8 +245,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Who would still need a workaround after this Epic? Walk their next visit,
                         mistake or handoff. Compare two ways to remove the friction, including
                         simplifying a step. Pick the better outcome and explain the tradeoff.
-                        On the existing Epic keep a single compact outlook. Replace that section,
-                        preserving the current promise. Next needs a user, observed problem or
+                        Keep one short outlook on the Epic. Give the lead opportunity a paragraph
+                        and each alternative one line. Preserve the current promise verbatim.
+                        Before live use pick one question to answer yourself.
+                        After a walkthrough replace the hypothesis with what actually happened. Next needs a user, observed problem or
                         hypothesis, current workaround, better journey, failure example and a
                         measurable check. Keep at most two shorter alternatives. Revise or retire
                         an idea when evidence contradicts it. Skip a write when nothing changed.
@@ -485,13 +494,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                           checking the owning Component and trying it. Before the first merge
                           skip cluster and guide work. No waiting for a teammate to send a URL.
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
-                        - refine-epic: a current ambiguity or newly found gap needs a concrete decision.
-                        - discovery: compare alternatives, deepen a thin outlook, resolve a recovery or
-                          authority tradeoff, or design a test of the strongest assumption. This needs no deployment.
+                        - discovery: a new user report, QA observation or walkthrough changes
+                          the leading opportunity. An untested hypothesis needs a trial first.
                         - wait: only an external change remains after your own checks. Name it.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
-                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,refine-epic,discovery,wait")
+                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,discovery,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:po-focus-${exchangeProperty.decision.po-capacity.result}");
 
