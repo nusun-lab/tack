@@ -79,7 +79,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - project-setup: the mission project was just confirmed absent.
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: a new decision changes scope, ownership or priority, or
-                              the first assigned Story enables activation. Name the change.
+                              the first assigned Story requires moving its Epic from to-do to in-progress.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
@@ -117,8 +117,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         and report setup pending. When the project is confirmed, inspect its Epic coverage with a small
                         scoped query. An empty project is actionable, even while the collaboration channel is pending.
                         Use the known project, Epic and channel IDs directly. On a to-do Epic
-                        check the first Story for assignment. If assigned, return its ID for
-                        activation in refine-epic.
+                        check the first Story for assignment. If assigned, return both IDs
+                        for the Epic transition to in-progress in refine-epic.
                         Once active, track the earliest interaction you can try, its Story and
                         repository. Refresh the owner’s release handoff there, even without a
                         chat announcement. For a reported Defect, check its
@@ -149,8 +149,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the selected Epic and verify the specific change. If the only change is
-                        the first Story assignment, activate the Epic and stop. Otherwise identify
+                        Read the selected Epic. To-do means ready. Once a Story is assigned in
+                        to-do, in-progress, in-review or done, use update_task_status on the
+                        parent Epic to move it from to-do to in-progress and verify with get_task.
+                        For activation alone stop after that transition. Otherwise identify
                         the new question, contract change or observed behavior that changes a decision.
                         Without one return NOOP. Preserve settled criteria. Put material
                         decisions from chat into Kaneo so they survive the conversation. Recheck what a user
@@ -166,8 +168,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         on the existing task, verify the label, and retain its ticket. For a label lookup that reports
                         Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
                         Check the known ticket or title even when an epic-filtered query is empty.
-                        Promote the single current, product-ready Epic to to-do. Activate it when its
-                        first assigned Story is to-do, in-progress, in-review or done. Keep Next in the
+                        Promote the single planned, product-ready Epic to to-do. Keep Next in the
                         outlook while required delivery remains open. Resolve a reopened gap first.
                         Edit only the Epic. PM links Stories and QA links Tests. Leave those
                         relations alone. Replace superseded text in place. Keep delivery status,
@@ -245,13 +246,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Who would still need a workaround after this Epic? Walk their next visit,
                         mistake or handoff. Compare two ways to remove the friction, including
                         simplifying a step. Pick the better outcome and explain the tradeoff.
-                        Keep one short outlook on the Epic. Give the lead opportunity a paragraph
-                        and each alternative one line. Preserve the current promise verbatim.
-                        Before live use pick one question to answer yourself.
-                        After a walkthrough replace the hypothesis with what actually happened. Next needs a user, observed problem or
-                        hypothesis, current workaround, better journey, failure example and a
-                        measurable check. Keep at most two shorter alternatives. Revise or retire
-                        an idea when evidence contradicts it. Skip a write when nothing changed.
+                        Read the Epic. If the outlook is missing, use update_task to include the first
+                        hypothesis now, even before live evidence. Keep the existing promise verbatim.
+                        Separate a better outcome beyond this Epic from a fix for a current issue.
+                        In one paragraph name the user, workaround, proposed improvement and one
+                        question you will test on the first usable journey. Rank up to two alternatives
+                        in one line each. After a walkthrough replace that paragraph with the finding
+                        and its effect on the ranking. Verify the saved outlook with get_task. Skip
+                        the write only if the same experiment and conclusion already appear there.
                         Never add a progress diary or activate the next Epic here. A broken current
                         promise goes to its existing owner now. Separate real feedback from your
                         observations. Retain the next question to try on the actual product.

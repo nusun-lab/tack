@@ -471,7 +471,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Look ahead one handoff. For the next user-visible result which prerequisite
                         changed, who can act independently, and which dependency is only assumed?
-                        - active-flow: make an existing ready Story executable before its owner is idle.
+                        - active-flow: a planned Story could start if a Component now exists.
+                          Check the catalog even when ARCH has not replied. A generated client
+                          can use the contract before the provider implementation merges.
                         - planning: changed requirements, risk or a missing journey require replanning.
                         - documentation: update System navigation for new pages or changed project basics.
                         - coordination: a concrete unresolved product, design, guide or coverage gap
@@ -486,6 +488,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
                 .delay(120000)
-                .to("direct:pm-focus-refresh");
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use one project-scoped list_tasks to check the queue after waiting.
+                        First report the earliest unassigned priority Defect or the first
+                        planned Story for an available engineer. A pending Component needs
+                        active-flow to check the catalog. Leave source and documentation
+                        review for a specific handoff. Keep the current owner and next need.
+                        """))
+                .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
     }
 }
