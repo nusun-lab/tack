@@ -98,7 +98,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               Replan when design, implementation or product decisions change the work.
                               Plan all behavior and UI even if provisioning failed.
                               ARCH owns contract publication. PO owns product decisions. Neither blocks planning.
-                            - active-flow: ready independent work before an engineer finishes.
+                            - active-flow: name a concrete assignment gap or changed prerequisite.
+                              When each owner has a current task and ready successor, use secondary.
+                              The catalog cannot tell you whether a Story changed hands.
                               Either engineer can build a client from a published API. Check that
                               opportunity whenever a provider PR frees an engineer. Preserve ARCH
                               review time when teammates have handed off implementation PRs.
@@ -289,6 +291,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO sets priorities. You own decomposition and assignments. Separate
                         provider and client Stories can share a goal without duplicating work.
                         For assign, identify the first ready responsibility and likely owner.
+                        Either DEV or ARCH can implement either side. Choose the free engineer.
                         Choose assign for a candidate Component with unserved work or an independent
                         technical investigation. A client with its published contract can start
                         against a fixture. Use assign to verify a remembered merge dependency
@@ -303,6 +306,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         .to("direct:pm-flow")
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
                         .delay(30000).endChoice()
+                    .otherwise()
+                        .to("direct:pm-queue")
                 .end()
                 .to("tack:thought-exit?name=pm-active-flow-focus");
 
@@ -461,12 +466,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
                 .delay(120000)
+                .to("direct:pm-queue");
+
+        from("direct:pm-queue")
+                .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks to check the queue after waiting.
-                        First report the earliest unassigned priority Defect or the first
-                        planned Story for an available engineer. A pending Component needs
-                        active-flow to check the catalog. Leave source and documentation
-                        review for a specific handoff. Keep the current owner and next need.
+                        Use one project-scoped list_tasks. Report the current ticket and
+                        ready successor for each engineer. Prioritize an unassigned validated
+                        Defect. If a queue has room, identify the first independent planned
+                        Story that can fill it. If both queues are full, report that and
+                        the next change to watch. Leave source and documentation review
+                        for a specific handoff.
                         """))
                 .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
     }
