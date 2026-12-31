@@ -317,8 +317,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Promote only a planned Story. Leave Defect status to its owners. If a rejected
                         Defect reappears in the queue, refer it to PO triage once. Moving it to to-do
                         invites another engineer to claim it. A closed PR cannot reverse a disposition.
-                        Prefer one active assignment plus one ready successor per engineer where
-                        useful. In-review work frees coding capacity. An engineer still owns
+                        Aim for one ready successor for each busy engineer. Keep changes
+                        to the same routes, models or state with their active owner. If only a
+                        dependent edit remains, leave it planned. In-review work frees coding
+                        capacity. An engineer still owns
                         release checks. Rebalance an unclaimed to-do if it would unblock an
                         idle engineer. Recheck status before reassigning and notify both once.
                         After assignment verify the owner and to-do status.
@@ -332,10 +334,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         verified Component owner/repo on the ticket. Leave planned work unassigned until then.
                         You own assignment. DEV and ARCH are both engineers. When DEV is implementing
                         a provider, prioritize the independent client over queuing more work for DEV.
-                        Give ARCH the independent client against the published API before a parallel
-                        edit to DEV's service. Reserve review time for ARCH. ARCH retains
+                        If the client boundary is unclear, ask ARCH once on its Story to confirm
+                        the owning Component. Use that answer for the existing Story. Reserve
+                        ARCH for independent code and review. ARCH retains
                         integration authority. Follow repository review requirements. This needs no
-                        Director ruling. Otherwise give the ready Story to the available engineer.
+                        Director ruling. Give independent work to the available engineer.
                         Respect existing assignments and review load. Both engineers have source
                         writes during implementation. Require an actual failed write there before
                         moving claimed work for lack of access. A read-only review is normal. The named
@@ -378,8 +381,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Your only deliverable here is implementation Stories under a real existing Epic.
                         First list the active PO-owned Epics in Kaneo. Select one to-do or in-progress Epic.
-                        If an earlier planned journey still has no engineer, return the first unassigned
-                        Story for readiness instead of decomposing a later Epic.
+                        If Stories already cover this outcome, stop on the first ready handoff.
+                        Unassigned planned Stories awaiting provisioning are already planned.
+                        Reopen decomposition only for a specific changed decision or gap.
                         Read its Gherkin and child relations. Never create missing parent work.
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         Read any Architect technical backlog comments and fold concrete work into

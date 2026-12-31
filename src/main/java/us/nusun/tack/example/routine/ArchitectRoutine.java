@@ -29,7 +29,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     private static final String REVIEW_OWNERSHIP = """
             You own integration of every mission PR, including your own. A docs-only PR
             needs your review and merge even if it raises no architecture question.
-            Integrate eligible PRs now. A System PR adding an API waits for its authored
+            Unblock implementation before routine handbook reviews. Integrate eligible PRs promptly.
+            A System PR adding an API waits for its authored
             contract to merge. An API you authored waits for DEV's verdict on its head. A concrete outstanding
             change request or required external approval can also justify other work.
             QA owns all System test changes, including any listed on your Story.
@@ -95,7 +96,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         reviewed API first when a new capability requires it. Start with open work. Keep assigned tickets, failed checks after merge, unresolved
                         feedback and open System or Component PRs at the top with the next action for each.
                         Replace stale conclusions on fresh evidence. Compress completed work to locators.
-                        Track contracts and Components separately. A client-only Component consumes an existing API.
+                        Keep uncovered Story boundaries alongside wired Components. State which Component
+                        will serve each client. A client-only Component consumes an existing API.
                         API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
                         and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
                         System wiring PR, build and running image). Track which prerequisite is missing first.
@@ -151,15 +153,17 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           Keep System API wiring pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
                         - provider: submit one missing Component after verifying publication of every API it serves or
-                          calls. A client-only Component needs only its dependencies. A UI Story alone does not
-                          require another service. Serve the UI from its owning Component unless separately deployed.
-                          A wired starter needs Developer implementation. Continue the remaining topology.
+                          calls. A client-only Component needs only its dependencies. Check the planned
+                          boundary. A separately planned client can start while its provider is building.
+                          For a shared UI owner give PM the exact existing Component instead.
                         - repository-architecture, when offered: repo structure or its validation path needs repair,
                           or an interface contract needs reconciliation with a recorded PO decision.
                         - reconcile: your own in-review ticket has merged. Verify the live release
                           and resolve it now. Other engineers keep their assignments.
                         - integration: review, merge or recover a conflict. Name the repository
                           and number. Ready integration outranks new implementation.
+                          For a held PR, check only the head or outstanding response. A repeated
+                          reading of the same diff cannot clear a hold. Give its author the reason once.
                           After packaging, check the other engineer's pending PR before taking new work.
                           Reconcile your own merged assignment as soon as its build is ready.
                         - implementation: an assigned Story or Defect is actionable in its verified owning
@@ -517,7 +521,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=architect-component&maxTokens=850")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Submit ONE missing native Component with published contracts. Start with a
-                        standalone provider. Reuse the verified boundary and publication receipts.
+                        standalone provider when absent. Then serve the next planned boundary,
+                        including independent consumers. Reuse the verified publication receipts.
                         Read the System, exact API entities and template metadata once. Check for an
                         existing Component, repository or pending wiring before submitting.
                         Require separate verified publication receipts for every API. If missing, return the missing
@@ -542,6 +547,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .filter(or(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"),
                         exchangeProperty("act.architect-provider.interrupted").isEqualTo(true)))
                     .to("direct:architect-observe-submission")
+                    .filter(exchangeProperty("act.architect-task.outcome").isEqualTo("SUCCEEDED"))
+                        .to("direct:architect-check-coverage")
+                    .end()
                 .end()
                 .to("tack:thought-exit?name=architect-component");
 
@@ -813,36 +821,43 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         .setProperty("decision.architect-mission-complete.result", constant("yes"))
                 .end();
 
+        from("direct:architect-check-coverage")
+                .routeId("architect-check-coverage")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Use one scoped list_tasks for this Epic's implementation Stories. Match
+                        the first planned journey to the known wired Components. For a gap
+                        read just that Story and its comments for the proposed boundary.
+                        Which user action still lacks a repository? Return
+                        the missing Component, ticket and its required API pins, or identify
+                        the existing owner PM should use. Also report your open assignments,
+                        including unclaimed to-do. Leave PR review and design to their own activities.
+                        """))
+                .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+
         from("direct:architect-focus-secondary")
                 .routeId("architect-focus-secondary")
-                .choice()
-                    .when(exchange -> exchange.getProperty("act.architect-provider.outcome") != null
-                            && (exchange.getProperty("act.architect-design.outcome") == null
-                                || Boolean.TRUE.equals(exchange.getProperty("act.architect-design.interrupted"))
-                                || "FAILED".equals(exchange.getProperty("act.architect-design.outcome"))))
-                        .to("direct:architect-focus-design")
-                        // Return to focus immediately after new work. Otherwise consider independent work.
-                        .filter(exchangeProperty("act.architect-design.durableProgress").isNotEqualTo(true))
-                            .to("direct:architect-consider-work")
-                        .endChoice()
-                    .otherwise()
-                        .to("direct:architect-consider-work")
-                .end();
+                .filter(exchangeProperty("act.architect-provider.outcome").isNotNull())
+                    .to("direct:architect-check-coverage")
+                .end()
+                .to("direct:architect-consider-work");
 
         from("direct:architect-consider-work")
                 .routeId("architect-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
-                        Look for a contribution independent of the reported blocker.
+                        Use the latest work check before taking secondary work. Serve an uncovered
+                        implementation boundary or an assigned ticket before handbook work.
+                        - provider: a planned Component is missing and its API pins are ready.
+                        - publication: verify missing pins after the API wiring merged.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
                         - implementation: assigned to-do or in-progress work.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
-                        - coordination: an engineer needs a concrete answer.
+                        - coordination: an engineer needs an answer or PM needs the existing UI owner.
                         - feedback: awaiting a verdict on your API PR. This checks the current head and Epic.
                         - wait: only other external dependencies remain. Name one and what will change.
                         Leave cosmetic cleanup for the next relevant edit. Skip unchanged review holds.
                         """))
-                .to("tack:decide?id=architect-capacity&lane=low-pass&choices=integration,implementation,design,coordination,feedback,wait")
+                .to("tack:decide?id=architect-capacity&choices=provider,publication,integration,implementation,design,coordination,feedback,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:architect-focus-${exchangeProperty.decision.architect-capacity.result}");
 
