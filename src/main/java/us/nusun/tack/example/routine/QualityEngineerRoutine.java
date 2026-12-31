@@ -434,7 +434,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Extend the existing suite for the missing behavior.
                         Work under tests/ only. Do not read Component internals or derive expectations
                         from implementation. Use observed controls. Leave live checks to execution.
-                        A deployment is unnecessary. Check the diff and pass the checkout, branch,
+                        A deployment is unnecessary. Use git rev-parse --show-toplevel and
+                        git status -sb. Pass the absolute checkout path, branch,
                         changed files, Test, contract revision and expected behavior to verification.
                         Leave verification, commit and submission for the next activity. Return
                         BLOCKED with the missing prerequisite if unable to edit.
@@ -460,14 +461,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-verify-coverage")
                 .routeId("qa-verify-coverage")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the existing diff for a System PR. Start with git status -sb and
-                        git diff in the known checkout under /sandbox/repos. Review the changed
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Authored patch: ${exchangeProperty.act.qa-author-coverage.summary}
+                        Check git status -sb and git diff in that exact checkout. Verify the
+                        branch and untracked files before testing. Never switch branches or
+                        create a second clone to recover a missing diff. Review the changed
                         bindings. Check whose page and state each assertion uses after switching
                         users. A missing required control must fail the test.
                         Run one binding check for this patch. Select the changed case by tag or
                         name. With positive counts, all skipped and exit zero, finish immediately.
-                        Return SUCCEEDED with Test, checkout, branch, paths, scenario, command and
+                        Return SUCCEEDED with Test, absolute checkout path, branch, paths, scenario, command and
                         counts as local binding evidence. This qualifies the patch for review only.
                         For zero cases, test errors or misleading assertions return PARTIAL with
                         the correction needed. Preserve product failures. Leave live verification
@@ -498,7 +501,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-submit-coverage")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Verification: ${exchangeProperty.act.qa-verify-coverage.summary}
-                        Confirm the same System, branch and verified diff. Stop on a mismatch.
+                        Use the verified absolute checkout path. Match the System, branch
+                        and diff including untracked files. Stop on a mismatch.
                         Commit only the intended tests/ changes. Check existing remote head and PR
                         before pushing. Update the same open PR for corrections, otherwise open one
                         System PR. Record commands, actual results, limits, PR and verified head on
