@@ -53,7 +53,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setProperty("decision.application-developer-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose the highest-priority actionable focus from current evidence.
+                            An empty API draft belongs to the Architect. Before the first reviewed
+                            contract, check the Epic for a review request. If it is pending
+                            and you have no assignment, wait. Wake-up checks that Epic first.
+                            Never take over contract authoring or infer a defect from an empty draft.
                             - review: an open API specification PR needs your independent verdict on its current
                               head. Give the Epic ID and PR coordinates. Review before starting new source work.
                             - reconcile: your own in-review Story or Defect merged, has review feedback, or
@@ -72,16 +75,17 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               You can reproduce it once with an empty assignment queue. Skip cases already
                               investigated or under repair. Leave code changes for assigned work.
                             - refresh: missing project, identity or review coordinates require discovery.
-                              After posting a verdict with no other assignment, choose secondary.
+                              After posting a verdict check for another independent review or assignment.
                             - coordination: a fresh inbound question needs your judgment, or a currently verified failure
                               on assigned work needs a handoff to its owner.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
-                            - secondary: look for work independent of the current blocker. A reported problem only blocks work when the next
-                              required change is outside your ownership.
+                            - wait: no outstanding review, assignment, useful local check or concrete
+                              investigation can advance. Name the dependency. A pending rollout leaves
+                              room for independent work or tests on an active assignment.
                             Verify source access during implementation when a task is ready.
                             """))
-                    .to("tack:decide?id=dev-focus&lane=low-pass&choices="
-                            + "review,reconcile,implementation,investigate,coordination,refresh,complete,secondary")
+                    .to("tack:decide?id=dev-focus&choices="
+                            + "review,reconcile,implementation,investigate,coordination,refresh,complete,wait")
                     .toD("direct:dev-focus-${exchangeProperty.decision.dev-focus.result}")
                 .end()
                 .end()
@@ -141,26 +145,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .choice()
                     .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
                             AgentRun.class).missionId()))
-                        .to("direct:dev-focus-secondary")
+                        .to("direct:dev-focus-wait")
                     .otherwise()
                         .setProperty("decision.application-developer-mission-complete.result", constant("yes"))
                 .end();
-
-        from("direct:dev-focus-secondary")
-                .routeId("dev-focus-secondary")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Before yielding, consider work independent of the blocker.
-                        - review: an open authored API head still needs your independent review.
-                        - refresh: a specific assignment or PR may have changed.
-                        - reconcile: merged work or changed review feedback needs verification.
-                        - implementation: a different ready assignment or an unfinished local test or
-                          refactoring on an active ticket can advance without the pending dependency.
-                        - investigate: a concrete engineering question would unblock design or a test.
-                        - wait: no productive work. Name the external change needed. Do not repeat a check.
-                        """))
-                .to("tack:decide?id=dev-capacity&lane=low-pass&choices=review,refresh,reconcile,implementation,investigate,wait")
-                .setHeader(TackHeaders.DECISION, body())
-                .toD("direct:dev-focus-${exchangeProperty.decision.dev-capacity.result}");
 
         from("direct:dev-focus-investigate")
                 .routeId("dev-focus-investigate")
@@ -178,14 +166,17 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-wait")
                 .routeId("dev-focus-wait")
                 .delay(30000)
+                .to("direct:dev-refresh");
+
+        from("direct:dev-refresh")
+                .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check your assigned queue by project and assigneeId, including in-review.
-                        Check for open specification PRs in known API repos. Return the first
-                        assignment or review with its exact locator. If neither, check the latest
-                        team questions for an unexplained user failure. Give the interaction,
-                        actual result, affected Component and any verified diagnosis. Leave priority,
-                        ownership and investigation to the next activity. Skip ticket speculation,
-                        merged history and deployment forecasts. Name any missing project or repo.
+                        Read the current Epic comments first. A new Architect review request
+                        without your verdict for that exact head takes precedence. Report the
+                        repository, PR number, SHA and Epic for immediate review. A missing
+                        Component or assignment is irrelevant to contract review. Otherwise
+                        check your assigned queue once and return the actionable ticket or
+                        pending dependency. Leave design, investigation and chat to other acts.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
 
@@ -204,8 +195,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the Architect's review request on the Epic first. Look up the open API
-                        PR by owner and repo. Discard System wiring PRs, even if named in your handoff.
+                        Read list_task_comments on the Epic for the latest Architect request.
+                        Look up the open API PR by owner and repo. Discard System wiring PRs, even if named in your handoff.
                         Return owner/repo, number, head and Epic ID for an outstanding review immediately.
                         Leave the diff, full file and verdict to review. A verdict on this head stands.
                         Otherwise resolve your project and whoami once, then list assigned work including
@@ -241,9 +232,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-implementation-focus")
                 .routeId("dev-implementation-focus")
                 .to("direct:dev-work-selection")
-                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
-                    .to("direct:dev-implementation-loop")
-                    .to("direct:dev-work-closeout-no-source")
+                .choice()
+                    .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                        .to("direct:dev-implementation-loop")
+                        .to("direct:dev-work-closeout-no-source")
+                    .otherwise()
+                        .to("direct:dev-refresh")
                 .end();
 
         from("direct:example-software-team-application-developer-work-selection")

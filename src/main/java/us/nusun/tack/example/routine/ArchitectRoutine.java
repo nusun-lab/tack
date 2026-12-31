@@ -842,10 +842,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-wait")
                 .delay(45000)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        First resume any pending publication in publication focus. For a contract under review,
-                        read its current PR head and list_task_comments on its Epic for DEV's verdict.
-                        Return matching approval for integration immediately. Otherwise
-                        check open PRs in the known System, contract and Component repositories.
+                        Return a pending publication for publication focus. For a pending
+                        independent review check the Epic comments only, then stop. Approval
+                        goes to integration for a fresh head check. A missing verdict goes to
+                        feedback. Never poll SCM status or wait for CI on an unmerged API.
+                        Otherwise check open PRs in the known System and Component repositories.
                         Include documentation and tests. Stop at the first reviewable change.
                         Return owner, repo, number and title. Leave disposition to integration.
                         On a held contract compare only the current head and Developer verdict.
@@ -856,6 +857,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         reconciliation. For outstanding provisioning return the pending task, wiring
                         or publication reference. Skip deployment history and unchanged chat.
                         """))
-                .to("tack:act?id=architect-refresh&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
     }
 }

@@ -81,7 +81,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Keep the team available through PO investment review. A new Epic reuses the team.
                             Never restart a completed PO solely because all work was accepted.
                             After staffing, prioritize a milestone over waiting for every material new outcome.
-                            If two owners are waiting on each other, choose guidance and break the cycle now.
+                            A prerequisite being built is normal. Give guidance only for a verified
+                            cycle or dispute. Never introduce new gates. Implementation PRs precede
+                            their deployed evidence. That evidence is needed for acceptance.
                             - staffing (when offered): replace a failed owner, recover declined admission
                               or reactivate a completed role for new work.
                             - milestone: after staffing, set one clear direction in the mission channel.
@@ -188,8 +190,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
                         With no teammates start the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
-                        Include EVERY ready specialist in this same list. An authored contract PR
-                        needs DEV for independent review. A System PR adding an API is wiring only.
+                        Staff QA and DEV independently. A planned backlog, empty API draft or
+                        System wiring PR leaves DEV deferred. For DEV require an actual authored
+                        API PR for review or an actionable assignment in a real Component.
+                        If only QA is ready, start QA alone.
                         Never pass a System PR as review context. An existing
                         Component with an executable assignment also needs DEV. An Epic with scenarios
                         plus a System repo needs QA. Neither requires Story assignment or the other
