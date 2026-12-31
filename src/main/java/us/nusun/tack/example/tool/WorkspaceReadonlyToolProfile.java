@@ -54,7 +54,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 developerHub.addNamedCatalogRead(ToolProfile.builder(SYSTEM_ID)).build(),
                 ToolProfile.builder(REVIEW_REQUEST_ID)
                         .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks", "list_task_comments")
+                        .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks",
+                                "get_task_relations", "list_task_comments")
                         .promptGuidance(KaneoWorkGuidance.PROJECT).build(),
                 ToolProfile.builder(VERDICT_ID)
                         .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),

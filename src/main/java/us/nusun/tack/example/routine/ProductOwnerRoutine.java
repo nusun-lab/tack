@@ -84,7 +84,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
-                            - coordination: share a new decision or resolve a specific ownership gap.
+                            - coordination: share a new product decision. PM handles Story assignment.
                               Leave failure reports to experience and filed Defects to triage.
                             - experience: verify the implementation handoff and try the new slice.
                               Recheck a pending PR here after waiting. This activity can find its URL.
@@ -114,19 +114,17 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-refresh")
                 .routeId("po-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        If the project ID is missing, search for the Mission ID and return its match.
-                        Check the project queue once. Report the first change that needs you.
-                        For a to-do Epic, any assigned implementation Story triggers refine-epic now.
-                        Return the Epic and Story IDs. Either engineer can start first.
-                        For an active Epic use get_task_relations for the child statuses.
-                        Surface a new Defect, pending decision or passing Final. For a changed
-                        user-facing Story in review or done give its ID and interaction.
-                        Leave comments, PR lookup and rollout checks to experience. Recheck a
-                        pending delivery there even if the Story status has not changed.
-                        For an unchanged queue report the dependency and stop. Do not reread
-                        the Epic history or sweep comments across Stories.
+                        What changed for the user? Read get_task_relations once on the current Epic.
+                        It includes child status and assignee. Use project-scoped list_tasks for a
+                        missing Epic or new Defects. Check the Epic itself for new product questions.
+                        Leave child comments to the activity handling that ticket.
+                        Report the first actionable change with its IDs: a question, a Defect,
+                        the first assigned Story on a to-do Epic, or Final ready to assess.
+                        For user-facing work in review or done, name the interaction for experience,
+                        including a pending release worth rechecking. Otherwise give the dependency
+                        and stop. Planned Stories awaiting provisioning are normal.
                         """))
-                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+                .to("tack:act?id=po-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
