@@ -581,8 +581,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-implementation")
                 .routeId("architect-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use your authenticated Kaneo user ID to list assigned in-progress and to-do tasks. Prioritize
-                        actionable Defects before Stories, and in-progress before to-do within each kind. Skip in-review,
+                        Before committing to an edit cycle, check the project's in-review queue once.
+                        A teammate may have handed off a change during your last review. For a new
+                        implementation handoff, confirm the open PR and head in its base repository.
+                        Return that review target first, leaving the diff and merge to integration.
+                        Skip unchanged holds and closed PRs. Otherwise use your authenticated Kaneo
+                        ID to select assigned work. Prioritize actionable Defects before Stories and
+                        in-progress before to-do within each kind. Skip in-review,
                         integration-only waits and Defects awaiting QA. Read the selected task and parent Epic. Report the ticket
                         and title with the parent outcome, concrete criteria, repository and validation target. Verify labels and
                         done incoming prerequisites. Claim one eligible architecture task with the dedicated status tool.
@@ -592,12 +597,18 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose implementation for a valid assigned in-progress ticket with a known
+                        Choose integration first for a newly handed-off open implementation PR.
+                        Give the repository, number and head. Otherwise choose implementation
+                        for a valid assigned in-progress ticket with a known
                         repository and a required file change. Choose investigation if verified findings
                         alone satisfy the selected task. Choose none for missing scope or ownership.
                         """))
-                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
-                .filter(exchangeProperty("decision.architect-work-kind.result").isNotEqualTo("none"))
+                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=integration,investigation,implementation,none")
+                .filter(exchangeProperty("decision.architect-work-kind.result").isEqualTo("integration"))
+                    .setHeader(TackHeaders.DECISION, body())
+                    .to("direct:architect-review")
+                .end()
+                .filter(exchangeProperty("decision.architect-work-kind.result").in("investigation", "implementation"))
                     // This assignment may stop before packaging or be an investigation.
                     .removeProperty("act.architect-package.outcome")
                     .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
