@@ -80,9 +80,12 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
 
     private ToolProfile provisioning(String id) {
         var profile = PROVIDER.equals(id)
-                ? observations.addResourceReads(addNamedCatalogRead(ToolProfile.builder(id)))
+                ? observations.addResourceGet(addNamedCatalogRead(ToolProfile.builder(id)))
                         .mcpServer(scm.definition()).allowTools(scm.id(), scm.pullRequestReads())
-                        .promptGuidance(PUBLICATION_READS)
+                        .promptGuidance("""
+                                Copy namespace and clone TaskRun name from publication. Use resources_get
+                                with both values to verify the pin. Return missing evidence to publication.
+                                """)
                 : delivery(id);
         return profile.allowTools(SERVER, TEMPLATE_METADATA, EXECUTE_TEMPLATE)
                 .rejectToolArguments(SERVER, EXECUTE_TEMPLATE, args -> templateRejection(id, args))

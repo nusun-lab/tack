@@ -135,7 +135,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                            Choose feedback to recheck a pending verdict when independent work is exhausted.
                            Change it for REQUEST CHANGES or a real contract defect. For a missing verdict
                            continue independent work. APPROVE on this head enables integration of API then wiring.
-                        3. Merged API wiring with no verified Registry pin requires publication now.
+                        3. For a missing pin, development namespace or clone TaskRun name after API
+                           wiring merged, choose publication before another provisioning attempt.
                            Triggered is pending. Publication supplies cluster and Registry access.
                         4. With verified pins choose provider to scaffold the missing Component. It supplies
                            Scaffolder access. Continue with the next dependency-ready Component after wiring.
@@ -325,8 +326,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-task")
                 .routeId("architect-focus-task")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check the latest submission even when interrupted. If its UUID is missing,
-                        inspect existing repository and wiring before considering a retry. Never repeat
+                        Check only the intended submission, even after interruption. A task for
+                        another Component cannot establish its outcome. If no UUID was returned,
+                        check for its repository and wiring, then report the exact missing prerequisite. Never repeat
                         creation for an existing repo. Report unresolved evidence without guessing.
                         Resolve one submitted task using get-scaffolder-task-logs. Copy the UUID from the verified
                         execute-template taskId. A bracketed reference number is a local index. Never send it
@@ -497,8 +499,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Use the platform Apicurio Route (from TechDocs or pipeline) with curl -fsS on
                         /apis/registry/v3/groups/{group}/artifacts/{artifact}/versions/{clone COMMIT}/content. Compare
                         bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
-                        Return each exact API ref, repository, PR, clone COMMIT, published version and comparison
-                        together. For each missing backend list OWN and consumed pins separately. Stop there.
+                        Include the verified development namespace and clone TaskRun name in the summary
+                        alongside each API ref, repository, PR, clone COMMIT, published version and
+                        comparison. Separate provided and consumed pins for each Component. Stop there.
                         """))
                 .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
                 .setHeader(TackHeaders.PROMPT, simple("""
@@ -519,7 +522,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and wiring or the failed step and changed prerequisite.
                         """))
                 .to("tack:thought-enter?name=architect-component&maxTokens=850")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Last publication check: ${exchangeProperty.act.architect-publication.summary}
+                        Use this only for the matching API and System. Keep the verified namespace
+                        and clone TaskRun together for the next Component consuming this API.
                         Submit ONE missing native Component with published contracts. Start with a
                         standalone provider when absent. Then serve the next planned boundary,
                         including independent consumers. Reuse the verified publication receipts.
@@ -534,8 +540,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         A client-only Component sets implementsApi=false and omits both top-level API fields.
                         In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
-                        Immediately before submission read the successful publication clone TaskRun (tekton.dev/v1)
-                        for each API in the development namespace. Copy its full COMMIT directly from results.
+                        Before submission read each successful clone with resources_get, apiVersion
+                        tekton.dev/v1, kind TaskRun, namespace and name. Without both locators
+                        or on a denied read, stop and request a fresh publication check before
+                        submitting. Copy COMMIT directly from results.
                         A teammate message or remembered SHA may have a transcription error. If a version failed
                         retrieval, compare it to the actual result before retrying. Leave consumedApis empty
                         when there are no dependencies.
@@ -824,15 +832,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-check-coverage")
                 .routeId("architect-check-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one scoped list_tasks for this Epic's implementation Stories. Match
-                        the first planned journey to the known wired Components. For a gap
-                        read just that Story and its comments for the proposed boundary.
-                        Which user action still lacks a repository? Return
-                        the missing Component, ticket and its required API pins, or identify
-                        the existing owner PM should use. Also report your open assignments,
-                        including unclaimed to-do. Leave PR review and design to their own activities.
+                        Use one list_tasks on the current project. Match the first planned journey
+                        to the known wired Components. For the first uncovered action return its
+                        ticket, proposed boundary and API dependencies, or identify the existing
+                        owner PM should use. Include your open assignments, even unclaimed to-do.
+                        Treat proposed names as intent. Provisioning will verify them in the catalog.
                         """))
-                .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+                .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
 
         from("direct:architect-focus-secondary")
                 .routeId("architect-focus-secondary")
