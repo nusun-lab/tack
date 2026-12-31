@@ -495,7 +495,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
 
         from("direct:qa-verification-pass")
                 .routeId("qa-verification-pass")
-                .to("tack:act?id=qa-verify-coverage&lane=low-pass&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_VERIFY_ID);
+                .to("tack:act?id=qa-verify-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_VERIFY_ID);
 
         from("direct:qa-submit-coverage")
                 .routeId("qa-submit-coverage")
