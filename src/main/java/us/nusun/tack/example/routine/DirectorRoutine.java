@@ -146,8 +146,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-team-update")
                 .routeId("director-team-update")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use get_channel_messages directly with the verified private channel ID.
-                        Skip team discovery. Without that ID use the current Epic only.
+                        Read one page of get_channel_messages (per_page=5) with the verified
+                        private channel ID. If unavailable check the current Epic only.
                         Report one new escalation, achievement, product decision or acceptance.
                         On no change stop. Retain the channel and last recognition. Leave engineering
                         handoffs to their owners.
@@ -259,17 +259,15 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-focus-milestone")
                 .routeId("director-focus-milestone")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Use only the verified private mission channel. Check recent messages for duplication.
-                        At kickoff explain the user outcome and priority. At a verified milestone such as
-                        a reviewed contract in use, a working journey or PO acceptance, recognize specific
-                        contributions and explain their impact. Evaluate the proposed next investment.
-                        Set one user-centered priority or explain why the team can rest. Give credit by name.
-                        Keep it short. Never infer acceptance
-                        from passing checks. If nothing changed or the channel is absent, skip the post.
-                        Retain the last milestone for deduplication.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Selected occasion: ${body.reason}
+                        Use the last team update and verified private channel. If missing, unchanged
+                        or already recognized, return NOOP. No roster or channel discovery here.
+                        At kickoff explain the user outcome. Later credit the contributors by name,
+                        explain what now works and give one user-centered priority or reason to rest.
+                        Only PO can confirm acceptance. Post once and retain the milestone.
                         """))
-                .to("tack:act?id=director-milestone&lane=low-pass&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.ID);
 
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")
