@@ -49,6 +49,9 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
     private String checkStory(String arguments, String field) {
         try {
             var request = mapper.readTree(arguments);
+            if ("title".equals(field) && (request == null || !"planned".equals(request.path("status").asText()))) {
+                return "Create the Story with status=planned. Promote it in delivery flow after assigning its owner.";
+            }
             String value = request == null ? "" : request.path(field).asText().strip();
             if ("name".equals(field) ? "story".equals(value)
                     : !value.matches("(?is)^(epic|test|defect)\\s*[:–—-].*")) {
