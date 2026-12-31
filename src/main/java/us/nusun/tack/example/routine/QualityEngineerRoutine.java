@@ -170,7 +170,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Carry one actionable Test and the next case into selection.
                         """))
                 .to("tack:act?id=qa-test-planning&toolProfile=" + QualityManagementToolProfile.PLANNING)
-                .to("direct:qa-after-planning");
+                .removeProperty("decision.qa-plan-next.result")
+                .choice()
+                    // A new test plan is enough to start authoring. The foundation
+                    // check verifies an open assessment before touching the suite.
+                    .when(and(exchangeProperty("act.qa-test-planning.outcome").isEqualTo("SUCCEEDED"),
+                            exchangeProperty("act.qa-test-planning.durableProgress").isEqualTo(true)))
+                        .to("direct:qa-focus-foundation")
+                    .otherwise()
+                        .to("direct:qa-after-planning")
+                .end();
 
         from("direct:qa-after-planning")
                 .routeId("qa-after-planning")
@@ -222,8 +231,10 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-foundation")
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Confirm the selected assessment by ID. If done or only Final remains,
-                        return NOOP. List the System's open PRs once. Ignore wiring and other
+                        Confirm an open assessment on this Epic by ID. If absent, done or only
+                        Final remains, return NOOP. The Epic and System are enough to write the
+                        first scenario. Only live execution needs a deployed implementation.
+                        List the System's open PRs once. Ignore wiring and other
                         authors. If your PR is open and only review is pending, return NOOP.
                         Carry requested changes forward from the Test or review handoff.
                         Leave review lookup to test-review and unpublished work to the checkout.
@@ -708,7 +719,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         What can you finish independently of the next deployment?
                         - defect-retest: an actual fix merged, even during other work.
                         - test-review: an executed assessment needs closure or a PR needs disposition.
-                        - foundation: an assertion or fixture needs repair, or a useful check
+                        - foundation: a to-do assessment needs its first executable scenario,
+                          even before Story assignment. Also use it when a fixture needs repair or a check
                           exists only in your sandbox or by hand. You can push it and open a System PR here.
                           A probe script outside the System is unfinished coverage. Turn the first
                           observed browser failure into a repeatable black-box regression now,
