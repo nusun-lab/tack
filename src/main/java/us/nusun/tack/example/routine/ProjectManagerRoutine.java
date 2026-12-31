@@ -281,8 +281,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         System by name with verbose=true once. List its hasPart Component refs.
                         If none exist, report provisioning pending and stop immediately. An
                         API entity cannot receive implementation. A client can consume an API
-                        without providing one. For an available Component return its name,
-                        System, provided or consumed APIs and annotated repository URL.
+                        without providing one. Check the boundary that can free an idle engineer
+                        first. Include an independent consumer alongside a busy provider. For each
+                        target return its name, System, API relationship and annotated repository URL.
                         Leave assignment, source verification and project reads to flow.
                         """))
                 .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
@@ -291,10 +292,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO sets priorities. You own decomposition and assignments. Separate
                         provider and client Stories can share a goal without duplicating work.
                         For assign, identify the first ready responsibility and likely owner.
-                        Either DEV or ARCH can implement either side. Choose the free engineer.
-                        Choose assign for a candidate Component with unserved work or an independent
-                        technical investigation. A client with its published contract can start
-                        against a fixture. Use assign to verify a remembered merge dependency
+                        Either engineer can implement either side. Prefer a free engineer on
+                        an untouched Component. A client can start from the contract and a fixture.
+                        Two operations that both change the same data need a shared implementation
+                        first. Queue the dependent work for that owner. Assign an independent
+                        investigation if useful. Use assign to verify a remembered merge dependency
                         in SCM before deferring. Choose provision when only a missing Component
                         could advance the next Story, including a System with only an API.
                         Otherwise defer for the unresolved prerequisite.
