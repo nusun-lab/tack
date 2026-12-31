@@ -360,8 +360,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate ONE target API in this mission's activated System before authoring.
                         Map each API to the service that owns it. A client-only Component needs no draft.
-                        Prefer a cohesive first service. Use a short unique lowercase API name and keep
-                        the combined service and namespace webhook DNS label within 63 characters.
+                        Prefer a cohesive first service. Check the proposed lowercase apiId as kind API
+                        before submission. Keep the service and namespace webhook DNS label within 63 characters.
                         Check open authored PRs before inspecting the default branch. For an open PR
                         report its head and review status. A placeholder on main is expected until merge.
                         Verify the API's catalog descriptor with get_file_contents on the generated repository.
