@@ -80,15 +80,14 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Choose exactly one highest-value Director focus. Acceptance ends a milestone.
                             Keep the team available through PO investment review. A new Epic reuses the team.
                             Never restart a completed PO solely because all work was accepted.
-                            After staffing, prioritize a milestone over waiting for every material new outcome.
-                            A prerequisite being built is normal. Give guidance only for a verified
-                            cycle or dispute. Never introduce new gates. Implementation PRs precede
-                            their deployed evidence. That evidence is needed for acceptance.
+                            Use the latest observation. If it adds nothing to the last update,
+                            wait unless a staffing gap or unresolved leadership decision needs you.
+                            A prerequisite being built is normal. Do not chase routine handoffs.
+                            Never add gates. Implementation PRs precede deployed acceptance evidence.
                             - staffing (when offered): replace a failed owner, recover declined admission
                               or reactivate a completed role for new work.
-                            - milestone: after staffing, set one clear direction in the mission channel.
-                              Later recognize a concrete new achievement once, credit its owners and set
-                              the next outcome. Skip unchanged progress. Staffing outranks celebration.
+                            - milestone: set direction once at kickoff. Later name the new achievement
+                              and who earned credit. An unfinished task or reminder is not a milestone.
                             - direction: an emerging capability or changed plan exposes a risk to the
                               mission's purpose, an underserved audience or an unresolved tradeoff.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
@@ -139,9 +138,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("director-select-focus")
                 .choice()
                     .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
-                        .to("tack:decide?id=director-focus&lane=low-pass&choices=guidance,milestone,direction,complete,wait")
+                        .to("tack:decide?id=director-focus&choices=guidance,milestone,direction,complete,wait")
                     .otherwise()
-                        .to("tack:decide?id=director-focus&lane=low-pass&choices=staffing,guidance,milestone,direction,complete,wait")
+                        .to("tack:decide?id=director-focus&choices=staffing,guidance,milestone,direction,complete,wait")
                 .end();
 
         from("direct:director-team-update")
