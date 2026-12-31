@@ -34,13 +34,11 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
                         .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
                                 "get_task_relations", "list_task_comments", "list_tasks", "update_task_status")
                         .mcpServer(scm.definition())
-                        .allowTools(scm.id(), "list_pull_requests", "pull_request_read")
+                        .allowTool(scm.id(), "list_pull_requests")
                         .promptGuidance(KaneoWorkGuidance.TASKS + """
                                 Resolve the exact source URL from the System catalog entity by name with
                                 verbose=true if the owner/repo is unknown or rejected. Never guess paths.
-                                List open PRs in the System base repository once. For a match read
-                                the PR by number. An empty open list settles the review check.
-                                Looking up local branches remotely cannot confirm unpublished work.
+                                An empty open PR list settles the review check. Never guess a branch.
                                 """)
                         .build(),
                 tasks(ID).mcpServer(scm.definition())

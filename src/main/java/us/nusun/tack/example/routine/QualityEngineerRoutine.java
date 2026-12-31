@@ -223,14 +223,16 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                 .routeId("qa-focus-foundation")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Confirm the selected assessment by ID. If done or only Final remains,
-                        return NOOP. Check for an open QA PR in the System. If only review
-                        is pending return NOOP. Carry requested changes on that PR forward.
+                        return NOOP. List the System's open PRs once. Ignore wiring and other
+                        authors. If your PR is open and only review is pending, return NOOP.
+                        Carry requested changes forward from the Test or review handoff.
+                        Leave review lookup to test-review and unpublished work to the checkout.
                         Claim your to-do assessment once. For an in-progress assessment return
                         SUCCEEDED with the Test ID, System, known branch or PR, contract locator
                         and one case to check. An unpublished branch is normal. The next step
                         inspects the actual checkout, including any uncommitted changes.
                         """))
-                .to("tack:act?id=qa-foundation-context&lane=low-pass&toolProfile=" + QualityManagementToolProfile.CLAIM)
+                .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.CLAIM)
                 .filter(exchangeProperty("act.qa-foundation-context.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:qa-author-coverage")
                 .end();
