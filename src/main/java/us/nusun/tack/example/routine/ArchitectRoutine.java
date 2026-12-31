@@ -700,7 +700,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
                 .to("direct:architect-integration")
-                .to("tack:thought-exit?name=architect-integration-focus");
+                .to("tack:thought-exit?name=architect-integration-focus")
+                .filter(exchangeProperty("decision.architect-merge-followup.result").isEqualTo("other"))
+                    .to("direct:architect-check-queue")
+                .end();
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
@@ -833,13 +836,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-secondary")
                 .routeId("architect-focus-secondary")
-                .filter(exchangeProperty("act.architect-provider.outcome").isNotNull())
-                    .to("direct:architect-check-coverage")
-                .end()
-                .to("direct:architect-consider-work");
-
-        from("direct:architect-consider-work")
-                .routeId("architect-consider-work")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
                         A newly eligible review takes precedence over secondary work. Check your
                         merged assignments before beginning a new edit or handbook work.
@@ -873,10 +869,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         independent review check the Epic once. A matching approval enables
                         integration and requested changes need author. While pending look for
                         independent PRs. Never wait for CI on an unmerged API.
-                        Check open PRs in known Component repositories first, then System docs
-                        and tests. Stop at the first reviewable change. Keep your own checkout
-                        intact across reviews. Resume an interrupted edit when the queue clears.
-                        Return owner, repo, number and title. Leave disposition to integration.
+                        List open PRs in the active Component repositories first. A System
+                        review only covers that repository. Then check System docs and tests.
+                        Stop at the first reviewable change. Return owner, repo, number and title
+                        for integration. Preserve your checkout and resume when the queue clears.
                         Otherwise check your assigned queue. For a merged Story check the latest
                         feedback on that ticket. Compare the user criterion with actual behavior.
                         Separate test automation. A new user failure may contradict

@@ -126,7 +126,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-implementation-focus&maxTokens=750")
                 .to("direct:dev-implementation-focus")
                 .to("tack:thought-exit?name=dev-implementation-focus")
-                .to("direct:dev-check-handoffs");
+                .filter(exchangeProperty("act.dev-package.outcome").isNotNull())
+                    .removeProperty("act.dev-package.outcome")
+                    .to("direct:dev-refresh")
+                .end();
 
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
@@ -176,19 +179,12 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         review by repository, PR and full SHA. If missing, return that request
                         immediately for review. A previous head's verdict cannot cover a new head.
                         Check the known API repo for new PRs, leaving inspection to review.
-                        Otherwise check your assignments once. For an in-review ticket list PRs
-                        in its repo. Return a changed or missing PR to reconcile for a live check.
-                        Skip unchanged handoffs and chat.
+                        Otherwise list your assignments by projectId and assigneeId across
+                        statuses. Pair any ready successor with the in-review ticket. Check open
+                        PRs in its repo. A changed or missing PR needs reconciliation. While it
+                        awaits review, advance independent work. Skip unchanged handoffs and chat.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
-
-        // Reconcile a fresh package once. Subsequent checks depend on observable assignment state.
-        from("direct:dev-check-handoffs")
-                .routeId("dev-check-handoffs")
-                .filter(exchangeProperty("act.dev-package.outcome").isNotNull())
-                    .removeProperty("act.dev-package.outcome")
-                    .to("direct:engineering-reconcile-assignment")
-                .end();
 
         from("direct:dev-focus-refresh")
                 .routeId("dev-focus-refresh")
