@@ -31,8 +31,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
             needs your review and merge even if it raises no architecture question.
             Unblock implementation before routine handbook reviews. Integrate eligible PRs promptly.
             A System PR adding an API waits for its authored
-            contract to merge. An API you authored waits for DEV's verdict on its head. A concrete outstanding
-            change request or required external approval can also justify other work.
+            contract to merge. While DEV reviews your API, integrate independent changes.
+            A request for changes on your current head needs your correction.
             QA owns all System test changes, including any listed on your Story.
             """;
 
@@ -134,8 +134,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                            Only a draft without an authored PR needs initial contract work.
                         2. Keep the reviewed head stable while awaiting DEV's independent Epic verdict.
                            Choose feedback to recheck a pending verdict when independent work is exhausted.
-                           Change it for REQUEST CHANGES or a real contract defect. For a missing verdict
-                           continue independent work. APPROVE on this head enables integration of API then wiring.
+                           Choose author for REQUEST CHANGES on the current head. While pending,
+                           review independent PRs. APPROVE enables integration of API then wiring.
                         3. After API wiring merges, use publication for a missing or disputed API pin
                            before provisioning a provider or consumer.
                            Triggered is pending. Publication supplies cluster and Registry access.
@@ -150,7 +150,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - task: reconcile a System or Component task by ID, including its generated wiring.
                         - feedback: recheck a pending Developer verdict on an authored API PR.
                         - refresh: a missing or contradicted repository map needs catalog discovery.
-                        - contract: create or recover an API draft, author it or address concrete feedback.
+                        - contract: locate or provision a missing API draft.
+                        - author: edit a verified API draft or correct an authored PR with concrete findings.
                           Use one API per service boundary. Group operations for the same responsibility.
                           Keep System API wiring pending until API merge.
                         - publication: after reviewed API and wiring merge, check build and Registry by clone commit.
@@ -181,13 +182,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
                         - secondary: check independent engineering work while awaiting external evidence.
                         For a new software delivery mission, platform work can start while PM sets up the project.
-                        If only the generated API draft exists, choose contract before publication or provider.
+                        Use author for a confirmed draft. Reserve contract for missing or uncertain targets.
                         When a pending GitOps change has just been checked, choose another useful focus or choose secondary.
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
                         """))
                 .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,feedback,publication,provider,repository-architecture,reconcile,integration,"
+                        + "platform,task,contract,author,feedback,publication,provider,repository-architecture,reconcile,integration,"
                         + "implementation,design,coordination,refresh,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
@@ -316,7 +317,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-draft&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.DRAFT)
                 .filter(exchangeProperty("act.architect-draft.outcome").isEqualTo("SUCCEEDED"))
-                    .to("direct:architect-author-contract")
+                    .to("direct:architect-focus-author")
                 .end();
 
         from("direct:architect-observe-submission")
@@ -390,16 +391,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .when(exchangeProperty("decision.architect-target.result").isEqualTo("observe"))
                         .to("direct:architect-observe-draft")
                     .when(exchangeProperty("decision.architect-target.result").isEqualTo("author"))
-                        .to("direct:architect-author-contract")
+                        .to("direct:architect-focus-author")
                 .end();
 
-        from("direct:architect-author-contract")
+        from("direct:architect-focus-author")
                 .routeId("architect-author-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work only on the verified API target and current product decisions.
-                        Check its open PRs. Never search other projects for examples. Start writing
-                        in the generated repository as soon as its target and scope are confirmed.
-                        Preserve a head awaiting review unless there is a concrete defect or change request.
+                        Recheck the API descriptor, branch and live PR head before editing.
+                        For a correction match the findings to that head and amend the same PR.
+                        Leave a changed head or a head still awaiting review untouched.
                         If the descriptor or ownership does not match,
                         return to contract discovery without writes. Read the product-ready Epic including identity,
                         authorization and state transitions before authoring. Raise any conflict with
@@ -436,13 +437,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         .to("tack:act?id=architect-contract&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
                     .otherwise()
                         .to("tack:act?id=architect-contract&toolProfile=" + DeveloperHubToolProfile.CONTRACT)
-                .end()
-                .to("direct:architect-after-contract");
-
-        from("direct:architect-after-contract")
-                .routeId("architect-after-contract")
-                .filter(exchangeProperty("act.architect-contract.outcome").isEqualTo("SUCCEEDED"))
-                    .to("direct:architect-focus-feedback")
                 .end();
 
         from("direct:architect-focus-feedback")
@@ -457,13 +451,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:act?id=architect-contract-feedback&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.VERDICT_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Latest check: ${exchangeProperty.act.architect-contract-feedback.summary}
-                        Integrate for explicit Developer APPROVE on the requested API head.
-                        Return to focus for contract changes or other work in every other case.
+                        On the requested API head choose integrate for Developer APPROVE,
+                        author for REQUEST CHANGES with concrete findings. Otherwise choose other.
                         """))
-                .to("tack:decide?id=architect-verdict&lane=low-pass&choices=integrate,other")
-                .filter(exchangeProperty("decision.architect-verdict.result").isEqualTo("integrate"))
-                    .setHeader(TackHeaders.DECISION, body())
-                    .to("direct:architect-focus-integration")
+                .to("tack:decide?id=architect-verdict&lane=low-pass&choices=integrate,author,other")
+                .choice()
+                    .when(exchangeProperty("decision.architect-verdict.result").isEqualTo("integrate"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:architect-focus-integration")
+                    .when(exchangeProperty("decision.architect-verdict.result").isEqualTo("author"))
+                        .to("direct:architect-focus-author")
                 .end();
 
         from("direct:architect-focus-publication")
@@ -879,14 +876,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-check-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Return a pending publication for publication focus. For a pending
-                        independent review check the Epic comments only, then stop. Approval
-                        goes to integration for a fresh head check. A missing verdict goes to
-                        feedback. Never poll SCM status or wait for CI on an unmerged API.
+                        independent review check the Epic once. A matching approval enables
+                        integration and requested changes need author. While pending look for
+                        independent PRs. Never wait for CI on an unmerged API.
                         Check open PRs in known Component repositories first, then System docs
                         and tests. Stop at the first reviewable change. Keep your own checkout
                         intact across reviews. Resume an interrupted edit when the queue clears.
                         Return owner, repo, number and title. Leave disposition to integration.
-                        On a held contract compare only the current head and Developer verdict.
                         Otherwise check your assigned queue. For a merged Story check the latest
                         feedback on that ticket. Compare the user criterion with actual behavior.
                         Separate test automation. A new user failure may contradict
