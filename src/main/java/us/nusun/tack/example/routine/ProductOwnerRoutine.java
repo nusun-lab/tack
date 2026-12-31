@@ -85,7 +85,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
                             - coordination: for a problem without a repair ticket ask QA once to verify
                               and file it. Also share a new product decision with its affected owner.
-                            - experience: try a new slice directly. You can discover its URL here.
+                            - experience: verify the implementation handoff and try the new slice.
+                              Recheck a pending PR here after waiting. This activity can find its URL.
                             - documentation: a verified user action or recovery path lacks a current System guide.
                             - acceptance: a passing Final verification, all required children done
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
@@ -117,16 +118,15 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         For a to-do Epic, any assigned implementation Story triggers refine-epic now.
                         Return the Epic and Story IDs. Either engineer can start first.
                         For an active Epic, surface a new Defect or unresolved product question.
-                        For the earliest untried interaction check the owning Story comments.
-                        If the release is unclear, list PRs once (state=all) in that Component
-                        repository. No matching PR means implementation is pending. Stop there.
-                        A merged implementation or release handoff calls for experience with
-                        the repo and real PR number. Leave Route verification to that activity.
+                        For the first untried interaction read the owning Story comments.
+                        An implementation handoff on an in-review or done Story calls for
+                        experience. Report the exact repository and PR from that comment.
+                        Experience checks for merge and deployment. A Test PR is independent.
                         For an unchanged queue check only the known pending question or channel.
                         Skip System PR sweeps, roster and workspace discovery. Return a short delta
                         or the exact dependency still pending. Recover a missing ID by name.
                         """))
-                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.PRODUCT_UPDATES_ID);
+                .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
         from("direct:po-focus-refine-epic")
                 .routeId("po-focus-refine-epic")
@@ -283,7 +283,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate one usable increment. Check the owning Story and release handoff.
-                        Verify the implementation PR by its actual number in the base repository.
+                        Copy the exact base repository from the engineering handoff in the
+                        Story comments. Preserve repeated names. If missing, stop without SCM
+                        guesses. Verify the implementation PR by its actual number there.
                         If unknown, list PRs once with state=all. No match means NOOP. Avoid
                         branch guesses and unrelated System or contract PRs. Resolve a missing
                         namespace from the Component and Domain descriptors using tool guidance.
