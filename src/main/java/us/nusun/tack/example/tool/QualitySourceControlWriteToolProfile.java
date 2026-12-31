@@ -41,6 +41,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             Execute actual product cases from the System's tests/ directory. The starter demo
             proves only the harness. For an interactive browser check use Playwright in the
             System checkout with separate contexts per user. Derive selectors from served HTML.
+            Check setup and cleanup before running shared tests. Only mutate fixtures owned
+            by this test. If unrelated records block a case, report the unmet precondition.
             Reuse the suite's requests and assertions. Add a probe only for an uncovered case.
             Before a race or repeated writes, check one positive control against the pinned
             operation. Compare the actual status, Content-Type header and JSON paths for that
@@ -95,10 +97,9 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .promptGuidance(BrowserGuidance.COVERAGE + """
                                 Follow the project's test script. In generated Cucumber projects use
                                 tests/ and install with npm ci only if dependencies are missing.
-                                npm test builds TypeScript and loads product bindings. For an existing
-                                tag run npm test -- --dry-run --tags '<tag>' && grep '<testcase ' reports/product.xml
-                                The console shows counts. Read scenario names from that run's JUnit
-                                report. Skipped is expected. A dry run executes no product assertions.
+                                npm test -- --dry-run --tags '<existing tag>' builds TypeScript and
+                                checks product bindings. Use the exit code and console counts.
+                                Skipped is expected. A dry run executes no product assertions.
                                 """)
                         .build(),
                 testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
