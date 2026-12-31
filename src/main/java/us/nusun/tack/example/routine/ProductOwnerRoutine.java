@@ -142,11 +142,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         before implementation. Once an implementation Story is assigned in
                         to-do, in-progress, in-review or done, use update_task_status on the
                         parent Epic to move it from to-do to in-progress and verify with get_task.
-                        For activation alone stop after that transition. Otherwise identify
-                        the new question, contract change or observed behavior that changes a decision.
-                        Without one return NOOP. Preserve settled criteria. Put material
-                        decisions from chat into Kaneo so they survive the conversation. Recheck what a user
-                        can do when something goes wrong. Do not invent progress or repeat earlier comments.
+                        For activation alone stop after that transition. Otherwise address the new
+                        question or observed gap. Decide which user outcome is required now from
+                        the mission and the Epic. You own that decision even if the implementation
+                        boundary is unsettled. Record the decision once where the team can use it.
                         Preserve the ranked outlook and every required user outcome. Clarify
                         only the affected rule with a concrete example. Tell PM and QA
                         which Stories and Tests are affected. Leave the outlook to discovery.
@@ -239,8 +238,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         If only part of the journey works, update the outlook with what that part
                         proved and the remaining question. A planned fix is not a future opportunity.
                         Who would still need a workaround after this Epic? Walk their next visit,
-                        mistake or handoff. Compare two ways to remove the friction, including
-                        simplifying a step. Pick the better outcome and explain the tradeoff.
+                        mistake or handoff. Compare possible user journeys including a simpler
+                        step. Explain your preference. Leave code placement and deployment to ARCH.
                         Read the Epic. If the outlook is missing, use update_task to include the first
                         hypothesis now, even before live evidence. Keep the existing promise verbatim.
                         Separate a better outcome beyond this Epic from a fix for a current issue.
@@ -318,9 +317,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         inspection or diagnosis. For an API product use its documented public calls.
                         Stay within the verified interaction. If you reach a starter, an unfinished
                         operation or an unexpected revision, stop and recheck the release later.
-                        A failure of delivered behavior warrants a reproduction on the owning
-                        Story with release, URL, interaction, expectation and result. Ask QA to
-                        confirm it independently. Skip other pending scope.
+                        If a promised interaction is missing, decide whether existing planned
+                        work covers it. Leave covered work with its owner. Name any gap in the
+                        current Epic. A technical probe alone cannot prove a user journey.
+                        For a failure in delivered behavior record the release, interaction,
+                        expectation and result on the owning Story for independent verification.
                         If successful, test the leading assumption from the outlook. Try a
                         return visit, interruption, mistake or second user's perspective.
                         Describe what you actually tried, what the person sees, the cost of
@@ -343,6 +344,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         a failure nor a reason to discard what you learned from a working interaction.
                         - ticket: product issue with an identified Defect number or ID. Include that ticket
                           even when already described as triaged, prioritized, routed or addressed.
+                        - gap: a required user step has no delivery owner or was treated as optional.
+                          Identify the current commitment to clarify with PM, even if the API works.
                         - report: a demonstrated failure of delivered behavior without a Defect.
                         - learn: a real attempt now lets you test or refine the leading hypothesis.
                           Include the observed user effort and what would still be hard after all
@@ -350,8 +353,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         - guide: usable behavior to document without new product insight.
                         - none: no observation.
                         """))
-                .to("tack:decide?id=po-visit-next&choices=ticket,report,learn,guide,none")
+                .to("tack:decide?id=po-visit-next&choices=ticket,gap,report,learn,guide,none")
                 .choice()
+                    .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("gap"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:po-focus-refine-epic")
+                        .to("direct:po-product-awareness")
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("ticket"))
                         .setHeader(TackHeaders.DECISION, body())
                         .to("direct:po-focus-triage-ticket")
