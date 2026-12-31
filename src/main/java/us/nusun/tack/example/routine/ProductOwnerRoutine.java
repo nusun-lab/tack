@@ -79,7 +79,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - project-setup: the mission project was just confirmed absent.
                             - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
                             - refine-epic: a new decision changes scope, ownership or priority, or
-                              the first assigned Story requires moving its Epic from to-do to in-progress.
+                              the first assigned implementation Story starts its Epic. A QA Test is independent.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
@@ -138,7 +138,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the selected Epic. To-do means ready. Once a Story is assigned in
+                        Read the Epic. To-do means ready. Check the child label. A QA Test can start
+                        before implementation. Once an implementation Story is assigned in
                         to-do, in-progress, in-review or done, use update_task_status on the
                         parent Epic to move it from to-do to in-progress and verify with get_task.
                         For activation alone stop after that transition. Otherwise identify
@@ -436,7 +437,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-product-awareness")
                 .routeId("po-product-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the current-mission shared channel. At an investment decision tell Director and PM why to proceed or rest.
+                        Use the current-mission shared channel. Give PM the journey, priority and
+                        product decision. Leave Story boundaries, staffing and sequencing to PM.
+                        Service and UI work can deliver the same outcome in parallel. Planned
+                        Stories pending provisioning need no escalation.
+                        At an investment decision tell Director and PM why to proceed or rest.
                         For a newly recorded walkthrough failure, point QA to the Epic and ask for
                         early reproduction. Skip unchanged findings or a rollout still in progress.
                         Relay product decisions only from the Epic. If a new question changes behavior,

@@ -286,6 +286,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
+                        PO sets priorities. You own decomposition and assignments. Separate
+                        provider and client Stories can share a goal without duplicating work.
+                        For assign, identify the first ready responsibility and likely owner.
                         Choose assign for a candidate Component with unserved work or an independent
                         technical investigation. A client with its published contract can start
                         against a fixture. Use assign to verify a remembered merge dependency
@@ -296,6 +299,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
                 .choice()
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("assign"))
+                        .setHeader(TackHeaders.DECISION, body())
                         .to("direct:pm-flow")
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
                         .delay(30000).endChoice()
@@ -306,61 +310,27 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
-                        Read the current Epic's child relations for Story IDs and states. Choose one
-                        ready Story for the first useful journey. Serve a free engineer first.
-                        Check a consumer or independent service before a second provider assignment.
-                        A consumer with a published contract and its own checkout can start
-                        against a fixture. The running provider gates live checks. If another PR
-                        truly blocks coding, refresh it in the exact base repo and name what
-                        is missing from the contract or checkout.
-                        For behavior, verify kind Component, System and matching providesApis or
-                        consumesApis in catalog-info.yaml on main in its annotated repo. Stop
-                        before assignment if the target is absent or wrong. Leave provisioning to
-                        ARCH. Resolve one queue gap. Skip a board-wide audit.
-                        Promote only a planned Story. Leave Defect status to its owners. If a rejected
-                        Defect reappears in the queue, refer it to PO triage once. Moving it to to-do
-                        invites another engineer to claim it. A closed PR cannot reverse a disposition.
-                        Aim for one ready successor for each busy engineer. Keep changes
-                        to the same routes, models or state with their active owner. If only a
-                        dependent edit remains, leave it planned. In-review work frees coding
-                        capacity. An engineer still owns
-                        release checks. Rebalance an unclaimed to-do if it would unblock an
-                        idle engineer. Recheck status before reassigning and notify both once.
-                        After assignment verify the owner and to-do status.
-                        An engineer may already have claimed it. Never move claimed work back to to-do.
-                        Never claim or close another role's work, even with PASS evidence. Leave all Test edits
-                        and status changes to QA. If QA is executing the remaining Tests, wait. Report missing
-                        Story coverage for the planning activity. No extra tasks for platform prerequisites.
-                        The Product Owner creates and promotes product Epics. If a ready Epic is still planned, ask the PO
-                        to move that exact ticket to to-do. If no PO-owned Epic exists, request one through team coordination.
-                        Promote the existing planned Story to to-do once dependencies are met. Include the
-                        verified Component owner/repo on the ticket. Leave planned work unassigned until then.
-                        DEV and ARCH can each implement providers and consumers. Prefer DEV
-                        when ARCH has reviews pending, even if DEV owns a provider in review.
-                        Give ARCH independent work when DEV is busy. For an unclear boundary
-                        ask ARCH on the Story once. Recheck the catalog even without a reply.
-                        ARCH owns integration. Both engineers have writes during implementation.
-                        Require an actual failed write there before
-                        moving claimed work for lack of access. A read-only review is normal. The named
-                        engineer claims the work. A missing live owner is a staffing signal for Director.
-                        Do not wait for code, activation of the Epic, a DEV acknowledgment or a first PR.
-                        Correct a stale locator on the existing Story when the Architect's repository is verified. An existing
-                        to-do, in-progress, in-review or done Story covers its own scope. Keep unrelated planned
-                        work visible. The Architect handles contract and scaffolding through the platform directly.
-                        Never assign a manual bootstrap of an empty repo. For failed scaffolding retain the failed
-                        task and change needed. An unchanged wait needs no more comments. Verify relations before repairing
-                        a bad edge. Identify obsolete Stories and the reason for retirement in planning.
-                        Route merge, review, test and acceptance evidence to the lifecycle owner for reconciliation.
-                        The engineer or QA verifies the deployment. Once a merge handoff is recorded,
-                        missing deployment proof needs no PM action. Skip further SCM reads and comments
-                        about that revision. Return NOOP if nothing else changed.
-                        A merged Developer Story belongs to DEV for build verification and closure. A missing
-                        optional host review comment after merge requires no follow-up.
-                        A failed service package belongs to the implementation owner. Send the failed build
-                        to that Story for repair. Do not assign a deployment or image change to the Architect
-                        when no new image exists. Distinguish PR head SHA from merge commit in handoffs.
+                        Assign one ready implementation Story for the current journey. Use the Epic
+                        child relations and check the chosen ticket. Preserve separate provider and
+                        client ownership even if their acceptance examples overlap. Leave changed
+                        scope and duplicate analysis to planning.
+                        Check catalog-info.yaml on main in the annotated repository. Verify the
+                        Component, System and provided or consumed API. A client can code against
+                        a published contract with a fixture. If blocked on a PR, confirm its head,
+                        status and the exact missing prerequisite in the base repo. If provisioning
+                        is incomplete or an edit depends on unfinished changes, keep it planned.
+                        Serve a free engineer before adding a second assignment. DEV and ARCH
+                        can implement either side. Prefer DEV while ARCH has reviews. Keep changes
+                        to shared state with one owner. In-review frees coding capacity. Aim for
+                        one ready successor per busy engineer on independent work.
+                        Record the exact repo on the Story, promote to to-do, assign and read back.
+                        Rebalance only unclaimed to-do work and notify both once. Stop on a claim.
+                        Engineers own claims, implementation, build checks and closure. Never infer
+                        missing write access during read-only review. Leave Epic, Test and Defect
+                        changes to their owners. Stop after one assignment or report the precise
+                        unmet prerequisite. No repeated comments on unchanged waits.
                         """ + engineeringIdentities))
-                .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
+                .to("tack:act?id=pm-flow&lane=low-pass&toolProfile=" + DeliveryManagementToolProfile.ID);
 
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
