@@ -74,17 +74,18 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             even for an in-review Story. Use it before drafting instructions or adding
                             further hypotheses. Revisit a changed journey after a repair. A missing
                             link in chat cannot establish that the deployment is unavailable.
-                            An unfiled failure goes to coordination unless QA reproduction was already requested.
-                            If requested, choose experience, documentation or secondary.
-                            - project-setup: the mission project was just confirmed absent.
-                            - create-epic: the verified project has no matching Epic. Reuse a partially filed one.
+                            Planned behavior belongs to delivery. An unmerged change, pending
+                            rollout or missing walkthrough target needs no Defect. A missing
+                            commitment belongs on this Epic. Improvements beyond it stay in the
+                            outlook until explicit acceptance and an investment decision.
+                            - project-setup: retry initial setup only when the first Epic is missing.
                             - refine-epic: a new decision changes scope, ownership or priority, or
                               the first assigned implementation Story starts its Epic. A QA Test is independent.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
-                            - coordination: for a problem without a repair ticket ask QA once to verify
-                              and file it. Also share a new product decision with its affected owner.
+                            - coordination: share a new decision or resolve a specific ownership gap.
+                              Leave failure reports to experience and filed Defects to triage.
                             - experience: verify the implementation handoff and try the new slice.
                               Recheck a pending PR here after waiting. This activity can find its URL.
                             - documentation: a verified user action or recovery path lacks a current System guide.
@@ -95,10 +96,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               Check the dependency after waiting. Each focused activity can verify its own evidence.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
-                    .to("tack:decide?id=po-focus&choices=triage-ticket,acceptance,refine-epic,create-epic,"
+                    .to("tack:decide?id=po-focus&choices=triage-ticket,acceptance,refine-epic,"
                             + "project-setup,qa-feedback,viability,coordination,experience,documentation,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
-                            "refine-epic", "create-epic", "qa-feedback", "coordination", "triage-ticket"))
+                            "refine-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
@@ -117,14 +118,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Check the project queue once. Report the first change that needs you.
                         For a to-do Epic, any assigned implementation Story triggers refine-epic now.
                         Return the Epic and Story IDs. Either engineer can start first.
-                        For an active Epic, surface a new Defect or unresolved product question.
-                        For an in-review or done Story, check its comments for an engineer's
-                        implementation PR in the Component repository. Setup, wiring and Test
-                        PRs do not deliver behavior. For a browser journey follow the UI handoff.
-                        Report its exact repo and PR. Experience confirms merge and deployment.
-                        For an unchanged queue check only the known pending question or channel.
-                        Skip System PR sweeps, roster and workspace discovery. Return a short delta
-                        or the exact dependency still pending. Recover a missing ID by name.
+                        For an active Epic use get_task_relations for the child statuses.
+                        Surface a new Defect, pending decision or passing Final. For a changed
+                        user-facing Story in review or done give its ID and interaction.
+                        Leave comments, PR lookup and rollout checks to experience. Recheck a
+                        pending delivery there even if the Story status has not changed.
+                        For an unchanged queue report the dependency and stop. Do not reread
+                        the Epic history or sweep comments across Stories.
                         """))
                 .to("tack:act?id=po-orientation&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
@@ -174,7 +174,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .routeId("po-focus-create-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Reuse the verified Kaneo project or make one scoped project search using the current Mission ID.
-                        If absent, return setup pending for project-setup. You own the first Epic.
+                        If absent, return BLOCKED for project-setup. Only a verified first Epic
+                        is SUCCEEDED. Recover a partial creation before attempting another.
                         PM creates the project and decomposes your Epic into Stories afterwards.
                         Check the project for an existing Epic, including partially filed work. If found, return
                         its exact locator and current decision for refinement or acceptance. Keep prospective
@@ -190,7 +191,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Keep handbook and test evidence as acceptance responsibilities on this Epic. Name
                         the owners explicitly. PO writes the user guide, ARCH the maintainer guide, PM the
                         System index and QA the System tests. Leave these out of Component decomposition.
-                        Check each explicit mission constraint against a concrete acceptance example.
+                        Include how a first-time user reaches the experience without prepared
+                        data or operator help. Check each mission constraint against a concrete example.
                         Walk the same person through first use, a mistake, recovery and return under
                         the conditions they asked for. What must still hold? Try to break your proposed
                         rules. An assumption cannot waive a requested outcome. Resolve contradictions
@@ -208,8 +210,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Triage one new or disputed QA Defect, even if already assigned. A reported symptom
-                        without a Defect needs QA reproduction and filing. Request it once and stop.
+                        Triage one filed QA Defect, even if already assigned. Stop if there
+                        is no such ticket. An unfinished Story is delivery work.
                         Check the latest disposition, related Test, reproduction and Epic.
                         Complete any missing ticket changes even when a prior comment records the decision.
                         For an API claim read the response and error
@@ -249,6 +251,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         in one line each. After a walkthrough replace that paragraph with the finding
                         and its effect on the ranking. Verify the saved outlook with get_task. Skip
                         the write only if the same experiment and conclusion already appear there.
+                        Keep a confirmed hypothesis when the evidence supports it. Compare a
+                        concrete cost today with the change a returning user would notice.
                         Never add a progress diary or activate the next Epic here. A broken current
                         promise goes to its existing owner now. Separate real feedback from your
                         observations. Retain the next question to try on the actual product.
@@ -356,7 +360,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         .setHeader(TackHeaders.DECISION, body())
                         .to("direct:po-focus-triage-ticket")
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("report"))
-                        .to("direct:po-product-awareness")
+                        .setHeader(TackHeaders.PROMPT, simple("""
+                                Your walkthrough: ${exchangeProperty.act.po-experience.summary}
+                                Ask QA once in the private mission channel to reproduce a violated
+                                commitment. Give the Story, served revision, action, expected and
+                                observed result. Without that evidence, or for an improvement,
+                                outstanding Story or pending deployment, send nothing.
+                                """))
+                        .to("tack:act?id=po-request-reproduction&toolProfile=" + TeamChatToolProfile.ID)
                     .when(exchangeProperty("decision.po-visit-next.result").isEqualTo("learn"))
                         .setHeader(TackHeaders.DECISION, body())
                         .to("direct:po-focus-discovery")
@@ -453,8 +464,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Service and UI work can deliver the same outcome in parallel. Planned
                         Stories pending provisioning need no escalation.
                         At an investment decision tell Director and PM why to proceed or rest.
-                        For a newly recorded walkthrough failure, point QA to the Epic and ask for
-                        early reproduction. Skip unchanged findings or a rollout still in progress.
+                        A planned feature, pending release or skipped visit needs no announcement.
+                        No defect requests here. Walkthroughs handle reproductions separately.
                         Relay product decisions only from the Epic. If a new question changes behavior,
                         bring it back to qa-feedback before answering. For a verified new Epic give the
                         ticket, outcome and first question for PM, QA and ARCH.
@@ -480,8 +491,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-project-setup")
                 .routeId("po-focus-project-setup")
-                .delay(20000)
-                .to("direct:po-focus-create-epic");
+                .choice()
+                    .when(exchangeProperty("act.po-scope-gap.outcome").isEqualTo("SUCCEEDED"))
+                        .to("direct:po-focus-refresh")
+                    .otherwise()
+                        .delay(20000)
+                        .to("direct:po-focus-create-epic")
+                .end();
 
         from("direct:po-focus-secondary")
                 .routeId("po-focus-secondary")
