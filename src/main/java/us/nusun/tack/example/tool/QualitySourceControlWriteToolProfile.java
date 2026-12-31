@@ -88,6 +88,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
         return List.of(
                 ToolProfile.builder(TEST_EDIT_ID)
                         .allowTool("sandbox", "sandbox_exec")
+                        .mcpServer(kaneo.definition())
+                        .allowTool(KaneoMcpServer.ID, "get_task")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.repositoryReads())
                         .promptGuidance(SYSTEM_SUITE)

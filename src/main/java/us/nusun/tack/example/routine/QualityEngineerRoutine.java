@@ -243,7 +243,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Leave review lookup to test-review and unpublished work to the checkout.
                         Claim your to-do Test once. For an in-progress Test return
                         SUCCEEDED with the Test ID, System, known branch or PR, contract locator
-                        and one case to check. An unpublished branch is normal. The next step
+                        and one case with its action and expected result. The next step
                         inspects the actual checkout, including any uncommitted changes.
                         """))
                 .to("tack:act?id=qa-foundation-context&toolProfile=" + QualityManagementToolProfile.CLAIM)
@@ -418,8 +418,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-author-coverage")
                 .routeId("qa-author-coverage")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check one System test in the known checkout. Verify kind System and its name
-                        in catalog-info.yaml. Inspect branch, status and diff first. If the local
+                        Check one System test. For a case label without criteria, read the selected
+                        Test with get_task. Match by behavior across scenarios. Verify kind System
+                        and name in catalog-info.yaml, then branch, status and diff. If the local
                         patch addresses this case, hand it to verification immediately as PARTIAL
                         with the remaining check. Keep the working tree intact.
                         For missing coverage fetch the upstream default branch and check tracked files.
