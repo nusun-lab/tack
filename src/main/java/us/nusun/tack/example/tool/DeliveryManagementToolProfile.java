@@ -61,6 +61,19 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                 + "then create a planned Story beneath it with the story label. If none exists, return to onboarding or wait.";
     }
 
+    private String checkEdit(String arguments) {
+        try {
+            var request = mapper.readTree(arguments);
+            if (request != null && request.isObject() && !request.has("status")) {
+                return null;
+            }
+        } catch (JsonProcessingException ignored) {
+            return "Supply valid Kaneo task fields.";
+        }
+        return "Omit status from update_task. Only assignment may promote with update_task_status to to-do. "
+                + "Leave claims and closure to the assignee.";
+    }
+
     private String checkPromotion(String arguments) {
         try {
             var request = mapper.readTree(arguments);
@@ -92,6 +105,7 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "create_task_relation",
                         "create_task_comment",
                         "delete_task_relation")
+                .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::checkEdit)
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE
                         + (ID.equals(id) ? RepositoryWritingGuidance.OWNERSHIP : "") + """
                         - Only create planned Stories under an existing PO-owned Epic. Use a behavior title

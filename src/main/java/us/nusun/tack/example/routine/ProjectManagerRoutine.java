@@ -80,9 +80,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             ${header.pmRoster}
 
                             Keep a small executable queue for this Epic. Remember what each engineer
-                            owns now and one useful ready successor. Refill when a ticket is claimed
-                            or moves to review. Prefer giving an idle engineer a first task over
-                            assigning a second. Count actual dependencies and review load. No quotas.
+                            owns now and one useful ready successor. An unclaimed to-do already
+                            fills that slot. Serve a free engineer first. Leave later work planned
+                            until capacity opens, except for urgent repairs or independent investigation.
                             Rebalance only unclaimed work and verify the live owner before changing it.
                             If only chat setup is pending, serve an uncovered Epic or assign ready
                             work first. After a merge, deployment checks belong to engineering
@@ -291,9 +291,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
                         PO sets priorities. You own decomposition and assignments. Separate
                         provider and client Stories can share a goal without duplicating work.
-                        For assign, identify the first ready responsibility and likely owner.
-                        Either engineer can implement either side. Prefer a free engineer on
-                        an untouched Component. A client can start from the contract and a fixture.
+                        For assign, name one Story, owner and the user action it unlocks.
+                        Walk from an empty product to the first visible result. Prefer the
+                        missing entry step over actions that presuppose it. Pair it with
+                        independent work on that same journey using a contract and fixture.
+                        Either engineer can implement either side. Defer if both have ready work.
                         Two operations that both change the same data need a shared implementation
                         first. Queue the dependent work for that owner. Assign an independent
                         investigation if useful. Use assign to verify a remembered merge dependency
@@ -316,8 +318,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-flow")
                 .routeId("pm-flow")
                 .setHeader(TackHeaders.PROMPT, simple("""
+                        Selected handoff: ${body.reason}
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
-                        Assign one ready implementation Story for the current journey. Use the Epic
+                        Verify and assign this one Story only. Check the proposed owner's to-do
+                        and in-progress work. If this handoff already exists, the Story is
+                        claimed or the owner has a ready successor, stop. Use the Epic
                         child relations and check the chosen ticket. Preserve separate provider and
                         client ownership even if their acceptance examples overlap. Leave changed
                         scope and duplicate analysis to planning.
@@ -326,20 +331,19 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         a published contract with a fixture. If blocked on a PR, confirm its head,
                         status and the exact missing prerequisite in the base repo. If provisioning
                         is incomplete or an edit depends on unfinished changes, keep it planned.
-                        Serve a free engineer before adding a second assignment. DEV and ARCH
-                        can implement either side. Prefer DEV while ARCH has reviews. Keep changes
-                        to shared state with one owner. In-review frees coding capacity. Aim for
-                        one ready successor per busy engineer on independent work.
+                        Preserve review capacity for ARCH. In-review frees coding capacity.
+                        Keep changes to shared state with one owner.
                         Replace planning placeholders in the Story description with the verified
                         Component and exact repository. Preserve acceptance criteria. Leave PR
-                        receipts to engineering. Promote to to-do, assign and read back.
+                        receipts to engineering. Edit without status. Assign the engineer,
+                        promote with update_task_status to to-do and read back.
                         Rebalance only unclaimed to-do work and notify both once. Stop on a claim.
                         Engineers own claims, implementation, build checks and closure. Never infer
                         missing write access during read-only review. Leave Epic, Test and Defect
                         changes to their owners. Stop after one assignment or report the precise
                         unmet prerequisite. No repeated comments on unchanged waits.
                         """ + engineeringIdentities))
-                .to("tack:act?id=pm-flow&lane=low-pass&toolProfile=" + DeliveryManagementToolProfile.ID);
+                .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 
         from("direct:pm-focus-planning")
                 .routeId("pm-focus-planning")
@@ -372,8 +376,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         In this activity cover the full journey before promotion. Create planned behavior Stories
                         even when the provider does not yet exist. Split by independently testable user
                         outcomes, risk and delivery order. A repository can support several Stories.
-                        Plan the smallest useful end-to-end journey first. When client and service
-                        can start independently, give each its own Story for that journey, with
+                        Trace a first-time user from an empty installation through entry,
+                        action and visible result. Can they get started without seeded data,
+                        privileged tools or an unexplained link? Cover each missing step.
+                        Prioritize this path. When client and service can start independently,
+                        give each its own Story for that journey, with
                         one repository and one owner each. A guard belongs with its operation.
                         Give the first writer responsibility for the public read that shows
                         the result. Name both in the Story. A screen cannot supply missing
