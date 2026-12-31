@@ -70,7 +70,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
                             Protect the first working journey. Decide open product questions and triage
-                            confirmed failures first. For a new merged slice, choose experience now,
+                            confirmed failures first. For a merged user-facing slice, choose experience,
                             even for an in-review Story. Use it before drafting instructions or adding
                             further hypotheses. Revisit a changed journey after a repair. A missing
                             link in chat cannot establish that the deployment is unavailable.
@@ -118,9 +118,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         For a to-do Epic, any assigned implementation Story triggers refine-epic now.
                         Return the Epic and Story IDs. Either engineer can start first.
                         For an active Epic, surface a new Defect or unresolved product question.
-                        For the first untried interaction read the owning Story comments.
-                        An implementation handoff on an in-review or done Story calls for
-                        experience. Report the exact repository and PR from that comment.
+                        Read the Story comments for the first untried user interaction.
+                        For a browser product look for the UI handoff, even if a service
+                        merged first. Report its exact repo and PR for experience.
                         Experience checks for merge and deployment. A Test PR is independent.
                         For an unchanged queue check only the known pending question or channel.
                         Skip System PR sweeps, roster and workspace discovery. Return a short delta
@@ -282,7 +282,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Locate one usable increment. Check the owning Story and release handoff.
+                        Choose one interaction implemented in a specific release. For a browser
+                        journey start with the UI Story. A backend merge cannot establish UI
+                        readiness. If only the service is ready, return NOOP for that journey.
                         Copy the exact base repository from the engineering handoff in the
                         Story comments. Preserve repeated names. If missing, stop without SCM
                         guesses. Verify the implementation PR by its actual number there.
@@ -290,13 +292,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         branch guesses and unrelated System or contract PRs. Resolve a missing
                         namespace from the Component and Domain descriptors using tool guidance.
                         Return NOOP if either prerequisite cannot be verified.
-                        Confirm the HTTPS entry point and served revision with the named Route and
-                        ready Pod if needed. Use the user-facing Component for a browser journey.
-                        Stop on a starter or an outstanding rollout. Skip an unchanged walkthrough
-                        unless an unanswered product question calls for a different interaction.
-                        Return NOOP when triage is the next action. Name the Defect.
-                        Return SUCCEEDED only with Epic, relevant Story, address, current release
-                        evidence and one interaction to try. Leave build audits to engineering.
+                        Match the HTTPS Route's Component to its own implementation merge and
+                        ready image using engineering or QA evidence or the current rollout.
+                        A different service's digest is insufficient. Return NOOP for an unverified
+                        release, a starter, a pending rollout or an unchanged visit with no new
+                        question. On success give the URL, served revision, Epic, Story and
+                        one supported interaction. Leave other Stories for their own releases.
                         """))
                 .to("tack:act?id=po-walkthrough-target&toolProfile=" + ProductOwnershipToolProfile.ENTRY_ID)
                 .filter(and(exchangeProperty("act.po-walkthrough-target.interrupted").isNotEqualTo(true),
@@ -312,10 +313,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         use the actual controls and inspect the result. Reuse your browser setup
                         and unique fictional inputs. Stay outside repository checkouts. No source
                         inspection or diagnosis. For an API product use its documented public calls.
-                        At the first blocking screen, even on HTTP 200, record the exact interaction,
-                        expected behavior, URL, release and observed result on the Epic. If this
-                        contradicts an open Story, give its assigned engineer the reproduction on
-                        that Story now. Ask QA for independent confirmation. Stop there.
+                        Stay within the verified interaction. If you reach a starter, an unfinished
+                        operation or an unexpected revision, stop and recheck the release later.
+                        A failure of delivered behavior warrants a reproduction on the owning
+                        Story with release, URL, interaction, expectation and result. Ask QA to
+                        confirm it independently. Skip other pending scope.
                         If successful, test the leading assumption from the outlook. Try a
                         return visit, interruption, mistake or second user's perspective.
                         Describe what you actually tried, what the person sees, the cost of
