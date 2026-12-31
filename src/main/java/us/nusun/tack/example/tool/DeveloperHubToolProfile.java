@@ -44,17 +44,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     private final McpServerDefinition server;
     private final ScmMcpServer scm;
     private final OpenShiftObservationToolProfile observations;
-    private final MattermostMcpServer mattermost;
     private final ObjectMapper mapper;
     private final KaneoMcpServer kaneo;
 
     public DeveloperHubToolProfile(@ConfigProperty(name = "agent.tool.mcp.developer-hub.url") String url,
                                    ScmMcpServer scm, OpenShiftObservationToolProfile observations,
-                                   MattermostMcpServer mattermost, ObjectMapper mapper, KaneoMcpServer kaneo) {
+                                   ObjectMapper mapper, KaneoMcpServer kaneo) {
         this.kaneo = kaneo;
         this.scm = scm;
         this.observations = observations;
-        this.mattermost = mattermost;
         this.mapper = mapper;
         server = McpServerDefinition.builder(SERVER).url(url).build();
     }
@@ -97,9 +95,7 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.deliveryReads())
                 .mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID, "list_workspaces", "list_projects", "search", "list_tasks",
-                        "get_task", "list_task_comments")
-                .mcpServer(mattermost.definition())
-                .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_by_name", "post_message");
+                        "get_task", "list_task_comments");
     }
 
     private String templateRejection(String id, String arguments) {

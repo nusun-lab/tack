@@ -329,7 +329,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         or guess an ID. A failed log read does not establish submission failure. Inspect
                         the LAST completion event message and failed step. A task ID only acknowledges submission.
                         Pending: retain ID and next check, yield. Failed: record exact step, reason, repo/branches
-                        and residual resources. Report once in the verified mission channel. An empty repo after
+                        and residual resources. Hand failures to coordination once. An empty repo after
                         publish failure needs platform recovery. Never bootstrap it manually or retry unchanged.
                         If a failed task left only an unused empty repo, preserve it. Select a distinct unused
                         short name for that same missing responsibility on the next platform/provider pass only
@@ -338,13 +338,12 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Completed: verify generated repo, catalog metadata and actual generated PR. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
                         merge that activation. A successful merge is final. Verify with a read only.
-                        Share the exact System repository in this mission's channel
-                        for QA staffing and documentation. An API draft always returns to contract without
+                        Return the System repository from the catalog for staffing and documentation. An API draft always returns to contract without
                         merging its System PR. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. A completed task
                         with an open wiring PR still needs integration here. Review its diff and current
                         head, merge when safe, verify the merge and report the exact implementation repo
-                        and pins to PM/DEV. Exit after one check if pending.
+                        and pins. PM can verify the Component directly. Exit after one check if pending.
                         """))
                 .to("tack:act?id=architect-task&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.TASK);
 
@@ -413,8 +412,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
                         warning counts and head copied from output. Re-read the PR and correct mismatches.
                         Request independent Developer review once per head in a Kaneo comment on the Epic.
-                        Include API repository, PR URL, full SHA and lint result. If DEV is deferred, share
-                        that request in the channel for staffing. Stop before integration.
+                        Include API repository, PR URL, full SHA and lint result. The Director checks
+                        that Epic for staffing. Stop before integration.
                         """.formatted(contractPreflight)))
                 .choice()
                     .when(exchangeProperty("act.architect-contract.interrupted").isEqualTo(true))

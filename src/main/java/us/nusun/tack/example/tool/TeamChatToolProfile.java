@@ -15,7 +15,9 @@ public class TeamChatToolProfile implements ToolProfileProvider {
             Posts are dated leads. Check current work in its system of record. Only the current
             roster establishes who's active. Earlier absences and assignment forecasts can expire.
             Use list_teams with exactly {} only for a missing team ID. It accepts no parameters.
-            Skip team and channel discovery when the channel ID is known. Reuse verified Mattermost IDs. Confirm the Mission ID in the channel purpose.
+            Reuse the verified private channel with this Mission ID in its purpose.
+            If missing or inaccessible, leave the update pending for PM onboarding.
+            Never substitute a public channel, direct message or another project's channel.
             Invalid channel_id or channel not found? Copy the exact 26-character id from list_my_channels
             for this team and mission. Never guess, insert or delete characters. If that exact ID fails,
             stop chat reads for this activity and use Kaneo or SCM. Retain any denied list_teams result.
