@@ -486,7 +486,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-focus-wait")
                 .routeId("pm-focus-wait")
                 .delay(120000)
-                .to("direct:pm-queue");
+                .to("direct:pm-queue")
+                // A board refresh alone cannot resolve a missing Component.
+                .filter(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("provision"))
+                    .to("direct:pm-focus-active-flow")
+                .end();
 
         from("direct:pm-queue")
                 .routeId("pm-queue")
