@@ -389,7 +389,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-author-contract")
                 .routeId("architect-author-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work only on the verified API target. Before editing check for an open authored PR.
+                        Work only on the verified API target and current product decisions.
+                        Check its open PRs. Never search other projects for examples. Start writing
+                        in the generated repository as soon as its target and scope are confirmed.
                         Preserve a head awaiting review unless there is a concrete defect or change request.
                         If the descriptor or ownership does not match,
                         return to contract discovery without writes. Read the product-ready Epic including identity,
@@ -479,7 +481,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         System Component wiring. Skip established providers. If all exist, return their service
                         repositories and open PRs immediately. Never count an API repo as a Component.
                         For missing Components with merged API wiring, verify the needed API publications now.
-                        Use tekton.dev/v1 PipelineRun and TaskRun in the System development namespace only.
+                        Resolve the development namespace from System and Domain namespaceSuffix.
+                        Use resources_list with apiVersion tekton.dev/v1, kind PipelineRun or
+                        TaskRun and explicit namespace. A 403 without namespace was cluster-wide.
+                        Correct the scope before diagnosing access. No run yet following wiring,
+                        or Registry 404 before publication completed, means pending.
                         Never sleep in the sandbox or poll within this activity. Confirm Spectral,
                         Registry publication and Microcks import. Pending: return run name and resume after wait.
                         Failed: return exact failure. Only after success use sandbox_exec for publication proof.
@@ -494,7 +500,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Publication result: ${exchangeProperty.act.architect-publication.summary}
                         Choose provision for one missing Component with every required contract verified
-                        against its published version. Choose pending for a triggered or running publication.
+                        against its published version. Choose pending when wiring just merged and
+                        publication is starting, running or has yet to appear. A Registry miss
+                        during rollout needs a fresh publication check, not another integration.
                         Otherwise choose other and preserve the exact unresolved prerequisite.
                         """))
                 .to("tack:decide?id=architect-publication-next&choices=provision,pending,other");
