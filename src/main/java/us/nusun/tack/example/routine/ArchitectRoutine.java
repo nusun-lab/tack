@@ -619,11 +619,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                             investigation with verified findings as its sole deliverable can go to done.
                             """))
                     .to("tack:act?id=architect-work-evidence&toolProfile=" + EngineeringWorkToolProfile.HANDOFF)
-                    .filter(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
-                            exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
-                        .to("direct:architect-review")
+                    .choice()
+                        .when(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
+                                exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
+                            .to("direct:architect-review")
+                        .otherwise()
+                            .to("direct:architect-awareness")
                     .end()
-                    .to("direct:architect-awareness")
                 .end();
 
         from("direct:architect-work-investigation")
