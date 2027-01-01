@@ -436,7 +436,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         from implementation. Use observed controls. Leave live checks to execution.
                         A deployment is unnecessary. Use git rev-parse --show-toplevel and
                         git status -sb. Pass the absolute checkout path, branch,
-                        changed files, Test, contract revision and expected behavior to verification.
+                        changed files, projectId, Test taskId, full ticket, contract revision
+                        and expected behavior to verification.
                         Leave verification, commit and submission for the next activity. Return
                         BLOCKED with the missing prerequisite if unable to edit.
                         """))
@@ -470,8 +471,9 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         users. A missing required control must fail the test.
                         Run one binding check for this patch. Select the changed case by tag or
                         name. With positive counts, all skipped and exit zero, finish immediately.
-                        Return SUCCEEDED with Test, absolute checkout path, branch, paths, scenario, command and
-                        counts as local binding evidence. This qualifies the patch for review only.
+                        For SUCCEEDED start the summary with projectId, Test taskId and full ticket.
+                        Include absolute checkout path, branch, files, scenario, command and counts.
+                        Local binding evidence qualifies the patch for review only.
                         For zero cases, test errors or misleading assertions return PARTIAL with
                         the correction needed. Preserve product failures. Leave live verification
                         pending and Git writes to submission.
@@ -505,8 +507,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         and diff including untracked files. Stop on a mismatch.
                         Commit only the intended tests/ changes. Check existing remote head and PR
                         before pushing. Update the same open PR for corrections, otherwise open one
-                        System PR. Record commands, actual results, limits, PR and verified head on
-                        the Test. Request Architect review. Move to in-review only for an open PR.
+                        System PR. Resolve the Test with get_task(taskId) or get_task_by_ticket_id
+                        using projectId and the full ticket. If missing, return the PR and head for
+                        reconciliation. Never search sandbox files for task IDs. Record commands,
+                        results, limits, PR and verified head on the Test. Request Architect review.
+                        Move to in-review only for an open PR.
                         Leave integrated behavioral verification outstanding.
                         """))
                 .to("tack:act?id=qa-submit-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);

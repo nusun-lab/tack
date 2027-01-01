@@ -109,7 +109,7 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.contributionTools())
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE))
-                        .allowTool(KaneoMcpServer.ID, "update_task_status")
+                        .allowTools(KaneoMcpServer.ID, "get_task_by_ticket_id", "update_task_status")
                         .build(),
                 testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)))
                         .allowTool("sandbox", "sandbox_exec")
