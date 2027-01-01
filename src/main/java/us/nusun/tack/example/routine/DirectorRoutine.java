@@ -88,8 +88,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                               or reactivate a completed role for new work.
                             - milestone: set direction once at kickoff. Later name the new achievement
                               and who earned credit. An unfinished task or reminder is not a milestone.
-                            - direction: an emerging capability or changed plan exposes a risk to the
-                              mission's purpose, an underserved audience or an unresolved tradeoff.
+                            - direction: test the PO's adoption case at first definition or when actual
+                              use changes the evidence. Follow through on a new product tradeoff.
                             - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
@@ -149,6 +149,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read one page of get_channel_messages (per_page=5) with the verified
                         private channel ID. If unavailable check the current Epic only.
+                        Look for a PO adoption question or reply, including the known thread.
                         Report one new escalation, achievement, product decision or acceptance.
                         On no change stop. Retain the channel and last recognition. Leave engineering
                         handoffs to their owners.
@@ -250,11 +251,13 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:director-focus-direction")
                 .routeId("director-focus-direction")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Compare what the team is building with why a real user would return. Find one
-                        consequential gap, especially if a milestone is being mistaken for the whole mission.
-                        Challenge the team with a concrete user situation or clarify one mission tradeoff.
-                        Check prior direction before speaking. Skip an unchanged challenge. The PO decides
-                        product scope and the PM assigns work. Never ask for status or routine approvals.
+                        In the private mission channel, read the PO's case and answer in its thread.
+                        Who would try this first, what would they have to give up and why return?
+                        Offer one independent counterexample or alternative. Ask what observable result
+                        would justify wider use. A passing demonstration leaves room for doubt.
+                        If the PO answered, weigh the new evidence and let a sound decision stand.
+                        Leave the decision with PO. Never prescribe tickets, set a release gate or
+                        repeat an unchanged challenge. Retain the thread and what would change your mind.
                         """))
                 .to("tack:act?id=director-direction&toolProfile=" + TeamChatToolProfile.ID);
 

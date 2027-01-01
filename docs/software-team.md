@@ -41,7 +41,9 @@ For software delivery, the Director starts PM, PO and Architect at kickoff. QA s
 
 State in the mission whether the team should deliver a bounded outcome or continue improving a product. Start with a small, useful journey. Keep a short ranked outlook on the current Epic in Kaneo. Develop the leading opportunity with a concrete user, workaround, failure case and a way to test the assumption. Retire weaker ideas as evidence changes. An idea does not put work in the delivery queue.
 
-After confirming acceptance, the whole-mission PO compares the shipped experience with the needs of a returning user. Consider observed friction, alternative solutions, expected value and implementation risk. Missing requirements belong to the current delivery. For a worthwhile improvement, open one new Epic in the same project, explain the expected change for users and protect existing journeys. PM and QA plan against the new Epic. Leave the accepted history intact.
+During delivery the PO tests the strongest assumption against real use, including behavior that meets the written criteria. The Director challenges the adoption case in the private mission channel. The PO records the decision or experiment in Kaneo. The exchange does not gate a release.
+
+The PO may prepare one successor Epic before acceptance. Keep uncertain outcomes `planned` and move the strongest one to `to-do` once the expected improvement and acceptance examples are clear enough for PM to plan. After acceptance, reconsider that investment against the observed experience, protect existing journeys and activate the chosen Epic in the same project. Reuse its Stories. Leave accepted history intact.
 
 For a bounded assignment or when further work needs new evidence, the PO records what would justify another investment and finishes. The team can then conclude its remaining responsibilities. This is a decision to stop active work. It does not schedule an automatic restart. A standalone acceptance assignment never starts another increment.
 

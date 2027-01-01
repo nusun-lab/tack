@@ -407,8 +407,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         when assigning. Name who serves each screen. For a combined Component
                         include the controls and the operation together. For separate owners
                         link the UI Story to the operation it exercises.
-                        Do not block development on downstream acceptance, QA, another Story's Done state or an
-                        in-progress Epic when the contracts and owning repository are ready.
+                        Model the actual prerequisite. A published contract can support independent
+                        client work before the provider deploys. Avoid unnecessary dependencies on QA.
                         This activity has Kaneo only. Use known Component names and product acceptance criteria,
                         never guess repository locators. Create unassigned planned Stories with story labels
                         and subtask relations beneath the Epic. Verify each relationship once. Add blocks

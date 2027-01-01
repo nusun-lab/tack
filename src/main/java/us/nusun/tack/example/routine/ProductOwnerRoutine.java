@@ -61,7 +61,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         product questions with their source and affected Epic until decided. Track the current milestone,
                         the strongest observed opportunity, the next user outcome and the evidence for investing or resting.
                         Keep the System repo, guide PR, last release tried, friction observed,
-                        strongest next outcome and the user action that would confirm or challenge it.
+                        Director challenge, assumption to test and successor Epic ID if prepared.
                         Retain a short accepted history by ticket. Keep the current Epic distinct from past increments.
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=950")
@@ -91,13 +91,16 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             - documentation: a verified user action or recovery path lacks a current System guide.
                             - acceptance: a passing Final verification, all required children done
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
-                            - viability: a mission boundary needs Director judgment.
+                            - viability: challenge a consequential product assumption with Director at
+                              first definition or after actual use exposes a new tradeoff. Resolve a reply.
+                            - prepare: turn credible user value beyond this delivery into one qualified
+                              successor Epic for PM while current implementation or verification proceeds.
                             - secondary: independent product work while delivery needs an external change.
                               Check the dependency after waiting. Each focused activity can verify its own evidence.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
                     .to("tack:decide?id=po-focus&choices=triage-ticket,acceptance,refine-epic,"
-                            + "project-setup,qa-feedback,viability,coordination,experience,documentation,secondary")
+                            + "project-setup,qa-feedback,viability,prepare,coordination,experience,documentation,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
                             "refine-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
@@ -116,7 +119,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         What changed for the user? Read get_task_relations once on the current Epic.
                         It includes child status and assignee. Use project-scoped list_tasks for a
-                        missing Epic or new Defects. Check the Epic itself for new product questions.
+                        missing Epic or new Defects. Check the Epic for product questions. For an open
+                        adoption question, read the Director's reply in its private thread once.
                         Report a question, Defect, missing activation of the first Epic or Final ready
                         to assess. For an untried interaction in review or done, use its Story
                         comments to locate the implementation PR. Recheck that base PR with
@@ -140,8 +144,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read the selected Epic. Activate the first product-ready Epic in-progress
                         and verify it. Only the investment review can authorize delivery of a successor.
-                        Otherwise address the new
-                        question or observed gap. Decide which user outcome is required now from
+                        Otherwise address the new question or observed gap. Decide which user outcome is required now from
                         the mission and the Epic. You own that decision even if the implementation
                         boundary is unsettled. Record the decision once where the team can use it.
                         Preserve the ranked outlook and every required user outcome. Clarify
@@ -193,8 +196,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         the conditions they asked for. What must still hold? Try to break your proposed
                         rules. An assumption cannot waive a requested outcome. Resolve contradictions
                         before marking ready. State only genuine unknowns for user validation.
-                        Keep identity and authority as simple as the mission allows. Where privileges
-                        differ, show why a participant with shared entry information cannot act as owner.
+                        Check the consequences for everyone affected, including a second participant
+                        taking an allowed action. Does the rule protect what the user meant?
                         Leave optional enhancements out. Keep the Epic short enough for every role
                         to use. Write each rule once. No status report, test script or project plan.
                         """))
@@ -321,8 +324,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         current Epic. A technical probe alone cannot prove a user journey.
                         For a failure in delivered behavior record the release, interaction,
                         expectation and result on the owning Story for independent verification.
-                        If successful, test the leading assumption from the outlook. Try a
-                        return visit, interruption, mistake or second user's perspective.
+                        If successful, try to disprove your leading assumption. Let another
+                        participant act, interrupt the journey or return later. Check the effect
+                        on someone who trusted the earlier result. Challenge even behavior that
+                        matches your own specification. Separate observed effects from assumptions.
                         Describe what you actually tried, what the person sees, the cost of
                         getting stuck and whether that changes the next investment. Record the
                         release and observation once as a short Epic comment. Separate acceptance gaps from
@@ -456,12 +461,44 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-viability")
                 .routeId("po-focus-viability")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Discuss one evidence-backed product viability concern/opportunity with Director: changed mission
-                        assumption, disproportionate implementation cost, weak user value, emerging stronger value, or
-                        mission/product mismatch. PO retains Epic/backlog authority; Director supplies mission-level
-                        judgment. Ask only when that judgment can change product direction.
+                        Read the current Epic and its strongest evidence. Who would choose this over
+                        their current practice, who else bears the consequences and what could
+                        make them stop? Challenge one of your own rules with a realistic counterexample.
+                        Meeting a rule cannot by itself prove the rule was sound. Could a smaller
+                        change preserve the user's constraints? Compare the cost of leaving it alone.
+                        Distinguish a missing promise, a barrier to wider adoption and a question
+                        requiring field evidence. Record new findings and the cheapest discriminating
+                        trial in one Epic comment. State your recommendation and the uncertainty
+                        worth challenging. Return NOOP if unchanged.
                         """))
-                .to("tack:act?id=po-director-viability&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=po-viability&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
+                .filter(exchangeProperty("act.po-viability.outcome").isEqualTo("SUCCEEDED"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Product assessment: ${exchangeProperty.act.po-viability.summary}
+                            Read the relevant exchange in the private mission channel. Give Director
+                            your adoption case and ask for one counterexample or alternative. If already
+                            challenged, answer in that thread with your decision or what you will test.
+                            Retain the thread ID and open question. Never block delivery awaiting a reply.
+                            """))
+                    .to("tack:act?id=po-director-viability&toolProfile=" + TeamChatToolProfile.ID)
+                .end();
+
+        from("direct:po-focus-prepare")
+                .routeId("po-focus-prepare")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Read project Epics and the leading opportunity. While one Epic is in-progress,
+                        prepare one independent successor within mission intent. Reuse the same ticket
+                        if already present. Keep weaker ideas in the outlook. Without a compelling
+                        user problem and a testable improvement return NOOP. A missing commitment
+                        stays on the current Epic. Respect any explicit limit on delivery.
+                        Describe today's workaround, who benefits, evidence or assumption, the
+                        before/after journey and observable Given/When/Then including recovery.
+                        Keep it planned for unresolved decisions or to-do when ready for PM to
+                        decompose. Assign yourself, attach the epic label and verify ID and status.
+                        Leave the current Epic in-progress. Await acceptance and investment review
+                        before activating the successor. Report both IDs and the next trial.
+                        """))
+                .to("tack:act?id=po-prepare&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
         from("direct:po-focus-coordination")
                 .routeId("po-focus-coordination")
@@ -529,12 +566,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                           checking the owning Component and trying it. Before the first merge
                           skip cluster and guide work. No waiting for a teammate to send a URL.
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
-                        - discovery: a new user report, QA observation or walkthrough changes
-                          the leading opportunity. An untested hypothesis needs a trial first.
+                        - viability: challenge an unexamined risk or act on a Director counterexample.
+                        - discovery: revisit the ranking with new evidence or an alternative.
+                        - prepare: a promising outcome can be qualified for PM before acceptance.
                         - wait: only an external change remains after your own checks. Name it.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
-                .to("tack:decide?id=po-capacity&lane=low-pass&choices=experience,documentation,discovery,wait")
+                .to("tack:decide?id=po-capacity&choices=experience,documentation,discovery,viability,prepare,wait")
                 .setHeader(TackHeaders.DECISION, body())
                 .toD("direct:po-focus-${exchangeProperty.decision.po-capacity.result}");
 
@@ -555,7 +593,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-product-review&maxTokens=500")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the latest Epic. Revisit the ranked next outcome against what you and
+                        Read the accepted Epic and any prospective Epic separately. Revisit the
+                        ranked next outcome against what you and
                         QA actually experienced and any Director feedback. Which assumption changed?
                         Use that evidence to advance, replace or retire the proposal. Verify that no newer Epic is active.
                         Imagine the next regular user. Why would they return, struggle, abandon it or prefer
@@ -575,7 +614,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose invest for a worthwhile, distinct user outcome within scope backed by experience
                         or a clear testable hypothesis. A functional MVP alone is no reason to stop an ongoing
-                        product. Choose resume for existing active work, unresolved acceptance or an incomplete
+                        product. A prepared to-do Epic still needs your investment decision.
+                        Choose resume for existing in-progress work, unresolved acceptance or an incomplete
                         review. Choose rest for an explicitly bounded delivery or when remaining ideas lack
                         sufficient value. Never invest just to fill a queue or rest to dodge an open requirement.
                         """))
@@ -600,10 +640,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .removeProperty("act.po-experience.outcome")
                 .removeProperty("act.po-documentation.outcome")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        In the SAME verified project, check for active or partially filed Epics first.
-                        Reuse a matching one. Never start a second active increment. Otherwise create ONE
-                        PO-owned Epic for the chosen improvement with the epic label. Activate it
-                        in-progress with update_task_status. Keep the existing System,
+                        In the SAME project, list Epics first. Never start a second in-progress Epic.
+                        Reuse the prepared Epic and its existing children for the chosen outcome.
+                        If absent, create one PO-owned Epic with the epic label. Activate the selected
+                        Epic in-progress with update_task_status. Keep the existing System,
                         services and contracts as the baseline. State what users can do today, why improving
                         it matters, and observable Given/When/Then examples for the new journey, failure or
                         recovery, and regression protection. Decide product ambiguities. Carry forward the
