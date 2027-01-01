@@ -50,7 +50,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                         .build(),
                 observer.addPodReads(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())
-                        .allowTool(KaneoMcpServer.ID, "get_task")
+                        .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id")
                         .allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + BrowserGuidance.JOURNEY)
                         .build());

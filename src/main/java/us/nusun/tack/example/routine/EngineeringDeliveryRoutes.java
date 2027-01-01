@@ -36,7 +36,8 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Match clone COMMIT to the merge or a later main containing it. Verify
                         IMAGE_DIGEST against a current ready Pod. Take the HTTPS Route from the
                         cluster. Restrict file reads to a missing namespace, contract pin or entry point.
-                        Only return SUCCEEDED with ticket, criteria, PR, merge, build, commit,
+                        For SUCCEEDED start the summary with projectId, taskId and ticket from
+                        get_task. Include criteria, PR, merge, build, commit,
                         namespace, ready Pod, digest, URL and exact interaction to try. For a
                         non-service change identify the integrated evidence instead. Missing proof
                         is BLOCKED. Leave behavior, diagnosis and closure to the next activities.
@@ -51,8 +52,9 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                 .routeId("engineering-live-check")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Release handoff: ${exchangeProperty.act.engineering-story-reconcile.summary}
-                        Read the assigned criteria with get_task. Confirm the same Pod and
-                        digest with pods_get. Use the release handoff for source and build
+                        Read criteria with get_task(taskId) or get_task_by_ticket_id(projectId,
+                        ticketId). If the assignment cannot be resolved return BLOCKED immediately.
+                        Confirm Pod and digest with pods_get. Use the handoff for source and build
                         identity. Exercise the running application outside local checkouts.
                         A changed release or missing prerequisite is BLOCKED. For a non-service
                         change report the integrated evidence instead.
