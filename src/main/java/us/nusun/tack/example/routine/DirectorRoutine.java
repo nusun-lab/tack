@@ -80,8 +80,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                             Choose exactly one highest-value Director focus. Acceptance ends a milestone.
                             Keep the team available through PO investment review. A new Epic reuses the team.
                             Never restart a completed PO solely because all work was accepted.
-                            Use the latest observation. If it adds nothing to the last update,
-                            wait unless a staffing gap or unresolved leadership decision needs you.
+                            Reassess completion even on an unchanged update. Distinguish an outstanding
+                            mission commitment from feedback the PO wants before investing again.
                             A prerequisite being built is normal. Do not chase routine handoffs.
                             Never add gates. Implementation PRs precede deployed acceptance evidence.
                             - staffing (when offered): replace a failed owner, recover declined admission
@@ -94,7 +94,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                               question needs Director judgment.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
-                            - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
+                            - wait: name the unfinished commitment and the change you expect.
+                              A parked idea or optional future trial alone needs no monitoring.
                             """))
                     .removeHeader("directorRoster")
                     .to("direct:director-select-focus")
