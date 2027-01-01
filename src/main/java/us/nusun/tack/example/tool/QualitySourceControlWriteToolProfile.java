@@ -14,16 +14,6 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
     public static final String TEST_AUTHORING_ID = "quality-test-authoring";
     public static final String TEST_EXECUTION_ID = "quality-test-execution";
 
-    private static final String PRODUCT_COMMAND = """
-            In the generated Cucumber suite use tests/ and npm ci once. npm test builds
-            TypeScript and selects the product profile. Bare npx cucumber-js bypasses
-            that setup and can report every binding undefined with exit code zero.
-            Check bindings with npm test -- --dry-run. This executes no assertions.
-            For a live case use the known APP_URL and API_URL, source /sandbox/browser-env.sh
-            if present and run npm test -- --tags '@yourTag'. Save output once. Inspect
-            the selected count and first failure in that output before repeating a run.
-            """;
-
     private static final String SYSTEM_SUITE = BrowserGuidance.COVERAGE + """
             Check the System checkout with git ls-files tests/ docs/testing.md. If no suite exists,
             start a small executable check in tests/ with configurable URLs, isolated fixtures,
@@ -34,11 +24,14 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
             On a shared service, make test data distinct with fixtureId where allowed. Track
             server-issued IDs across steps. A display label or a fresh browser cannot isolate
             shared state. Check ordering prerequisites before writes. Leave other users' data alone.
-            Keep examples/ isolated. npm run demo proves the harness only. npm test runs product cases.
-            """ + PRODUCT_COMMAND;
+            Keep examples/ isolated. Hand the changed scenario and selector to verification.
+            """;
 
     private static final String SYSTEM_CHECKS = BrowserGuidance.COVERAGE + """
-            Execute actual product cases from the System's tests/ directory. The starter demo
+            Execute product cases from the System's tests/ directory. For the Cucumber starter
+            use npm ci if needed, then npm test -- --tags '<existing tag>' with the live URLs.
+            Bare npx cucumber-js bypasses the build and product profile. Save the output and
+            check the selected count and first failure before repeating a run. The starter demo
             proves only the harness. For an interactive browser check use Playwright in the
             System checkout with separate contexts per user. Derive selectors from served HTML.
             Check setup and cleanup before running shared tests. Only mutate fixtures owned
@@ -100,15 +93,16 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                                 Follow the project's test script. In generated Cucumber projects use
                                 tests/ and install with npm ci only if dependencies are missing.
                                 npm test -- --dry-run --tags '<existing tag>' builds TypeScript and
-                                checks product bindings. Use the exit code and console counts.
-                                Skipped is expected. A dry run executes no product assertions.
+                                checks product bindings. Run it directly so the exit code is visible.
+                                Report the selected scenarios and console counts as printed. Steps
+                                can include hooks. Skipped is expected. No product assertions run.
                                 """)
                         .build(),
                 testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.contributionTools()),
-                        RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE)
+                        RepositoryWritingGuidance.REPOSITORY_GUIDANCE)
                         .allowTool(KaneoMcpServer.ID, "update_task_status")
                         .build(),
                 testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)),
