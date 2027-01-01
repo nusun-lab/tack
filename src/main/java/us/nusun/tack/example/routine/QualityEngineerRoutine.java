@@ -508,11 +508,8 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         and diff including untracked files. Stop on a mismatch.
                         Commit only the intended tests/ changes. Check existing remote head and PR
                         before pushing. Update the same open PR for corrections, otherwise open one
-                        System PR. Resolve the Test with get_task(taskId) or get_task_by_ticket_id
-                        using projectId and the full ticket. If missing, return the PR and head for
-                        reconciliation. Never search sandbox files for task IDs. Record commands,
-                        results, limits, PR and verified head on the Test. Request Architect review.
-                        Move to in-review only for an open PR.
+                        System PR. Record commands, actual results, limits, PR and verified head on
+                        the Test. Request Architect review. Move to in-review only for an open PR.
                         Leave integrated behavioral verification outstanding.
                         """))
                 .to("tack:act?id=qa-submit-coverage&toolProfile=" + QualitySourceControlWriteToolProfile.TEST_AUTHORING_ID);

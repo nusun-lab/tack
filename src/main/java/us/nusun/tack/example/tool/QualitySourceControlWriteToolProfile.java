@@ -107,18 +107,25 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                 testRecords(ToolProfile.builder(TEST_AUTHORING_ID)
                         .allowTool("sandbox", "sandbox_exec")
                         .mcpServer(scm.definition())
-                        .allowTools(scm.id(), scm.contributionTools())
-                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE))
-                        .allowTools(KaneoMcpServer.ID, "get_task_by_ticket_id", "update_task_status")
+                        .allowTools(scm.id(), scm.contributionTools()),
+                        RepositoryWritingGuidance.REPOSITORY_GUIDANCE + SYSTEM_SUITE)
+                        .allowTool(KaneoMcpServer.ID, "update_task_status")
                         .build(),
-                testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)))
+                testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)),
+                        OpenShiftObservationToolProfile.POD_CHECK + SYSTEM_CHECKS)
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + SYSTEM_CHECKS)
                         .build());
     }
 
-    private ToolProfile.Builder testRecords(ToolProfile.Builder builder) {
+    private ToolProfile.Builder testRecords(ToolProfile.Builder builder, String guidance) {
         return builder.mcpServer(kaneo.definition())
-                .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments", "create_task_comment");
+                .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
+                        "list_task_comments", "create_task_comment")
+                .promptGuidance(guidance + """
+                        For a Test record use get_task(taskId) or get_task_by_ticket_id with
+                        projectId and the full ticket. Verify the Test before commenting.
+                        If unresolved, return the evidence for reconciliation. Never search
+                        sandbox files for task IDs or substitute the parent Epic.
+                        """);
     }
 }
