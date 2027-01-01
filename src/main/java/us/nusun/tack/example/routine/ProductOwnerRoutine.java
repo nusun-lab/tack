@@ -256,7 +256,12 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         promise goes to its existing owner now. Separate real feedback from your
                         observations. Retain the next question to try on the actual product.
                         """))
-                .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID);
+                .to("tack:act?id=po-discovery&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
+                // The first outlook supplies an assumption even before a live trial.
+                .filter(and(exchangeProperty("act.po-discovery.outcome").isEqualTo("SUCCEEDED"),
+                        exchangeProperty("act.po-viability.outcome").isNull()))
+                    .to("direct:po-focus-viability")
+                .end();
 
         from("direct:po-documentation-entry")
                 .routeId("po-documentation-entry")
@@ -461,7 +466,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-viability")
                 .routeId("po-focus-viability")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the current Epic and its strongest evidence. Who would choose this over
+                        Read the current Epic. Before release, test the logic of the proposed
+                        experience with a realistic scenario. Label predictions as hypotheses.
+                        After release compare with actual use. Who would choose this over
                         their current practice, who else bears the consequences and what could
                         make them stop? Challenge one of your own rules with a realistic counterexample.
                         Meeting a rule cannot by itself prove the rule was sound. Could a smaller
@@ -469,7 +476,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Distinguish a missing promise, a barrier to wider adoption and a question
                         requiring field evidence. Record new findings and the cheapest discriminating
                         trial in one Epic comment. State your recommendation and the uncertainty
-                        worth challenging. Return NOOP if unchanged.
+                        worth challenging. Return SUCCEEDED with a new assessment or NOOP if unchanged.
                         """))
                 .to("tack:act?id=po-viability&toolProfile=" + ProductOwnershipToolProfile.OUTLOOK_ID)
                 .filter(exchangeProperty("act.po-viability.outcome").isEqualTo("SUCCEEDED"))
@@ -636,6 +643,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-next-increment")
                 .routeId("po-next-increment")
                 .removeProperty("act.po-discovery.outcome")
+                .removeProperty("act.po-viability.outcome")
                 .removeProperty("act.po-walkthrough-target.outcome")
                 .removeProperty("act.po-experience.outcome")
                 .removeProperty("act.po-documentation.outcome")
