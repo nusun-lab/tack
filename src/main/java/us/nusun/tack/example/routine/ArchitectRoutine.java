@@ -732,14 +732,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         For each candidate, fresh-read the exact owner/repo/PR and linked Kaneo work needed to verify:
                         intended base, current head/base, mergeability/conflicts, credible validation, acceptance scope,
                         and applicable repository requirements. Return withdrawn work to its author without
-                        merging. For a behavior change compare the proposed
-                        response and state change to the pinned operation, including rejection cases.
-                        Trace the first write through the public read that makes it useful.
-                        Check the read binding and a test retrieving the new value through HTTP.
-                        Hold a required read still serving an example. Unrelated starter operations
-                        can remain mocked until their owning slice.
-                        A defect report cannot amend a published contract. Check media types and closed schemas. A default test that
-                        calls another service on localhost must start its own fixture for the clean build pod.
+                        merging. Compare each changed operation with its pinned contract, including
+                        failures, media types and closed schemas. Hold this PR for a mismatch even
+                        if its author called it deferred. A review note cannot amend a contract.
+                        Follow returned links using the deployed configuration. Require an HTTP
+                        test that retrieves the value when a read is part of this slice. Hold a
+                        broken link or mocked required read. Unrelated operations may remain mocked.
+                        Tests calling a local peer must start a fixture for the clean build pod.
                         For a client verify the runtime target at this head, even when the default host
                         is unchanged in the diff. Return a confirmed mismatch to the client owner.
                         Coach the author on material design or test gaps and identify follow-up for design.
@@ -761,7 +760,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         a Component fix. Inspect diff and test evidence. CI with zero checks
                         proves nothing. When no check is required, do not wait for a post-merge build. If eligible,
                         merge now. Use a head precondition where supported. Verify the merge and preserve its exact
-                        commit and any unfulfilled criteria for the lifecycle owner.
+                        commit and remaining deployment checks for the lifecycle owner.
                         Re-read the merged PR. Distinguish the original head, any updated head and merge_commit_sha.
                         Return the exact merge and next PR. API wiring triggers publication checks. Hand off to DEV
                         only after the distinct Component task creates a service repository and wiring merges.

@@ -78,14 +78,14 @@ public final class RepositoryWritingGuidance {
             affected controls. Include inline scripts after merges. Report what actually ran
             separately from API tests. A script parse error blocks submission.
             For a consumer capture the upstream method, path, query and headers in the fixture.
-            For stateful behavior write a unique value, then read it through the public operation
-            a returning user or peer will call.
-            Assert that exact change and the correct visibility. A successful write or an
-            in-process store assertion can miss an unimplemented read returning a mock example.
-            Bind every operation needed by this slice. Preserve the generated fallback for others.
-            Start from the generated README, pinned specification and one relevant source file.
-            Prefer one failing assertion over decompiling dependencies, searching JARs or fetching framework
-            sources. Inspect the first relevant failure and change the hypothesis before another run.
+            Exercise the pinned operation over HTTP. Assert status, media type and body.
+            Write a unique value and follow the returned link or ID as a client would.
+            Check the destination under deployment settings and read back that value
+            with the expected visibility. A store lookup or substring check misses broken links.
+            When a starter returns an example, trace the operation ID to your handler before
+            investigating dependencies. Preserve the generated dispatch and unrelated mocks.
+            Check the README, contract and current main for a working sibling or a shared
+            implementation before creating your own. Isolate the first failing assertion.
             Keep each command's output short. Reuse the known checkout, reports and fixture.
             Run Maven in the foreground with a concise log. For example:
             log=$(mktemp); mvn -B -ntp clean verify >"$log" 2>&1; rc=$?; tail -60 "$log"; exit "$rc"
