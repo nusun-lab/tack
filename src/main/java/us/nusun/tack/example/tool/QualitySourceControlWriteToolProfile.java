@@ -115,9 +115,8 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
         return builder.mcpServer(kaneo.definition())
                 .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
                         "list_task_comments", "create_task_comment")
-                .promptGuidance(guidance + """
-                        For a Test record use get_task(taskId) or get_task_by_ticket_id with
-                        projectId and the full ticket. Verify the Test before commenting.
+                .promptGuidance(guidance + KaneoWorkGuidance.TICKET + """
+                        Verify the Test before commenting.
                         If unresolved, return the evidence for reconciliation. Never search
                         sandbox files for task IDs or substitute the parent Epic.
                         """);
