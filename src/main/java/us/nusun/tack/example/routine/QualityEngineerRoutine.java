@@ -314,13 +314,14 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-test-work-select&toolProfile=" + QualityManagementToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose the next step for the selected Test and Epic.
-                        - release: check deployment to run an available case, including one in review.
+                        Choose the next activity. Selection only reads and manages work.
+                        - release: reach the execution sandbox through a release check. Choose
+                          this for an outstanding run or rerun, even with a known release.
                           Recheck a repaired scenario before writing unrelated coverage.
                         - revise: the selected case itself is missing or needs correction.
                         - none: no actionable Test was selected.
                         """))
-                .to("tack:decide?id=qa-next-test-step&lane=low-pass&choices=revise,release,none")
+                .to("tack:decide?id=qa-next-test-step&choices=revise,release,none")
                 .to("direct:qa-after-selection");
 
         from("direct:qa-after-selection")
@@ -370,11 +371,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         """))
                 .to("tack:act?id=qa-release-evidence&toolProfile=" + WorkspaceReadonlyToolProfile.RELEASE_ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the latest release receipt. Prioritize a fresh reproduction or retest
-                        on the right build even without regression code. Otherwise author missing
-                        required automation before running it. Both activities have a sandbox.
-                        - execute: the selected behavior can be exercised on the verified live revision.
-                          For a retest, check that the running image contains the fix first.
+                        Choose the activity that takes over from the read-only release check.
+                        - execute: open the sandbox to run the selected case on the verified release.
+                          Rerun an integrated test repair against the same application image.
+                          For a product repair verify the running image contains the fix first.
+                          Reproduce fresh reports even without regression code.
                           Missing results or an expected failure on a live slice means execute now. Ignore unrelated open
                           Stories for an early assessment. Only a Final requires all its Stories done.
                         - author: required coverage is missing, your harness failed or your PR needs a correction.
@@ -386,7 +387,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         - blocked: a concrete prerequisite prevents execution, such as starter-only
                           behavior or a PR awaiting someone else's action. Name the missing prerequisite.
                         """))
-                .to("tack:decide?id=qa-release-ready&lane=low-pass&choices=execute,build-failed,author,rolling,blocked");
+                .to("tack:decide?id=qa-release-ready&choices=execute,build-failed,author,rolling,blocked");
 
         from("direct:qa-after-release")
                 .routeId("qa-after-release")
