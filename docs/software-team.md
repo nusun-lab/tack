@@ -53,7 +53,7 @@ For a handbook correction on an existing System, the PO's standalone `documentat
 
 Choose `secondary` to look for work independent of a blocked assignment. The team uses `wait` only to enter a Camel delay. The Director can wait directly after checking staffing, milestones and organizational blockers. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.
 
-- PO runs discovery on the first spare turn of an increment and compares alternatives in Kaneo. The next spare turn checks for a first-hand product observation through the browser activity. A successful walkthrough leads directly to a guide check. Otherwise the next spare turn checks for a usable slice to document once per increment. With no verified action the guide stays untouched. When a partial or blocked walkthrough records a new finding, PO checks whether QA needs a brief handoff to reproduce it on an early assessment. Pending deployments and unchanged findings need no repeat notice. Publish only behavior that users can actually exercise.
+- PO compares alternatives in Kaneo. The first successful discovery leads to a viability assessment. Before release, label assumptions and ask the Director for a counterexample in the private channel. Record decisions on the affected Epic. Exercise useful slices as they arrive, update the outlook from actual use and document only observed behavior. Use `propose-epic` for a worthwhile outcome beyond current commitments.
 - PM checks the next handoff, gaps in ownership and navigation. Leave unready work planned. The Director can challenge a specific gap between the mission and the emerging product without assigning work.
 - QA can start a suite under `tests/` in a System with no generated tests or extend an existing suite. An open test PR prevents closure but still allows early behavioral checks. The first secondary turn with an open assessment attempts test selection if it has not run yet. After recording behavior, review the Test against its required evidence and integrated automation. A completed assessment can have a failing verdict. Keep Final verification separate.
 - ARCH checks integration eligibility and the current head before a merge. Select publication for new API wiring or a missing contract version. Each Component still requires verified pins for its provided and consumed APIs. DEV retains independent review of ARCH's API changes.
@@ -77,7 +77,7 @@ PM can assign an independent client Story to ARCH after contract publication whi
 
 PO starts the first product-ready Epic in `in-progress`. PM can plan Stories for both this Epic and a qualified `to-do` successor. A Story starts `planned`. Once its outcome, acceptance examples, owning responsibility and prerequisites are clear, PM verifies the Epic link and moves it to `to-do`, initially unassigned. A repository still being provisioned or a busy engineer need not delay qualification.
 
-PM checks the actual repository and dependencies before assigning work under the in-progress Epic. Engineers claim their own assignments. Aim for one active responsibility and an executable successor per engineer when useful. Leave other qualified work visible and unassigned.
+Before assignment on the active Epic, PM verifies the dependencies and records the owning Component and source repository on the Story. Independent changes may share a repository. If a handoff leaves the target ambiguous, ask PM and ARCH to clarify it on the Story. Engineers claim their own assignments. Aim for one active responsibility and an executable successor per engineer when useful. Leave other qualified work visible and unassigned.
 
 DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. The source host is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`. For a deployed service, the assigned engineer checks the merged source against the build and the running digest before closing the Story. A failed package returns to the implementation owner. A pending rollout leaves the Story in review. The engineer returns a merged Defect to `in-progress` for retest. QA can also pick up an `in-review` Defect once the fix is verified merged. QA verifies the deployed revision, reproduces the original cases and closes the Defect only with passing evidence and any required regression PR integrated.
 
@@ -144,9 +144,10 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `product-experience` | PO verifies the release in OpenShift, uses the product in a sandbox and comments in Kaneo without changing status |
 | `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
-| `product-outlook` | PO discovery and investment review can update the Epic text and comment without changing status, assignment or relations. |
+| `product-outlook` | PO discovery, viability and investment review can update the Epic text and comment without changing status, assignment or relations. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
-| `delivery-management` | PM Story planning, dependency/assignment flow, and routing of validated `to-do` Defects |
+| `delivery-planning` | PM Story creation, refinement and qualification for `to-do` |
+| `delivery-management` | PM source and dependency checks, Story assignment and routing of validated `to-do` Defects |
 | `quality-test-planning` | Kaneo only. Reuse the assessment and Final, then select the next check. |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
@@ -156,7 +157,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
 | `source-control-write` | DEV publication of a validated Component commit and its PR |
 | `quality-test-edit` | One local System test edit with sandbox and SCM reads. An exhausted edit can resume once. |
-| `quality-test-authoring` | Offline verification, System PR submission and Test handoff |
+| `quality-test-verification` | Local review and binding checks. Dry runs execute no product assertions. |
+| `quality-test-authoring` | System PR submission and Test handoff |
 | `quality-test-execution` | QA sandbox, Pod checks in the build namespace, Test reads and evidence comments. Source review and Test status changes have separate activities. |
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |

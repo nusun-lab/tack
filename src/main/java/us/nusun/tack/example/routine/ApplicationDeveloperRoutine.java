@@ -173,16 +173,15 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-refresh")
                 .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find an outstanding release check. List assignments with this projectId
-                        and your assigneeId across statuses. For an in-review ticket check its
-                        exact PR. A merge still needs your live verification until the Story
-                        is done, even if the PR has not changed since the previous check.
-                        Return SUCCEEDED only for an in-review assignment with a merge, review
-                        feedback or missing PR. Name ticket, repo, PR, head and any ready successor.
-                        Otherwise return NOOP with the next independent assignment or review.
-                        Check the latest Architect request against your posted Epic verdict by
-                        repo, PR and full SHA. Check the known API repo for new PRs. Leave
-                        any new head for independent review.
+                        List your assignments once by projectId and assigneeId. For in-review
+                        work check the exact PR. A merge still needs your release check until
+                        closure. Return SUCCEEDED only for a merge, feedback or missing PR.
+                        Otherwise return NOOP with the next assignment, review or question.
+                        For a to-do Story name the ticket and target repository, leaving source
+                        verification to work selection. If unclear, identify the one question
+                        to resolve with PM and ARCH. Check for an answer if already asked.
+                        For contract reviews compare new Epic requests with your verdict by
+                        repo, PR and SHA. Recheck the head of an open PR. Skip settled merges.
                         """))
                 .to("tack:act?id=dev-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID)
                 .filter(and(exchangeProperty("act.dev-refresh.interrupted").isNotEqualTo(true),
@@ -342,13 +341,11 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setHeader(TackHeaders.PROMPT, constant("""
                         When asked to review an API, retain the repository and PR for refresh. An acknowledgement
                         leaves that review outstanding until you record the verdict on the Epic.
-                        Read only recent project chat needed for one useful technical exchange. Do not require an
-                        existing conversation before posting. Initiate one concise message when a new/updated PR, an
-                        ACTUAL implementation/access failure, technical finding, validation limitation, or named
-                        question would help PM/PO/ARCH/QA/Director act sooner; otherwise answer one fresh technical question. Do
-                        not ask PM to re-announce an assignment already represented by Kaneo to-do + assignee. Link
-                        authoritative Kaneo/SCM evidence when useful. Do not volunteer
-                        for unassigned work or repeat generic status.
+                        Read only recent private project chat needed for this exchange. For a missing
+                        implementation target, give PM and ARCH the assigned ticket and the exact
+                        hosting decision needed. Request the answer on the Story once. Otherwise
+                        answer a fresh question or share a verified finding, PR or limitation when
+                        it changes a teammate's next action. Skip status and duplicate requests.
                         """))
                 .to("tack:act?id=dev-team-chat-sync&toolProfile=" + TeamChatToolProfile.ID);
 
