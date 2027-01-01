@@ -58,9 +58,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-director")
                 .routeId("example-software-team-director")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Private mission channel ID, team ID, project and Epic IDs, last recognition,
-                        user progress, next investment, roster gaps and unresolved decisions.
-                        Keep verified references separate from reports.
+                        Cite the verified private mission channel, team, project and active Epic
+                        in working memory. Keep the current product question and its thread,
+                        last recognition, adoption outlook, roster gaps and decisions. Compress
+                        engineering progress to user outcomes. Drop individual tests, PRs
+                        and resolved handoffs unless you must personally act on them.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
@@ -151,8 +153,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         private channel ID. If unavailable check the current Epic only.
                         Look for a PO adoption question or reply, including the known thread.
                         Report one new escalation, achievement, product decision or acceptance.
-                        On no change stop. Retain the channel and last recognition. Leave engineering
-                        handoffs to their owners.
+                        On no change stop. Save just the channel and team IDs if newly discovered.
+                        Leave engineering handoffs to their owners.
                         """))
                 .to("tack:act?id=director-team-update&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
 
