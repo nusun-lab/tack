@@ -27,11 +27,11 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
     private static final String REVIEW_OWNERSHIP = """
-            You own integration of every mission PR, including your own. A docs-only PR
-            needs your review and merge even if it raises no architecture question.
-            Unblock implementation before routine handbook reviews. Integrate eligible PRs promptly.
-            A System PR adding an API waits for its authored
-            contract to merge. While DEV reviews your API, integrate independent changes.
+            You review and integrate every mission PR, including your own. On a Developer's
+            Component PR you are the independent reviewer. Only your authored API contract
+            needs the Developer's Epic verdict. Check actual repository requirements in integration.
+            Prioritize implementation over routine docs. System API wiring follows contract merge.
+            While DEV reviews your API, integrate independent changes.
             A request for changes on your current head needs your correction.
             QA owns all System test changes, including any listed on your Story.
             """;
@@ -842,7 +842,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - publication: a planned Component is missing and its API wiring has merged.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
                         - reconcile: your merged assignment needs release verification or closure.
-                        - implementation: assigned to-do or in-progress work.
+                        - implementation: assigned to-do or in-progress work. This opens the writable checkout.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs an answer or PM needs the existing UI owner.
@@ -858,22 +858,26 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-wait")
                 .delay(45000)
                 .to("direct:architect-check-queue")
-                .filter(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
-                    .to("direct:engineering-reconcile-assignment")
+                .choice()
+                    .when(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                            exchangeProperty("act.architect-refresh.outcome").isEqualTo("SUCCEEDED")))
+                        .to("direct:architect-focus-integration")
+                    .when(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
+                        .to("direct:engineering-reconcile-assignment")
                 .end();
 
         from("direct:architect-check-queue")
                 .routeId("architect-check-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Return a pending publication for publication focus. For a pending
-                        independent review check the Epic once. A matching approval enables
-                        integration and requested changes need author. While pending look for
-                        independent PRs. Never wait for CI on an unmerged API.
-                        List open PRs in the active Component repositories first. A System
-                        review only covers that repository. Then check System docs and tests.
-                        Stop at the first reviewable change. Return owner, repo, number and title
-                        for integration. Preserve your checkout and resume when the queue clears.
-                        Otherwise check your assigned queue. For a merged Story check the latest
+                        Find the next PR for your review. List active Component PRs first.
+                        You review the Developer's implementation. An open PR with no verdict
+                        needs your inspection. Then check System docs and tests. Only for your
+                        own API contract check the Developer's verdict on the Epic.
+                        Return SUCCEEDED only for a reviewable PR with owner, repo, number
+                        and title. Leave file inspection, approvals and merge to integration.
+                        Skip unchanged holds. Preserve your checkout.
+                        If none, return NOOP with your next assignment, contract correction or
+                        pending prerequisite. For a merged Story check the latest
                         feedback on that ticket. Compare the user criterion with actual behavior.
                         Separate test automation. A new user failure may contradict
                         earlier results. Give observations, leaving diagnosis and release checks to

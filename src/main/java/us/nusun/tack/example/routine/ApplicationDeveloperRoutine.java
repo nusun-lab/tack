@@ -473,6 +473,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                                 .setHeader(TackHeaders.PROMPT, constant("""
                                         Leave closed, archived or reassigned tasks unchanged. For current work
                                         record exact owner/repo/PR, head, criteria demonstrated and gaps.
+                                        Name the Architect as reviewer and integrator for an open Component PR.
                                         A matching validated PR goes to in-review, even when already merged.
                                         Leave it there for the next release check. Only live reconciliation can
                                         close a delivery Story. QA owns Defect closure. Record a mismatch with
