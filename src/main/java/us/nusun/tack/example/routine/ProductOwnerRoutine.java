@@ -93,14 +93,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
                             - viability: challenge a consequential product assumption with Director at
                               first definition or after actual use exposes a new tradeoff. Resolve a reply.
-                            - prepare: turn credible user value beyond this delivery into one qualified
-                              successor Epic for PM while current implementation or verification proceeds.
+                            - propose-epic: name the next user outcome beyond today's commitments.
+                              Develop one successor for PM while the current Epic is being built.
                             - secondary: independent product work while delivery needs an external change.
                               Check the dependency after waiting. Each focused activity can verify its own evidence.
                             Preserve the active Epic. Never treat the next opportunity as active delivery.
                             """))
                     .to("tack:decide?id=po-focus&choices=triage-ticket,acceptance,refine-epic,"
-                            + "project-setup,qa-feedback,viability,prepare,coordination,experience,documentation,secondary")
+                            + "project-setup,qa-feedback,viability,propose-epic,coordination,experience,documentation,secondary")
                     .filter(exchangeProperty("decision.po-focus.result").in("acceptance", "experience", "documentation",
                             "refine-epic", "qa-feedback", "coordination", "triage-ticket"))
                         .setHeader(TackHeaders.DECISION, body())
@@ -490,14 +490,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                     .to("tack:act?id=po-director-viability&toolProfile=" + TeamChatToolProfile.ID)
                 .end();
 
-        from("direct:po-focus-prepare")
-                .routeId("po-focus-prepare")
+        from("direct:po-focus-propose-epic")
+                .routeId("po-focus-propose-epic")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read project Epics and the leading opportunity. While one Epic is in-progress,
-                        prepare one independent successor within mission intent. Reuse the same ticket
-                        if already present. Keep weaker ideas in the outlook. Without a compelling
-                        user problem and a testable improvement return NOOP. A missing commitment
-                        stays on the current Epic. Respect any explicit limit on delivery.
+                        Read the active Epic's outlook. Assume every current promise works.
+                        What would still make someone stick with their old way of doing this?
+                        The only deliverable is one distinct future Epic. Reuse it if present.
+                        Leave current tests, documentation and delivery untouched. If no worthwhile
+                        problem has a testable improvement within mission scope, return NOOP.
                         Describe today's workaround, who benefits, evidence or assumption, the
                         before/after journey and observable Given/When/Then including recovery.
                         Keep it planned for unresolved decisions or to-do when ready for PM to
@@ -505,7 +505,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Leave the current Epic in-progress. Await acceptance and investment review
                         before activating the successor. Report both IDs and the next trial.
                         """))
-                .to("tack:act?id=po-prepare&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
+                .to("tack:act?id=po-propose-epic&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
         from("direct:po-focus-coordination")
                 .routeId("po-focus-coordination")
@@ -575,12 +575,15 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         - documentation: your guide is missing, stale or has feedback and you have observed behavior.
                         - viability: challenge an unexamined risk or act on a Director counterexample.
                         - discovery: revisit the ranking with new evidence or an alternative.
-                        - prepare: a promising outcome can be qualified for PM before acceptance.
+                        - propose-epic: a ranked opportunity beyond this Epic merits a successor.
+                          Name the user and the improvement that today's plan leaves out.
                         - wait: only an external change remains after your own checks. Name it.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
-                .to("tack:decide?id=po-capacity&choices=experience,documentation,discovery,viability,prepare,wait")
-                .setHeader(TackHeaders.DECISION, body())
+                .to("tack:decide?id=po-capacity&choices=experience,documentation,discovery,viability,propose-epic,wait")
+                .filter(exchangeProperty("decision.po-capacity.result").isNotEqualTo("propose-epic"))
+                    .setHeader(TackHeaders.DECISION, body())
+                .end()
                 .toD("direct:po-focus-${exchangeProperty.decision.po-capacity.result}");
 
         from("direct:po-focus-wait")
