@@ -88,7 +88,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                               Leave failure reports to experience and filed Defects to triage.
                             - experience: verify the implementation handoff and try the new slice.
                               Recheck a pending PR here after waiting. This activity can find its URL.
-                            - documentation: a verified user action or recovery path lacks a current System guide.
+                            - documentation: correct the guide for a task you have tried in the product.
                             - acceptance: a passing Final verification, all required children done
                               and your own successful walkthrough, or confirmation of prior PO acceptance.
                             - viability: challenge a consequential product assumption with Director at
@@ -263,32 +263,36 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                     .to("direct:po-focus-viability")
                 .end();
 
+        from("direct:po-focus-documentation")
+                .routeId("po-focus-documentation")
+                .choice()
+                    .when(exchangeProperty("act.po-experience.outcome").isEqualTo("SUCCEEDED"))
+                        .to("direct:po-documentation-entry")
+                    .otherwise()
+                        .to("direct:po-focus-experience")
+                .end();
+
         from("direct:po-documentation-entry")
                 .routeId("po-documentation-entry")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Retain the System repository, verified behavior, guide corrections and submitted PR."))
                 .to("tack:thought-enter?name=po-guide&maxTokens=600")
-                .to("direct:po-focus-documentation")
-                .to("tack:thought-exit?name=po-guide");
-
-        from("direct:po-focus-documentation")
-                .routeId("po-focus-documentation")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Own docs/product.md in the System. Start with the first verified usable slice.
-                        A read-only task can be useful before the next screen works. Use the last
-                        walkthrough and the Epic record. With no verified action, return NOOP.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Your walkthrough: ${exchangeProperty.act.po-experience.summary}
+                        Maintain docs/product.md in the System. Use the interaction you tried
+                        or the verified steps in a standalone handbook assignment. Without a
+                        usable task, return NOOP. Keep plans and mock observations in Kaneo.
                         Check main and any open guide PR. Walk a newcomer through a real task with a
                         fictional example, the exact choice to select, its confirmation, a likely mistake
                         and how to recover. Verify each claim against what you tried, including which
                         controls were disabled and which identity you used. Never promise an untried
                         alternate path. Explain how to return and what the product remembers.
-                        Use the verified entry point and name current limitations. With only a starter or an
-                        untried journey, report the needed walkthrough and leave future intent in Kaneo.
-                        Never claim a screen from a contract. Omit PR numbers, release history and test counts.
+                        Give the entry point and current limitations. Omit release history and test counts.
                         If the guide already explains the current experience and limitations, stop without edits.
                         PM owns navigation. Report the docs PR and any newly discovered product questions.
                         """))
-                .to("tack:act?id=po-documentation&toolProfile=" + ProjectDocumentationToolProfile.ID);
+                .to("tack:act?id=po-documentation&toolProfile=" + ProjectDocumentationToolProfile.ID)
+                .to("tack:thought-exit?name=po-guide");
 
         from("direct:po-focus-experience")
                 .routeId("po-focus-experience")
@@ -572,7 +576,6 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         - experience: a merged implementation or live QA observation warrants
                           checking the owning Component and trying it. Before the first merge
                           skip cluster and guide work. No waiting for a teammate to send a URL.
-                        - documentation: your guide is missing, stale or has feedback and you have observed behavior.
                         - viability: challenge an unexamined risk or act on a Director counterexample.
                         - discovery: revisit the ranking with new evidence or an alternative.
                         - propose-epic: a ranked opportunity beyond this Epic merits a successor.
@@ -580,7 +583,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         - wait: only an external change remains after your own checks. Name it.
                         A release blocks live evaluation only. Do not repeat a completed or unchanged investigation.
                         """))
-                .to("tack:decide?id=po-capacity&choices=experience,documentation,discovery,viability,propose-epic,wait")
+                .to("tack:decide?id=po-capacity&choices=experience,discovery,viability,propose-epic,wait")
                 .filter(exchangeProperty("decision.po-capacity.result").isNotEqualTo("propose-epic"))
                     .setHeader(TackHeaders.DECISION, body())
                 .end()

@@ -49,7 +49,7 @@ For a bounded assignment or when further work needs new evidence, the PO records
 
 ## Using delivery waits
 
-For a handbook correction on an existing System, the PO's standalone `documentation` subroutine opens a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
+The PO writes the user guide from a product walkthrough. A published contract or mock response alone cannot establish a usable task. For a handbook correction on an existing System, supply the verified steps to the PO's standalone `documentation` subroutine to open a guide PR. Give its exact repository, PR number and head to the Architect's standalone `integration` subroutine for review. That assignment ends after review and integration. Use the complete Architect routine for provisioning and publication.
 
 Choose `secondary` to look for work independent of a blocked assignment. The team uses `wait` only to enter a Camel delay. The Director can wait directly after checking staffing, milestones and organizational blockers. Check the `*-capacity` decisions under Routines and compare them with actual sleep in Personas. A second check of an unchanged dependency, a duplicate comment or a new ticket without user value is not progress.
 
