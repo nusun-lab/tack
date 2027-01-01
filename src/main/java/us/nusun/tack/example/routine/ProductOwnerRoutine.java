@@ -387,29 +387,38 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Story, Test and Defect IDs and evidence locators.
                         """))
                 .to("tack:thought-enter?name=po-acceptance-focus&maxTokens=500")
-                .to("direct:po-epic-acceptance")
-                .to("direct:po-check-closure")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the selected Epic's delivery state only. Use get_task and get_task_relations.
+                        Account for every required Story and Test, including early assessments. Verify the
+                        last open children by ID. In-review remains open even after merge and passing QA.
+                        Return BLOCKED with the ticket, state and owner for any open or unknown child.
+                        Only explicitly deferred nonblocking Defects may remain planned.
+                        Return SUCCEEDED only with the Epic ID, all required children confirmed done
+                        and the exact Final Test ID. Leave product judgment to acceptance.
+                        """))
+                .to("tack:act?id=po-delivery-state&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID)
+                .filter(and(exchangeProperty("act.po-delivery-state.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.po-delivery-state.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:po-epic-acceptance")
+                    .to("direct:po-check-closure")
+                .end()
                 .to("tack:thought-exit?name=po-acceptance-focus");
 
         from("direct:po-epic-acceptance")
                 .routeId("po-epic-acceptance")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the selected Epic and get_task_relations first. If any required Story or
-                        Test is still open, stop before reviewing files. Return the ticket and owner,
-                        and identify a live slice to try if available. Accept only when current QA
-                        evidence demonstrates the Gherkin and all blocking Defects have passing evidence.
-                        Identify the exact Final verification Test for this Epic. If missing, request it
-                        from QA and stop. An early assessment or your own browser check cannot replace it.
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Delivery check: ${exchangeProperty.act.po-delivery-state.summary}
+                        Assess this Epic against its Gherkin, passing Final and resolved blocking Defects.
+                        Match the QA run to integrated System tests. A pass relying on an unmerged
+                        repair needs a recheck by QA. An early assessment or your own browser check
+                        cannot replace Final.
                         For a disputed integration check the linked PR with pull_request_read (method get)
                         and verify the relevant file on main. Reuse your own observations on the same
                         deployed revision. Require both a passing Final and your own use, with fresh evidence
                         for failed cases and the full journey after repair. If your own evaluation is
                         missing, return to experience with the live Route before deciding.
-                        Before accepting, read back every previously
-                        open required child by ID with get_task. A merge receipt cannot establish Done.
-                        If a Story or Test is still in-review, even after merge and passing QA, leave the Epic
-                        in-progress and report the ticket and assignee for reconciliation. Do not waive it, close it
-                        yourself or record acceptance yet. Only deferred nonblocking Defects may remain planned.
+                        Before recording acceptance recheck the Epic. If the child count or status
+                        conflicts with the delivery check, leave it open and report the owner and gap.
                         Check every required user journey against actual child coverage, including the UI and
                         cross-service interactions. For a browser require QA's real clicks, observed UI changes and
                         network results. Ask what counterexample would still pass. Inspect the relevant integrated
