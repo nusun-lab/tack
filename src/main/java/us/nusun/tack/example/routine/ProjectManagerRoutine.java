@@ -95,7 +95,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - planning: decompose or qualify Stories on the current Epic. Once covered,
                               prepare the PO's next to-do Epic while delivery proceeds. Name the target
                               Epic in your reason. Resolve gaps from new product or design decisions.
-                            - active-flow: name a concrete assignment gap or changed prerequisite.
+                            - active-flow: fix a handoff missing its source before assigning a successor.
+                              Name the Story, engineer and missing or newly available prerequisite.
                               When each owner has a current task and ready successor, use secondary.
                               The catalog cannot tell you whether a Story changed hands.
                               Either engineer can build a client from a published API. Check that
@@ -286,10 +287,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
-                        For assign, match an unassigned to-do Story on the in-progress Epic to its Component and engineer.
-                        Name the user action and visible result. Serving an API does not exclude
-                        serving the screen. Only separate a client with its own Story and owner.
-                        A separate client can start from fixtures.
+                        For assign, match one to-do Story on the active Epic to its Component and engineer.
+                        Repair an incomplete handoff first. Name the user action and visible result.
+                        Identify where the screen lives. Independent client and service Stories can
+                        share one Component when their edits are independent. Follow the actual design.
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
@@ -321,13 +322,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
                         Verify a story-labeled to-do child of the in-progress Epic. If qualification
                         is missing, return to planning. Never assign its parent or a future increment.
-                        For this Story only, check the proposed owner's to-do
-                        and in-progress work. If this handoff already exists, the Story is
-                        claimed or the owner has a ready successor, stop. Use the Epic
-                        child relations and read the chosen ticket. Assign its whole outcome,
+                        Read the Epic child relations and the chosen ticket. Stop for claimed
+                        work or a complete handoff. For a new assignment check the owner's
+                        to-do and in-progress work. Stop if they have a ready successor.
+                        Assign the whole outcome,
                         including promised controls and visible results. If it spans different
                         owners, return to planning to split it before assignment.
-                        The ticket is the handoff. Do not restate or narrow it in a comment.
+                        The ticket is the handoff. A caller still needs a place to commit its code.
                         Check catalog-info.yaml on main in the annotated repository. Verify the
                         Component, System and provided or consumed API. A client can code against
                         a published contract with a fixture. If blocked on a PR, confirm its head,
@@ -335,13 +336,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         is incomplete or an edit depends on unfinished changes, leave it unassigned.
                         Preserve review capacity for ARCH. In-review frees coding capacity.
                         Keep changes to shared state with one owner.
-                        Use the same single Story ID for every write. Preserve acceptance criteria,
-                        replacing only the placeholders in its description with Component and repo.
-                        Set only its owner with update_task_assignee. Keep it to-do.
-                        Engineers claim and close their own work.
-                        Read back get_task_relations on the Epic. Report actual status and owner
-                        for the handoff and any unassigned to-do. An assignee-filtered list
-                        cannot show unowned work. Return any further handoff to selection.
+                        Before assignment, ensure this Story's description names the verified
+                        target Component and owner/repo. Add them with update_task even if no
+                        placeholder exists. Preserve the criteria. If hosting is undecided,
+                        return the question for ARCH. A verified contract alone is insufficient.
+                        Use update_task_assignee only for a missing owner. Keep it to-do.
+                        Read back this Story. Report its actual owner, status, Component and
+                        source. Engineers claim and close their own work.
                         """ + engineeringIdentities))
                 .to("tack:act?id=pm-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 

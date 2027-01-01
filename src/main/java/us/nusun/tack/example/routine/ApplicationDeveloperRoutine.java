@@ -74,8 +74,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               investigated or under repair. Leave code changes for assigned work.
                             - refresh: missing project, identity or review coordinates require discovery.
                               After posting a verdict check for another independent review or assignment.
-                            - coordination: a fresh inbound question needs your judgment, or a currently verified failure
-                              on assigned work needs a handoff to its owner.
+                            - coordination: answer a question or report a verified blocker. If an assigned
+                              Story lacks a clear source, ask PM and ARCH once for the owning
+                              Component and repository before waiting.
                             - complete: required Epics are accepted and done and your delivery follow-up is settled.
                             - wait: no outstanding review, assignment, useful local check or concrete
                               investigation can advance. Name the dependency. A pending rollout leaves
@@ -134,7 +135,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-focus-coordination")
                 .routeId("dev-focus-coordination")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Focused Developer coordination for one fresh inbound technical question or teammate exchange.
+                        Resolve one missing assignment prerequisite or fresh technical question.
                         Implementation closeout handles outbound PR/blocker/finding awareness.
                         """))
                 .to("tack:thought-enter?name=dev-coordination-focus&maxTokens=250")
