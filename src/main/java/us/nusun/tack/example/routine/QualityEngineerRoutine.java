@@ -266,10 +266,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         PRs for separate reviews. Report any new Defect ID and who acts next.
                         For Final recheck required Stories. If scope changed during the run,
                         preserve partial findings and leave Final open until the new work is deployed.
-                        A broken probe leaves this Test in-progress for foundation. Correct
-                        and rerun the affected checks before judging the behavior.
-                        If the scoped checks ran against the applicable revision and required automation is
-                        integrated, close the Test now with update_task_status and read it back. Record the
+                        Match the tested System revision to integrated automation. A feature
+                        listing or earlier PR merge cannot cover a later local binding fix.
+                        A broken probe or unmerged fix needs foundation and a rerun from main.
+                        Keep the Test in-progress. For completed checks on the applicable revision,
+                        close the Test with update_task_status and read it back. Record the
                         verdict separately. FAIL still completes an executed assessment and needs defect handling.
                         PO acceptance, Architect disposition and PM permission are never Test prerequisites.
                         Never rerun unchanged checks solely to obtain closure. Leave an open required
@@ -527,8 +528,11 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         cases remain. If the required regression is missing and there is no fresh
                         report, name the missing case for foundation and stop. Do not rebuild the
                         suite in temporary scripts.
-                        For Final require all Stories done and deployed. Run the full integrated
-                        suite and browser journey. Record partial evidence if interrupted.
+                        For Final require all Stories done and deployed. Start from clean,
+                        current System main. Record git rev-parse HEAD before running the full
+                        suite and browser journey. A stale branch, local edits or a harness
+                        failure make Final incomplete. Preserve the evidence and return PARTIAL
+                        for foundation. Leave edits and commits to test authoring.
                         Follow actual UI controls on a phone viewport. Confirm the intended choice
                         is enabled and selected before submit. Verify the same user's resulting
                         state after reload and in any independent session required by this Test.
