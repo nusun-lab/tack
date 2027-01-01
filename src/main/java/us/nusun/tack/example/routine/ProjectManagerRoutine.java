@@ -31,7 +31,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         this.runs = runs;
         engineeringIdentities = """
 
-                Reuse verified engineer IDs. Resolve missing IDs by exact Kaneo email: DEV %s, ARCH %s.
+                Match names and roles by Kaneo user ID. Resolve missing IDs by email: DEV %s, ARCH %s.
                 Unconfigured or unmatched accounts are provisioning blockers.
                 """.formatted(accounts.accounts().get("miles").email().orElse("unconfigured"),
                 accounts.accounts().get("avery").email().orElse("unconfigured"));
@@ -322,20 +322,17 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
                         Verify a story-labeled to-do child of the in-progress Epic. If qualification
                         is missing, return to planning. Never assign its parent or a future increment.
-                        Read the Epic child relations and the chosen ticket. Stop for claimed
-                        work or a complete handoff. For a new assignment check the owner's
-                        to-do and in-progress work. Stop if they have a ready successor.
-                        Assign the whole outcome,
-                        including promised controls and visible results. If it spans different
-                        owners, return to planning to split it before assignment.
-                        The ticket is the handoff. A caller still needs a place to commit its code.
+                        Read the chosen ticket and its siblings. Stop for claimed work or a complete
+                        handoff. Group work by assignee ID. Repair an unusable assignment first.
+                        Leave further work unassigned when that person has a ready successor.
+                        Split a multi-owner outcome in planning. Keep promised controls and visible
+                        results together. A caller still needs a place to commit its code.
                         Check catalog-info.yaml on main in the annotated repository. Verify the
-                        Component, System and provided or consumed API. A client can code against
-                        a published contract with a fixture. If blocked on a PR, confirm its head,
-                        status and the exact missing prerequisite in the base repo. If provisioning
-                        is incomplete or an edit depends on unfinished changes, leave it unassigned.
-                        Preserve review capacity for ARCH. In-review frees coding capacity.
-                        Keep changes to shared state with one owner.
+                        Component, System and provided or consumed API. Can this change build on
+                        main today? A fixture lets a client use a published contract. Two operations
+                        on the same state need a common implementation. If a teammate is still
+                        creating it, leave the dependent Story unassigned and prefer independent
+                        work. Verify a pending merge in the base repository. Preserve ARCH review time.
                         Before assignment, ensure this Story's description names the verified
                         target Component and owner/repo. Add them with update_task even if no
                         placeholder exists. Preserve the criteria. If hosting is undecided,
@@ -476,7 +473,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         - documentation: update System navigation for new pages or changed project basics.
                         - coordination: a concrete unresolved product, design, guide or coverage gap
                           needs its owner. Ask once. Leave the work and lifecycle with that owner.
-                        - wait: all actionable work has owners and nothing changed. No status chatter.
+                        - wait: assignments are covered and nothing changed. A qualified backlog
+                          may remain unassigned. No status chatter.
                         Do not fill capacity with speculative tasks or duplicate a pending handoff.
                         """))
                 .to("tack:decide?id=pm-capacity&lane=low-pass&choices=active-flow,planning,documentation,coordination,wait")
@@ -495,10 +493,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks. Report the current assignment and
-                        ready successor for DEV and ARCH separately. QA Tests occupy neither.
-                        In-review leaves room for coding. Identify the first unowned validated
-                        Defect or to-do Story on the in-progress Epic that could advance the journey.
+                        Use one project-scoped list_tasks. Group by assignee ID. For each engineer
+                        name current work, a ready successor and any handoff missing its target.
+                        In-review frees coding capacity. Only look for another qualified Story or
+                        validated Defect on the active Epic when an engineer has room for it.
                         Flag a to-do Epic without qualified Stories for planning. If a merge is the
                         dependency, use the Story handoff and pull_request_read method=get
                         on that base PR now. In-review can persist through deployment.
