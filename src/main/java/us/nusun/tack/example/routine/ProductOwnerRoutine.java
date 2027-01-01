@@ -499,13 +499,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read the active Epic's outlook. Assume every current promise works.
                         What would still make someone stick with their old way of doing this?
-                        The only deliverable is one distinct future Epic. Reuse it if present.
-                        Leave current tests, documentation and delivery untouched. If no worthwhile
-                        problem has a testable improvement within mission scope, return NOOP.
-                        Describe today's workaround, who benefits, evidence or assumption, the
-                        before/after journey and observable Given/When/Then including recovery.
-                        Keep it planned for unresolved decisions or to-do when ready for PM to
-                        decompose. Assign yourself, attach the epic label and verify ID and status.
+                        Choose one obstacle to adoption. Describe the actual workaround, who
+                        loses out and what change would justify switching. Mark assumptions.
+                        Leave unrelated ideas in the outlook. With no credible investment, return NOOP.
+                        Refine the existing successor or create one Epic for that outcome.
+                        Compare the before/after journey with observable Given/When/Then including
+                        recovery. Decide what you can now. Keep it planned for a specific open
+                        product question. Once PM can decompose it, set to-do even before technical
+                        design. Assign yourself, attach the epic label and verify ID and status.
                         Leave the current Epic in-progress. Await acceptance and investment review
                         before activating the successor. Report both IDs and the next trial.
                         """))
