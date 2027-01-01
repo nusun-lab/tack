@@ -4,9 +4,10 @@ final class BrowserGuidance {
     private BrowserGuidance() {}
 
     static final String COVERAGE = """
-            Which control served by the product did the user operate? A form injected by a
-            test, a scripted POST or a direct API call proves only endpoint behavior. Separate
-            fixture setup from the user journey. Record any missing or disabled required control.
+            Scope assertions to the changed view. Could the original page pass unchanged?
+            Operate the promised control and verify the effect within the promised steps.
+            A visible button alone proves availability. Injected forms and API calls can set up
+            fixtures but cannot prove a browser journey. Report missing or disabled controls.
             """;
 
     static final String VISIT = """
@@ -30,7 +31,9 @@ final class BrowserGuidance {
             Append --ignore-certificate-errors-spki-list=<that pin> to the Chromium args.
             Never use a blanket certificate exception. Record use of this scoped exception.
             Use browser.newPage(), record response URLs/status and page errors. Start at the user
-            entry page. Follow its links, fill actual controls and submit. Verify the rendered result.
+            entry page. Follow links, type and tap as a user would. Avoid DOM writes and
+            scripted element clicks that bypass user input. Check the rendered result and count
+            every required interaction, including repeated entry, against the promised journey.
             A direct URL can diagnose a broken link but cannot prove navigation. Close the browser.
             """;
 
