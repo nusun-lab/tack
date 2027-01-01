@@ -141,7 +141,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         to test-engineering for release checks. A request for changes goes to foundation.
                         Check the latest Epic handoff for an unverified product failure or newly
                         delivered interaction. Take it to explore, even with an open automation PR.
-                        If no Test is known, find the ready Epic and its children for planning.
+                        If no Test is known, find the in-progress Epic and its children for planning.
                         Skip source review. Stop at the first actionable fact or unchanged prerequisite.
                         """))
                 .to("tack:act?id=qa-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
@@ -149,7 +149,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
         from("direct:qa-focus-test-planning")
                 .routeId("qa-focus-test-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Plan Tests only. Find the active or ready Epic, its acceptance criteria and
+                        Plan Tests only. Find the in-progress Epic, its acceptance criteria and
                         existing child Tests and open Defects. Preserve each ID with its title, label
                         and status. Check in-review and in-progress Defects for a fix handoff.
                         Check the latest Epic comments for a reported failure on a delivered slice.
@@ -307,7 +307,7 @@ public class QualityEngineerRoutine extends RouteBuilder implements RoutineProvi
                         Keep the PR state intact. Select ONE Test. Name its exact ticket and ONLY its
                         required components. Skip integration-only waits after execution. Once selected,
                         avoid further selection comments. Prioritize reconciling already merged test PRs. Verify the test label, Epic parent, Gherkin,
-                        owning repository and done prerequisites before claiming to-do. A ready Epic permits early test
+                        owning repository and done prerequisites before claiming to-do. An in-progress Epic permits early test
                         authoring. For an in-progress Test with confirmed parent and scope, return it immediately.
                         A done Epic permits a clarified retest after PO rejects a related Defect and records
                         expected behavior. Use the dedicated status tool.

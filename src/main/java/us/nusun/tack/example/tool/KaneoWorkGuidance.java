@@ -42,7 +42,8 @@ final class KaneoWorkGuidance {
 
     static final String LIFECYCLE = DEFECT_HANDOFF + """
             Use planned, to-do, in-progress, in-review and done. In-review is for Stories, Tests and Defects
-            awaiting source integration. SCM owns merge state. PM prepares and assigns work. Engineers claim and
+            awaiting source integration. SCM owns merge state. To-do means qualified for planning or assignment.
+            PO selects one in-progress Epic for delivery. PM assigns its executable Stories. Engineers claim and
             reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
             with evidence for the actual behavior. PO owns Epic activation and acceptance. Only done satisfies
             prerequisites. Archive abandoned work with a reason. Use dedicated status and assignment tools.

@@ -76,11 +76,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                             link in chat cannot establish that the deployment is unavailable.
                             Planned behavior belongs to delivery. An unmerged change, pending
                             rollout or missing walkthrough target needs no Defect. A missing
-                            commitment belongs on this Epic. Improvements beyond it stay in the
-                            outlook until explicit acceptance and an investment decision.
+                            commitment belongs on this Epic. Keep one in-progress Epic for delivery.
+                            A to-do Epic is qualified for planning only.
                             - project-setup: retry initial setup only when the first Epic is missing.
                             - refine-epic: a new decision changes scope, ownership or priority, or
-                              the first assigned implementation Story starts its Epic. A QA Test is independent.
+                              the first Epic needs activation after a product question is resolved.
                             - qa-feedback: settle a new product question or disagreement in Kaneo.
                             - triage-ticket: assign priority or resolve a dispute on a specific Defect
                               already filed in Kaneo. Identify that Defect by ticket in your reason.
@@ -117,7 +117,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         What changed for the user? Read get_task_relations once on the current Epic.
                         It includes child status and assignee. Use project-scoped list_tasks for a
                         missing Epic or new Defects. Check the Epic itself for new product questions.
-                        Report a question, Defect, first assignment on a to-do Epic or Final ready
+                        Report a question, Defect, missing activation of the first Epic or Final ready
                         to assess. For an untried interaction in review or done, use its Story
                         comments to locate the implementation PR. Recheck that base PR with
                         pull_request_read method=get. An unchanged ticket cannot confirm a PR
@@ -138,11 +138,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-epic-definition")
                 .routeId("po-epic-definition")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read the Epic. To-do means ready. Check the child label. A QA Test can start
-                        before implementation. Once an implementation Story is assigned in
-                        to-do, in-progress, in-review or done, use update_task_status on the
-                        parent Epic to move it from to-do to in-progress and verify with get_task.
-                        For activation alone stop after that transition. Otherwise address the new
+                        Read the selected Epic. Activate the first product-ready Epic in-progress
+                        and verify it. Only the investment review can authorize delivery of a successor.
+                        Otherwise address the new
                         question or observed gap. Decide which user outcome is required now from
                         the mission and the Epic. You own that decision even if the implementation
                         boundary is unsettled. Record the decision once where the team can use it.
@@ -157,8 +155,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         on the existing task, verify the label, and retain its ticket. For a label lookup that reports
                         Workspace not found, read list_workspaces and copy the exact ID for the project's workspace.
                         Check the known ticket or title even when an epic-filtered query is empty.
-                        Promote the single planned, product-ready Epic to to-do. Keep Next in the
-                        outlook while required delivery remains open. Resolve a reopened gap first.
+                        Keep a qualified successor to-do while delivery remains open.
+                        Resolve a reopened gap first.
                         Edit only the Epic. PM links Stories and QA links Tests. Leave those
                         relations alone. Replace superseded text in place. Keep delivery status,
                         task lists, checklists and dated progress out of its description. Leave the
@@ -175,10 +173,11 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         is SUCCEEDED. Recover a partial creation before attempting another.
                         PM creates the project and decomposes your Epic into Stories afterwards.
                         Check the project for an existing Epic, including partially filed work. If found, return
-                        its exact locator and current decision for refinement or acceptance. Keep prospective
-                        outcomes in its outlook. Otherwise create the first Epic for the core journey. Define observable
-                        Given/When/Then acceptance and assign yourself. If product-ready, create it in to-do and attach the
-                        epic label. Use planned when there is a concrete unresolved product question. Before ending, verify
+                        its exact locator and current decision for refinement or acceptance.
+                        Otherwise create the first Epic for the core journey. Define observable
+                        Given/When/Then acceptance, assign yourself and attach the epic label.
+                        Start this first delivery in-progress now. Use planned only for a concrete
+                        unresolved product question. Before ending, verify
                         the task, label, assignee and status. A verified Kaneo project is sufficient for ready product work
                         while repository provisioning, channel access and delivery staffing are pending.
                         Record the product vision in Kaneo. Name the intended users and the long-term
@@ -603,7 +602,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In the SAME verified project, check for active or partially filed Epics first.
                         Reuse a matching one. Never start a second active increment. Otherwise create ONE
-                        PO-owned Epic for the chosen improvement, epic label, to-do. Keep the existing System,
+                        PO-owned Epic for the chosen improvement with the epic label. Activate it
+                        in-progress with update_task_status. Keep the existing System,
                         services and contracts as the baseline. State what users can do today, why improving
                         it matters, and observable Given/When/Then examples for the new journey, failure or
                         recovery, and regression protection. Decide product ambiguities. Carry forward the

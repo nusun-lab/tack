@@ -91,7 +91,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:example-software-team-architect")
                 .routeId("example-software-team-architect")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        For each new Epic in this project, check the journey against the existing contracts,
+                        For the in-progress Epic, check the journey against the existing contracts,
                         service boundaries and deployed behavior. Reuse existing repositories, extending the
                         reviewed API first when a new capability requires it. Start with open work. Keep assigned tickets, failed checks after merge, unresolved
                         feedback and open System or Component PRs at the top with the next action for each.
@@ -581,8 +581,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Verify get_task still names you and is ready. An unassigned, planned
                         or other owner's item is never yours to claim. QA owns System tests,
                         including harness repairs. Skip items awaiting QA retest.
-                        Check labels, parent Epic and actual prerequisites. A to-do Epic allows
-                        development. Report a misrouted ticket to PM without changes.
+                        Check labels, the in-progress parent Epic and actual prerequisites.
+                        A to-do Epic is future work. Report a misrouted ticket to PM without changes.
                         Claim only your own eligible to-do item with update_task_status.
                         Return the verified in-progress ticket, assignee, outcome, repository,
                         criteria and validation target. Otherwise return NOOP.

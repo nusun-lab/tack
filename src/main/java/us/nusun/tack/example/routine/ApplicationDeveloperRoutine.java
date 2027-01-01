@@ -364,7 +364,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Read assigned in-progress and to-do work only. Filter by projectId, assigneeId
                         and status. Use the selected task and its parent once. Skip previous deliveries. Planned work belongs to PM even when
                         assigned. Prefer a reproduced repair, then a PO-validated Defect, then a Story.
-                        Read the ticket, parent Epic and blocking relations. Skip pending prerequisites,
+                        Verify the parent Epic is in-progress. Check blocking relations. Skip pending prerequisites,
                         open PRs awaiting review and items awaiting deployment or QA. Preserve an explicit
                         investigation question separately. For a repair of your merged work, verify the
                         failed criterion and absence of an open repair PR.

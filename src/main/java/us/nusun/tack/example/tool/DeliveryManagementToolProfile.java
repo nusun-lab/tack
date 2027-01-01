@@ -34,15 +34,15 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
     @Override
     public List<ToolProfile> toolProfiles() {
         return List.of(
-                work(PLANNING).allowTools(KaneoMcpServer.ID, "create_task", "create_label")
+                work(PLANNING).allowTools(KaneoMcpServer.ID, "create_task", "create_label", "update_task_status")
+                        .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::checkPromotion)
                         .rejectToolArguments(KaneoMcpServer.ID, "create_task", args -> checkStory(args, "title"))
                         .rejectToolArguments(KaneoMcpServer.ID, "create_label", args -> checkStory(args, "name"))
                         .build(),
                 developerHub.addNamedCatalogRead(work(ID))
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.deliveryReads())
-                        .allowTools(KaneoMcpServer.ID, "update_task_status", "update_task_assignee")
-                        .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::checkPromotion)
+                        .allowTool(KaneoMcpServer.ID, "update_task_assignee")
                         .build());
     }
 
@@ -50,7 +50,7 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
         try {
             var request = mapper.readTree(arguments);
             if ("title".equals(field) && (request == null || !"planned".equals(request.path("status").asText()))) {
-                return "Create the Story with status=planned. Promote it in delivery flow after assigning its owner.";
+                return "Create the Story with status=planned. Verify its Epic link and qualify it before assignment.";
             }
             String value = request == null ? "" : request.path(field).asText().strip();
             if ("name".equals(field) ? "story".equals(value)
@@ -76,7 +76,7 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
             return "Supply valid Kaneo task fields.";
         }
         return "Edit existing Story content only. Leave titles to planning. Omit status and assignee fields. "
-                + "Use dedicated assignment tools for promotion to to-do. Leave claims and closure to engineers.";
+                + "Use update_task_status in planning and update_task_assignee in delivery flow. Leave claims and closure to engineers.";
     }
 
     private String checkPromotion(String arguments) {
@@ -115,7 +115,8 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         + (ID.equals(id) ? RepositoryWritingGuidance.OWNERSHIP : "") + """
                         - Only create planned Stories under an existing PO-owned Epic. Use a behavior title
                           such as "Story — A visitor can find a record" and create_label name story, color #2563eb.
-                          Check the Epic children first and verify each subtask relation from Epic to Story.
+                          Check existing Epic children before creating. Verify each subtask relation from Epic to Story.
+                          Qualify in planning with update_task_status to to-do. Assign separately in flow.
                           Never create an Epic, Test or Defect. A missing Epic belongs to PO.
                         - Keep dependencies acyclic. Repair a relation only after reading its exact ID, direction, and
                           downstream consequences. Verify the corrected graph before promoting work.
