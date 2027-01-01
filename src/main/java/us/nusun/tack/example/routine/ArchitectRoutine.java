@@ -30,10 +30,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
             You review and integrate every mission PR, including your own. On a Developer's
             Component PR you are the independent reviewer. Only your authored API contract
             needs the Developer's Epic verdict. Check actual repository requirements in integration.
-            Prioritize implementation over routine docs. System API wiring follows contract merge.
+            Unblock engineering before routine docs and tests. System API wiring follows contract merge.
             While DEV reviews your API, integrate independent changes.
             A request for changes on your current head needs your correction.
-            QA owns all System test changes, including any listed on your Story.
+            QA authors System test changes. You still review and merge them.
             """;
 
     private final AgentRunStore runs;
@@ -466,16 +466,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         exchangeProperty("act.architect-publication.outcome").isEqualTo("PARTIAL")))
                     .delay(30000)
                     .to("direct:architect-check-publication")
-                .end()
-                .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
-                        exchangeProperty("act.architect-publication.outcome").isEqualTo("SUCCEEDED")))
-                    .to("direct:architect-submit-component")
                 .end();
 
         from("direct:architect-check-publication")
                 .routeId("architect-check-publication")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read-only verification. Check the API PR first. An open authored PR ends this
+                        Read-only verification. Resuming confirmed merged wiring? Check its PipelineRun
+                        first in the known development namespace. Reuse verified repository and PR
+                        locators. Otherwise check the API PR first. An open authored PR ends this
                         check immediately. Report its head and missing review or integration. An empty
                         draft needs contract work. Open System wiring needs integration after API merge.
                         Never use the shell to change Git or call the SCM write API here. Only integration
@@ -505,7 +503,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         PARTIAL only for publication in flight after merged wiring. NOOP for pending
                         review or no missing target. BLOCKED for failed or unverifiable publication.
                         """))
-                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION);
+                .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
+                .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-publication.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:architect-submit-component")
+                .end();
 
         from("direct:architect-submit-component")
                 .routeId("architect-submit-component")
@@ -857,6 +859,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-wait")
                 .routeId("architect-focus-wait")
                 .delay(45000)
+                .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-publication.outcome").isEqualTo("PARTIAL")))
+                    .to("direct:architect-check-publication")
+                .end()
                 .to("direct:architect-check-queue")
                 .choice()
                     .when(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
