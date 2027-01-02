@@ -514,9 +514,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Registry publication and Microcks import. Pending: return run name and resume after wait.
                         Failed: return exact failure. Only after success use sandbox_exec for publication proof.
                         Read schema-registry-group-id and schema-registry-artifact-id in each API catalog-info.yaml.
-                        Use the platform Apicurio Route (from TechDocs or pipeline) with curl -fsS on
-                        /apis/registry/v3/groups/{group}/artifacts/{artifact}/versions/{clone COMMIT}/content. Compare
-                        bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
+                        Compare that commit's specification.yaml with its exact published bytes using
+                        the publication profile guidance. Report the full Git revision from command output.
                         Include the verified development namespace and clone TaskRun name in the summary
                         alongside each API ref, repository, PR, clone COMMIT, published version and
                         comparison. In the summary map each existing Component to its responsibility,

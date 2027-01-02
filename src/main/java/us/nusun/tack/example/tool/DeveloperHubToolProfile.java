@@ -30,6 +30,16 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
             have merged, stop before build lookup. Read tekton.dev/v1 PipelineRun and TaskRun only
             in this System's verified development namespace. An empty result or denied read is
             not a reason to probe guessed namespaces, other projects or unrelated pods.
+            After git fetch in the API clone let Git expand the clone TaskRun COMMIT's unique
+            prefix. Never retype the full hash. In one command with the verified Apicurio Route,
+            group and artifact, use the same shell variable for both reads:
+              dir=$(mktemp -d) &&
+              v=$(git rev-parse --verify '<first 12 hex digits>^{commit}') && echo "$v" &&
+              git show "$v:specification.yaml" > "$dir/source" &&
+              curl -fsS "$route/apis/registry/v3/groups/$group/artifacts/$artifact/versions/$v/content" -o "$dir/published" &&
+              cmp "$dir/source" "$dir/published"
+            Match the printed full revision to the TaskRun. On 404 check this artifact's versions.
+            Stay on this API. Other artifacts and alternate endpoints cannot verify its publication.
             """;
     public static final String SYSTEM = "developer-hub-system";
     public static final String GOLDEN_PATHS = "developer-hub-golden-paths";
