@@ -135,9 +135,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         2. Integrate your validated initial contract, then its System wiring.
                            For a revision to an established contract choose feedback for a pending
                            verdict, author for requested changes or integration for an approved head.
-                        3. After reviewed API and wiring merge, publication verifies all required
-                           versions and continues directly into one missing Component submission.
-                           A client may start while its provider builds. Repeat for the next missing boundary.
+                        3. After API and wiring merge, publication verifies the required versions
+                           and checks which responsibilities still need a Component.
+                           A client may start while its provider builds.
                         Start with the simplest boundaries that satisfy the mission. Separate ownership
                         or extract services only for demonstrated needs. Preserve required deployment boundaries.
                         - design: publish the design in the System. Correct stale architecture guidance
@@ -514,16 +514,31 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
                         Include the verified development namespace and clone TaskRun name in the summary
                         alongside each API ref, repository, PR, clone COMMIT, published version and
-                        comparison. For SUCCEEDED identify one missing Component. Report separately
-                        which API it implements and which it calls, with pins for each.
-                        A PR head is not a publication.
+                        comparison. In the summary map each existing Component to its responsibility,
+                        provided and consumed APIs. Name one uncovered role and its verified pins,
+                        or report that all roles are covered. A PR head is not a publication.
                         PARTIAL only for publication in flight after merged wiring. NOOP for pending
                         review or no missing target. BLOCKED for failed or unverifiable publication.
                         """))
                 .to("tack:act?id=architect-publication&toolProfile=" + DeveloperHubToolProfile.PUBLICATION)
                 .filter(and(exchangeProperty("act.architect-publication.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.architect-publication.outcome").isEqualTo("SUCCEEDED")))
-                    .to("direct:architect-submit-component")
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Current publication evidence: ${exchangeProperty.act.architect-publication.summary}
+                            Does a distinct responsibility still need its own Component?
+                            - covered: the current check found no gap. Reuse a scaffold even if
+                              it lacks implementation or a Story still lacks an owner.
+                            - provider: a locally owned API lacks an implementing Component.
+                            - caller: a distinct client needs a repository and the provider is known.
+                              Compare existing consumers by purpose, regardless of name.
+                            - hold: evidence conflicts, wiring is pending or a required pin is missing.
+                            Use the current check over older plans. Identify the role and API in your reason.
+                            """))
+                    .to("tack:decide?id=architect-component-gap&choices=covered,provider,caller,hold")
+                    .filter(exchangeProperty("decision.architect-component-gap.result").in("provider", "caller"))
+                        .setHeader(TackHeaders.DECISION, body())
+                        .to("direct:architect-submit-component")
+                    .end()
                 .end();
 
         from("direct:architect-submit-component")
@@ -538,8 +553,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Last publication check: ${exchangeProperty.act.architect-publication.summary}
                         Reuse only matching verified API versions. Publication owns the Tekton
                         and Registry checks. Component deployment is downstream of this task.
-                        Submit only the missing Component identified in this publication check.
-                        A provider can itself consume other APIs.
+                        Submit only the selected ${exchangeProperty.decision.architect-component-gap.result}.
+                        If existing wiring or a pending task covers that responsibility, return NOOP.
                         Read the System, exact API entities and template metadata once. Check for
                         pending wiring and existing repositories. Choose a componentName for
                         that responsibility and verify its availability in the catalog.
@@ -547,9 +562,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         API and next stage without submitting anything.
                         Submit component-golden-path with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
-                        A missing provider requires implementsApi=true, apiRef and providedApiVersion.
-                        Use implementsApi=false and omit both top-level API fields only for a caller
-                        whose API providers are already accounted for. Never count its own contract as a dependency.
+                        For provider set implementsApi=true, apiRef and providedApiVersion.
+                        For caller set implementsApi=false and omit both top-level API fields.
                         In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
                         Copy the full version from the matching verified publication. Cross-check
