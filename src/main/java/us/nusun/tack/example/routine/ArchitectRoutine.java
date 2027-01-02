@@ -363,8 +363,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Locate ONE target API in this mission's activated System before authoring.
                         Map each API to the service that owns it. A client-only Component needs no draft.
-                        Prefer a cohesive first service. Check the proposed lowercase apiId as kind API
-                        before submission. Keep the service and namespace webhook DNS label within 63 characters.
+                        Discover existing APIs through System hasPart and open wiring PRs.
+                        For a new API choose one capability name. An empty exact API lookup
+                        confirms availability. Proceed to submission instead of trying synonyms.
+                        Keep the service and namespace webhook DNS label within 63 characters.
                         Check open authored PRs before inspecting the default branch. For an open PR
                         report its head and review status. A placeholder on main is expected until merge.
                         Verify the API's catalog descriptor with get_file_contents on the generated repository.
@@ -376,7 +378,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Stop at submission and return its taskId. Pending or mismatched evidence is
                         incomplete. Do not read other Systems for examples or bootstrap a repository.
                         """))
-                .to("tack:act?id=architect-api-target&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
+                .to("tack:act?id=architect-api-target&toolProfile=" + DeveloperHubToolProfile.GOLDEN_PATHS)
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Choose observe for a submitted API task with a verified task ID awaiting
                         confirmation. The presence of a generated wiring PR does not change this.
@@ -493,11 +495,10 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         draft needs contract work. Open System wiring needs integration after API merge.
                         Never use the shell to change Git or call the SCM write API here. Only integration
                         merges PRs. Only the Registry comparison below needs a shell.
-                        For each API authored by this System, name its implementing Component
-                        from providesApis in catalog or System wiring. If absent the provider is
-                        the missing target. A consuming client proves only the caller exists.
-                        After providers, consider other planned boundaries. Distinguish external
-                        APIs already served elsewhere. Exclude Component builds from this check.
+                        Match each locally owned API to a Component that lists it in providesApis.
+                        Type service, repository names and consumesApis cannot establish ownership.
+                        For any unmatched local API target its provider first. Then consider other
+                        planned boundaries. Exclude externally served APIs and Component builds.
                         For missing Components with merged API wiring, verify the needed API publications now.
                         Resolve the development namespace from System and Domain namespaceSuffix.
                         Use resources_list with apiVersion tekton.dev/v1, kind PipelineRun or
@@ -513,8 +514,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
                         Include the verified development namespace and clone TaskRun name in the summary
                         alongside each API ref, repository, PR, clone COMMIT, published version and
-                        comparison. For SUCCEEDED describe one missing Component's responsibility with
-                        verified pins for every provided and consumed API. A PR head is not a publication.
+                        comparison. For SUCCEEDED identify one missing Component. Report separately
+                        which API it implements and which it calls, with pins for each.
+                        A PR head is not a publication.
                         PARTIAL only for publication in flight after merged wiring. NOOP for pending
                         review or no missing target. BLOCKED for failed or unverifiable publication.
                         """))
@@ -545,8 +547,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         API and next stage without submitting anything.
                         Submit component-golden-path with componentName, description, systemRef,
                         implementationProfile="quarkus-camel-openapi" and quarkusBuildTarget="jvm".
-                        A provider sets implementsApi=true, apiRef and providedApiVersion for its own contract.
-                        A client-only Component sets implementsApi=false and omits both top-level API fields.
+                        A missing provider requires implementsApi=true, apiRef and providedApiVersion.
+                        Use implementsApi=false and omit both top-level API fields only for a caller
+                        whose API providers are already accounted for. Never count its own contract as a dependency.
                         In either case list only the APIs it calls in consumedApis, with
                         entries {"apiRef":"api:default/<dependency>","version":"<that dependency's clone COMMIT>"}.
                         Copy the full version from the matching verified publication. Cross-check
