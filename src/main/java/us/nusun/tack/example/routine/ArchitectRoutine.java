@@ -345,10 +345,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         after checking failed events, no branch or PR, no catalog entity or System wiring. Escalate
                         ambiguous ownership or residual wiring to the Director. Keep independent work moving.
                         Completed: verify generated repo, catalog metadata and actual generated PR.
-                        Pair the entity ref with its full source URL in the repository map. System activation
-                        lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
-                        merge that activation. A successful merge is final. Verify with a read only.
-                        Return the System repository from the catalog for staffing and documentation. An API draft always returns to contract without
+                        Pair the entity ref with its full source URL in the repository map. For
+                        System activation use the Domain repo (domain-org and domain-repo). Verify and
+                        merge that activation. Verify the merge once, return the annotated System
+                        repository and stop. Contract discovery belongs to the next activity.
+                        An API draft always returns to contract without
                         merging its System PR. For Component wiring confirm its
                         provided API (if any) and consumed versions in the generated source. A completed task
                         with an open wiring PR still needs integration here. Review its diff and current
@@ -402,8 +403,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-author")
                 .routeId("architect-author-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Work only on the verified API target and current product decisions.
-                        Recheck the API descriptor, branch and live PR head before editing.
+                        Deliver the authored contract PR. Recheck the selected API descriptor,
+                        branch and live PR head. Resume existing edits. Write the real operations
+                        before linting. Skip exploratory lint on the empty starter or throwaway probes.
                         For a correction match the findings to that head and amend the same PR.
                         Leave a changed head or a head still awaiting review untouched.
                         If the descriptor or ownership does not match,
@@ -414,8 +416,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and recovery. Which operation supplies every view field and authority? Distinguish
                         what each caller receives from what the view renders. Shared entry information
                         alone cannot establish a privileged role. Raise conflicting rules with PO.
-                        Protect changes with current
-                        resource identity or version atomically, including stale retries after replacement.
+                        Protect mutations atomically with identity or version, including stale retries.
                         Define all browser-facing operations the product needs. Prefer simple JSON and explicit
                         error bodies. Author specification.yaml on a Git branch with unique operationIds, required
                         requests, responses and valid examples. Check each stated invariant against
@@ -424,8 +425,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         An EventListener or webhook URL receives build events and cannot serve this API.
                         Use sandbox_exec for git and validation.
                         %s
-                        Read git rev-parse HEAD and label lint output with the real head after commit. Push the
-                        branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
+                        Push the branch and confirm remote SHA. Open/update the API PR with actual exit code, error and
                         warning counts and head copied from output. Re-read the PR and correct mismatches.
                         If the base is the generated draft with no implemented operations, return
                         SUCCEEDED with the initial contract PR, head, lint receipt, Epic and wiring PR.

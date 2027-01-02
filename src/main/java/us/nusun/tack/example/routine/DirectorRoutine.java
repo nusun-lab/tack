@@ -166,21 +166,22 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Check the active Epic and its implementation Stories only. Reuse the verified
                         project or locate it by mission ID. Read get_task_relations for the Epic and
-                        get_task for the first relevant Story. Return SUCCEEDED when acceptance
-                        scenarios and linked implementation Stories define a testable journey.
-                        Look for qualified (to-do or underway) work. Return PARTIAL for missing
-                        decomposition, planned placeholders, Tests alone or a future Epic.
-                        Report project, Epic, Story and acceptance target. Identify any executable
-                        to-do or active implementation work for DEV, its owner and target Component.
-                        If only QA has work, say so. Repository verification follows.
+                        get_task for the first relevant Story. This check establishes testable
+                        intent. Report the Epic, acceptance target and linked implementation Story.
+                        A qualified to-do Story is sufficient even with no assignee, Component,
+                        QA ticket or deployed code. QA writes the tests from these requirements.
+                        SUCCEEDED for this evidence, PARTIAL if only the implementation target
+                        is missing, NOOP for missing decomposition or planned placeholders alone.
+                        Include any known Component for DEV. Verify repositories separately.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.BACKLOG_ID)
                 .filter(and(exchangeProperty("act.director-orientation.interrupted").isNotEqualTo(true),
-                        exchangeProperty("act.director-orientation.outcome").isEqualTo("SUCCEEDED")))
+                        exchangeProperty("act.director-orientation.outcome").in("SUCCEEDED", "PARTIAL")))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Backlog: ${exchangeProperty.act.director-orientation.summary}
-                            Query the mission System by exact name with verbose=true. Return its
-                            annotated source repository for QA. If DEV has implementation work,
+                            Without a qualified Story on an active Epic return NOOP. Otherwise
+                            query the mission System by exact name with verbose=true. Return its
+                            annotated source repository for QA even before assignment. If DEV has a target,
                             follow the matching hasPart Component by exact name with verbose=true.
                             Confirm its System and annotated source repository match that work.
                             A provider or consumer can qualify. Omit missing or unrelated targets.
@@ -211,8 +212,10 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         With no teammates start only the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
                         For the first QA or DEV start require a decomposed active Epic with acceptance
-                        scenarios and qualified Stories. Start QA with the scaffolded System
-                        repository for early tests. Start DEV with concrete work in its matching
+                        scenarios and qualified Stories. Start QA now with the scaffolded System
+                        repository, including on a System-only PARTIAL result. QA needs no owner,
+                        Test ticket, Component or deployment to start authoring. Separately,
+                        start DEV with concrete work in its matching
                         scaffolded Component repository. A contract PR, proposed repository or
                         unrelated Component never qualifies. No need to wait for a deployment.
                         Use the current backlog and scaffold evidence above. Missing evidence

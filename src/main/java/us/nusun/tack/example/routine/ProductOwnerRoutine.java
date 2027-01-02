@@ -210,13 +210,14 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-check-defects")
                 .routeId("po-check-defects")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        List planned tasks once with the verified projectId and status=planned.
-                        Look for a QA Defect awaiting a product decision, even if unassigned
-                        or absent from Epic children. Skip explicit deferrals without new evidence.
-                        Check comments only for an uncertain disposition. Return SUCCEEDED with
-                        one pending taskId, title and failed criterion, otherwise NOOP.
+                        Is a filed QA Defect waiting on you? Use one list_tasks with projectId
+                        and status=planned. Read pagination.total first. Zero means NOOP now.
+                        The other columns are empty by design. Never try other filters.
+                        From planned tasks only, skip Stories, Tests and prior deferrals. Check
+                        comments only on an uncertain Defect. Return SUCCEEDED with one pending
+                        taskId, title and failed criterion even before Epic linking, otherwise NOOP.
                         """))
-                .to("tack:act?id=po-check-defects&lane=low-pass&toolProfile=" + ProductOwnershipToolProfile.INBOX_ID)
+                .to("tack:act?id=po-check-defects&toolProfile=" + ProductOwnershipToolProfile.INBOX_ID)
                 .filter(and(exchangeProperty("act.po-check-defects.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.po-check-defects.outcome").isEqualTo("SUCCEEDED")))
                     .setProperty("poPendingDefect", exchangeProperty("act.po-check-defects.summary"))
@@ -601,9 +602,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-consider-work")
                 .routeId("po-consider-work")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Your proposed independent work: ${body.reason}
-                        If it is still useful, select its activity. A delivery blocker alone does not prevent product work.
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Reassess your proposed secondary work after the Defect check.
                         Which independent contribution can you finish while delivery proceeds?
                         - experience: a merged implementation or live QA observation warrants
                           checking the owning Component and trying it. Before the first merge

@@ -9,7 +9,10 @@ public final class RepositoryWritingGuidance {
                 : "curl -fsS '%s' -o /sandbox/cf-idp-ruleset.yaml".formatted(rulesUrl);
         return """
                 For specification.yaml changes use the same Spectral rules as the publication pipeline.
-                Keep all OpenAPI examples schema-valid. Put malformed requests in negative tests.
+                Write a self-contained specification first. Keep examples schema-valid and
+                malformed requests in negative tests. Run the pinned lint command directly.
+                Rule names and descriptions are not dependencies to download. Investigate
+                supporting files only for an actual resolution error from this command.
                 %s
                 Run npx --yes @stoplight/spectral-cli@6.15.0 lint --ruleset /sandbox/cf-idp-ruleset.yaml
                 on the exact proposed document. Fix errors. Commit, then run the same check on clean HEAD,

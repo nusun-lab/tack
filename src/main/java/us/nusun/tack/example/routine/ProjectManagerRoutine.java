@@ -183,8 +183,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             Connect its private Mattermost channel in Nusun Labs. Reuse an existing
                             verified channel. Otherwise resolve the team with list_teams({}) once.
                             Omit team_id entirely. If rejected, stop and report the error.
-                            Use the project slug, check collisions and record the Mission ID in the
-                            channel purpose. Preserve the project description and its mission marker
+                            Use the project slug, check collisions and put only the Mission ID in
+                            the channel purpose (250 characters maximum). Preserve the project
+                            description and its mission marker
                             when adding a missing channel ID. Return the project link and both IDs.
                             Onboarding handles members and kickoff. Channel delays leave work in
                             Kaneo available for planning and assignment.
@@ -365,8 +366,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-planning")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Your only deliverable here is implementation Stories under a real existing Epic.
-                        List project Epics. First cover the in-progress Epic. Once its Stories are
-                        qualified, prepare the next PO-owned to-do Epic if present. Never assign here.
+                        Work on one Epic per pass. Cover the active Epic first. Once its first
+                        journey is qualified, return that handoff now. Prepare a successor in a
+                        separate pass when active work is covered. Never assign here.
                         Reuse existing Stories. Revisit planned children with enough detail to qualify.
                         Before declaring coverage complete check the latest Epic decisions against
                         affected children. Replace superseded criteria in place. Preserve the original

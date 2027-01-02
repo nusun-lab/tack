@@ -76,7 +76,11 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), "get_file_contents", "list_pull_requests", "pull_request_read")
                         .build(),
-                scm.allowNormalMerges(delivery(TASK).allowTool(SERVER, TASK_LOGS), mapper).build(),
+                scm.allowNormalMerges(addNamedCatalogRead(ToolProfile.builder(TASK))
+                        .allowTool(SERVER, TASK_LOGS)
+                        .mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.deliveryReads())
+                        .denyTools(scm.id(), "search_repos", "search_repositories"), mapper).build(),
                 delivery(CONTRACT).allowTool("sandbox", "sandbox_exec")
                         .allowTool(KaneoMcpServer.ID, "create_task_comment")
                         .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + """
