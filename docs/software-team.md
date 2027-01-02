@@ -90,7 +90,7 @@ Before assignment on the active Epic, PM verifies the dependencies and records t
 
 DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. The source host is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`.
 
-The assigned Developer or Architect owns Story closure. For a service, the engineer traces the merge through the build to the running image and checks the Story’s criteria against the deployed behavior. A pending rollout or inconclusive check leaves it in review with a specific next check. A failed build or reproduced mismatch returns it to `in-progress` for repair. Once the criteria pass, the engineer records the evidence and moves the Story to `done`. QA and the PO can flag contrary evidence. Pending assessments, Final verification and product acceptance do not hold a verified Story open.
+The assigned Developer or Architect owns Story closure. For a service, the engineer traces the merge through the build to the running image and checks the Story’s criteria against the deployed behavior. A pending rollout or inconclusive check leaves it in review with a specific next check. A failed build, reproduced mismatch or unimplemented criterion returns the Story to `in-progress`. If the next part belongs in a different Component, the same engineer can continue there after verifying its source and checking for overlapping work. Once the criteria pass, the engineer records the evidence and moves the Story to `done`. QA and the PO can flag contrary evidence. Pending assessments, Final verification and product acceptance do not hold a verified Story open.
 
 The engineer returns a merged Defect to `in-progress` for retest. QA can also pick up an `in-review` Defect once the fix is verified merged. QA verifies the deployed revision, reproduces the original cases and closes the Defect only with passing evidence and any required regression PR integrated.
 
@@ -150,7 +150,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |
 | `team-status` | Read a known private channel and the relevant tasks. Recover missing channel coordinates through onboarding or guidance. |
-| `delivery-queue` | PM checks the project board. The assignment activity verifies merge dependencies in source control. |
+| `delivery-queue` | PM checks the project board and recent private handoffs when waiting on a dependency. The assignment activity verifies merge dependencies in source control. |
 | `team-backlog` | Read the active Epic and linked Stories for staffing and coverage checks. |
 | `integration-queue` | ARCH lists open PRs and checks assignments. The integration activity inspects and merges eligible PRs. |
 | `developer-orientation` | Developer identifies assigned work, repository ownership and open contract reviews through read-only queries. |

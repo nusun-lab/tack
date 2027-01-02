@@ -286,8 +286,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .to("tack:act?id=pm-readiness&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Readiness: ${exchangeProperty.act.pm-readiness.summary}
-                        For assign, match one to-do Story on the active Epic to its Component and engineer.
-                        Repair an incomplete handoff first. Name the user action and visible result.
+                        Choose assign to repair an incomplete source handoff on a claimed Story
+                        or match a to-do Story to its Component and engineer. Name the user action and visible result.
                         Identify where the screen lives. Independent client and service Stories can
                         share one Component when their edits are independent. Follow the actual design.
                         Walk from an empty product to the first visible result. Prefer the
@@ -321,10 +321,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Selected handoff: ${body.reason}
                         Catalog: ${exchangeProperty.act.pm-readiness.summary}
-                        Verify a story-labeled to-do child of the in-progress Epic. If qualification
+                        For a new assignment verify a story-labeled to-do child of the in-progress Epic. If qualification
                         is missing, return to planning. Never assign its parent or a future increment.
-                        Read the chosen ticket and its siblings. Stop for claimed work or a complete
-                        handoff. Group work by assignee ID. Repair an unusable assignment first.
+                        Read the chosen ticket and its siblings. Repair a missing source on an existing
+                        Story before assigning overlapping work. For claimed work give the same engineer
+                        the verified source in a comment and stop. Preserve owner and status. Skip complete handoffs.
                         Prioritize the earliest missing user interaction over refinements or actions
                         requiring it. If it is stuck, recover its actual prerequisite. Tell DEV what
                         comes first and why in the Story. Assign it when usable, even before staffing.
@@ -475,8 +476,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Look ahead one handoff. For the next user-visible result which prerequisite
                         changed, who can act independently, and which dependency is only assumed?
-                        - active-flow: a Component or merge could unlock a Story. Check before
-                          waiting for a reply. A client can start against the published contract.
+                        - active-flow: a new source, partial delivery or merge can unlock work
+                          even without a board change. Verify before waiting for a reply.
                         - planning: qualify refined Stories or prepare the next to-do Epic before waiting.
                         - documentation: update System navigation for new pages or changed project basics.
                         - coordination: a concrete unresolved product, design, guide or coverage gap
@@ -502,10 +503,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Read one unfiltered page with list_tasks for the verified projectId.
-                        Stop on that response. Report changed status or owner by taskId for the
-                        active Epic, including any unassigned Defect. An in-review Story leaves
-                        coding capacity. Report uncertainty for rows outside the page.
-                        Assignment and dependency checks belong to active flow.
+                        Report changed status or owner by taskId, including unassigned Defects.
+                        When waiting on a handoff or in-review work, check the last five posts
+                        once in the known private mission channel for new decisions, blockers or
+                        Components. Stop there. In-review cannot tell you whether a PR merged.
+                        Route changed prerequisites to active flow for verification.
                         """))
                 .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.FLOW_ID);
     }

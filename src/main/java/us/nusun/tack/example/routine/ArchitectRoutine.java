@@ -355,7 +355,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         provided API (if any) and consumed versions in the generated source. A completed task
                         with an open wiring PR still needs integration here. Review its diff and current
                         head, merge when safe, verify the merge and report the exact implementation repo
-                        and pins. PM can verify the Component directly. Exit after one check if pending.
+                        and pins with the behavior it hosts. Exit after one check if pending.
                         """))
                 .to("tack:act?id=architect-task&lane=low-pass&toolProfile=" + DeveloperHubToolProfile.TASK);
 
@@ -590,6 +590,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .end()
                 .to("tack:thought-exit?name=architect-component")
                 .filter(exchangeProperty("act.architect-task.outcome").isEqualTo("SUCCEEDED"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Component result: ${exchangeProperty.act.architect-task.summary}
+                            For verified merged wiring, give PM and DEV the newly available behavior,
+                            Component and exact source URL once in the private mission channel.
+                            Distinguish a place to implement from a working release. Skip duplicates.
+                            """))
+                    .to("tack:act?id=architect-component-handoff&toolProfile=" + TeamChatToolProfile.ID)
                     .to("direct:architect-check-queue")
                     .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
                             exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP")))

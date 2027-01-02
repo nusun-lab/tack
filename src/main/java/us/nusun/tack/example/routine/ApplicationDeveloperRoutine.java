@@ -61,9 +61,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               Verify and close your own Stories against their criteria even while
                               QA assessments or Epic acceptance are pending. While a build runs
                               take other work, then return after a change or wait.
-                            - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
-                              For a behavior change, choose this when the owning Component and its repository are verified.
-                              An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
+                            - implementation: claim ready assigned work or finish an outstanding criterion.
+                              After a partial delivery, resume your Story in the Component that owns the
+                              remaining behavior, even from in-review. A verified matching source resolves
+                              a hosting question. No chat confirmation, new ticket or QA verdict is needed.
                               Prioritize validated Defects. An older merged PR does not make reopened work a reconciliation.
                               You own the Component's runtime settings. If your client targets the wrong address
                               and the provider Service is known, choose implementation and fix your client now.
@@ -167,9 +168,10 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-refresh")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         List your assignments once by projectId and assigneeId. For in-review
-                        work check the exact PR. A merge still needs your release check until
-                        closure. Return SUCCEEDED only for a merge, feedback or missing PR.
-                        Otherwise return NOOP with the next assignment, review or question.
+                        work check the exact PR until settled. Return SUCCEEDED for an unchecked
+                        merge, feedback or missing PR. After a partial release, check the System
+                        for the missing Component. Return NOOP with the remaining criterion
+                        and its source for implementation, or the specific unresolved dependency.
                         For a to-do Story name the ticket and target repository, leaving source
                         verification to work selection. If unclear, identify the one question
                         to resolve with PM and ARCH. Check for an answer if already asked.
@@ -350,15 +352,16 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .to("tack:thought-enter?name=dev-selection&maxTokens=250")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Select one assignment for verification. Use your existing project and whoami ID.
-                        Read assigned in-progress and to-do work only. Filter by projectId, assigneeId
-                        and status. Use the selected task and its parent once. Skip previous deliveries. Planned work belongs to PM even when
+                        Read your assigned work by projectId and assigneeId. Select in-progress,
+                        to-do or an in-review Story with an unfinished criterion after a partial merge.
+                        Use the task and its parent once. Skip completed criteria. Planned work belongs to PM even when
                         assigned. Prefer a blocking repair, then the work that unlocks the first
                         unfinished interaction. Respect PM ordering and resume a coherent edit
                         before switching to a successor. Leave refinements until the journey works.
                         Verify the parent Epic is in-progress. Check blocking relations. Skip pending prerequisites,
-                        open PRs awaiting review and items awaiting deployment or QA. Preserve an explicit
-                        investigation question separately. For a repair of your merged work, verify the
-                        failed criterion and absence of an open repair PR.
+                        criteria awaiting review or rollout and Defects awaiting QA. Keep investigation
+                        questions separate. For remaining work after a merge, check that no other
+                        Story or open PR already covers it. An unbuilt criterion is source work.
                         For behavior use the owning Component's source annotation. Read catalog-info.yaml on
                         main. Return ticket ID, status, criterion, owner/repo, kind, System and matching
                         providesApis or consumesApis. Stop at the descriptor. A kind API holds the contract.
@@ -380,7 +383,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                             Use get_task to recheck ownership and status. For behavior require the
                             selection's verified Component, System and repository. Stop on missing
                             evidence or mismatch. Leave source inspection to the checkout.
-                            Move your to-do ticket or verified in-review repair to in-progress once.
+                            Move your to-do ticket or unfinished in-review work to in-progress once.
                             Confirm in-progress and report taskId, ticket, acceptance target and owner/repo.
                             Already in progress is ready. Return SUCCEEDED only for a confirmed claim.
                             """))

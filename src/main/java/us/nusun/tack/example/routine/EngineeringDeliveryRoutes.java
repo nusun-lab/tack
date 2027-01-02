@@ -101,9 +101,10 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Use these reports to focus on one assignment. Verify get_task, owner,
                         project, status and criteria. Stop on mismatched tickets or stale evidence.
                         Record the PR, merge, build, ready image and observed behavior once.
-                        For a reproduced mismatch against this ticket's criteria record the URL, action,
-                        expected and actual result and return it to in-progress for repair. Inconclusive
-                        or conflicting evidence leaves it open. Name the missing proof and next check.
+                        If a promised interaction is still unbuilt, return the Story to in-progress.
+                        Name the unfinished criterion and owning Component or missing source.
+                        For a reproduced mismatch record URL, action, expected and actual result and
+                        return it to in-progress for repair. If only proof is missing, name the next check.
                         HTTP tests with a simulated service cannot establish a browser journey.
                         When the release meets every criterion of this Story, move it to
                         done now, independently of other Stories, Tests or Epic acceptance. For a verified
