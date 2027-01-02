@@ -15,10 +15,14 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
     private static final String CATALOG_IDENTITY = """
-            API and Component names are unique per kind across Systems in a catalog namespace.
-            Before creation query the exact proposed kind and name with verbose=true. Use a short
-            System-qualified name. If it belongs elsewhere choose another and check again. Reconcile
-            an existing match here. Submit the checked name unchanged.
+            For new apiId and componentName values, name the capability in lowercase, e.g.
+            reservations or pickup-scheduling. Omit the System prefix and entity-type suffixes.
+            Scaffolding builds <system>-<apiId>-api and <system>-<componentName>-service.
+            Avoid generic names like api that say nothing about the service's responsibility.
+            Names are unique per kind across Systems in a catalog namespace. Query the exact
+            kind and name with verbose=true. Reuse an existing match in this System. For a
+            collision elsewhere, choose a more specific capability and check again.
+            Submit the checked name unchanged.
             """;
     private static final String PUBLICATION_READS = """
             A catalog API can be an unpublished draft. Until the authored API and its System wiring

@@ -293,7 +293,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .routeId("architect-focus-platform")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         In Domain %s identify one System for the whole product. For a new product use
-                        its lowercase name for systemName. Check the exact System, repository and Domain
+                        its lowercase name alone for systemName, without a -system suffix.
+                        Check the exact System, repository and Domain
                         PRs before creation. Other Systems with similar goals belong to different teams.
                         Existing repo, task or PR: return its locator for reconciliation. Never resubmit.
                         If absent, fetch metadata and execute system-golden-path once. Guidance: %s.
@@ -510,7 +511,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         bytes with git show COMMIT:specification.yaml in that API repo after git fetch.
                         Include the verified development namespace and clone TaskRun name in the summary
                         alongside each API ref, repository, PR, clone COMMIT, published version and
-                        comparison. SUCCEEDED starts provisioning: name one missing Component with
+                        comparison. For SUCCEEDED describe one missing Component's responsibility with
                         verified pins for every provided and consumed API. A PR head is not a publication.
                         PARTIAL only for publication in flight after merged wiring. NOOP for pending
                         review or no missing target. BLOCKED for failed or unverifiable publication.
@@ -533,11 +534,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Last publication check: ${exchangeProperty.act.architect-publication.summary}
                         Reuse only matching verified API versions. Publication owns the Tekton
                         and Registry checks. Component deployment is downstream of this task.
-                        Submit only the missing Component named in this publication check.
+                        Submit only the missing Component identified in this publication check.
                         A provider can itself consume other APIs.
                         Read the System, exact API entities and template metadata once. Check for
-                        pending wiring and existing repositories. Use the exact componentName
-                        verified available in the catalog, including the System prefix.
+                        pending wiring and existing repositories. Choose a componentName for
+                        that responsibility and verify its availability in the catalog.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything.
                         Submit component-golden-path with componentName, description, systemRef,
