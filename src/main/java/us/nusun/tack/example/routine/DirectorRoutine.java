@@ -1,6 +1,9 @@
 package us.nusun.tack.example.routine;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import us.nusun.tack.framework.run.AgentRun;
+import us.nusun.tack.framework.run.AgentRunStore;
+import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import us.nusun.tack.example.tool.TeamChatToolProfile;
@@ -11,16 +14,25 @@ import us.nusun.tack.framework.run.AgentRunRequest;
 import us.nusun.tack.framework.routine.RoutineDefinition;
 import us.nusun.tack.framework.run.AgentRunAdmissionService;
 import us.nusun.tack.framework.routine.TackHeaders;
-import us.nusun.tack.framework.tool.ToolProfileRegistry;
+import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
 
 import java.util.List;
+
+import static org.apache.camel.builder.PredicateBuilder.and;
 
 @ApplicationScoped
 public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
     static final int MAX_ACTIVE_MISSION_RUNS = 7;
 
+
     public record AgentRunBatch(List<AgentRunRequest> agentRuns) {}
+
+    private final AgentRunStore runs;
+
+    public DirectorRoutine(AgentRunStore runs) {
+        this.runs = runs;
+    }
 
     @Override
     public List<RoutineDefinition> routines() {
@@ -37,121 +49,212 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .build();
     }
 
+    // While either specialty has yet to join, decide admission directly from the
+    // observation. A second focus decision was discarding observed staffing gaps.
+    private boolean unstaffed(AgentRun current, String routineId) {
+        return runs.runsByMission(current.missionId()).stream().noneMatch(run -> routineId.equals(run.routineId()));
+    }
+
     @Override
     public void configure() {
         from("direct:example-software-team-director")
                 .routeId("example-software-team-director")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Mission anchor, active roster and capacity, staffing gates and escalations. Preserve exact Kaneo
-                        workspace/project IDs and project slug, Mattermost team/channel IDs, Gitea system and component
-                        owner/repo pairs, qualifying Epic and PO IDs, and verified readiness across thought updates.
+                        Cite the verified private mission channel, team, project and active Epic
+                        in working memory. Keep the current product question and its thread,
+                        last recognition, adoption outlook, roster gaps and decisions. Compress
+                        engineering progress to user outcomes. Drop individual tests, PRs
+                        and resolved handoffs unless you must personally act on them.
                         """))
                 .to("tack:thought-enter?name=director-root&maxTokens=450")
                 .setProperty(AgentRunAdmissionService.CAPACITY_MAXIMUM_PROPERTY, constant(MAX_ACTIVE_MISSION_RUNS))
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Read mission_roster with view coverage. Record active roles and remaining capacity.
-                        PM is always required. A verified PM vacancy can be filled before any external foundation exists.
-                        """))
-                .to("tack:act?id=director-startup-roster&toolProfile=" + ToolProfileRegistry.NONE_ID)
-                .to("direct:director-start-missing-runs")
+                .setProperty(AgentRunAdmissionService.ONE_RUN_PER_PERSONA_PROPERTY, constant(true))
+                .to("direct:director-focus-staffing")
                 .setProperty("decision.director-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.director-mission-complete.result").isNotEqualTo("yes"))
-                    .to("direct:director-orientation")
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Choose exactly one highest-value Director focus.
-                            - staffing: PM or an already-required role is missing, or fresh evidence warrants checking
-                              a missing role's gate. Check project and channel readiness for PO and ARCH. Check the
-                              documented repository architecture and a PO-owned to-do or in-progress Epic for DEV and QA.
-                            - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
-                              question needs Director judgment.
+                    .to("direct:director-check-progress")
+                    .setHeader("directorRoster", method("missionRosterService",
+                            "rosterView(${exchangeProperty.mission.id}, 'history', 'coverage', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            You alone staff roles here. Never delegate staffing to a teammate.
+                            Initial staffing is checked separately. A deferred specialty is healthy.
+                            Current AgentRuns:
+                            ${header.directorRoster}
+
+                            Choose exactly one highest-value Director focus. Acceptance ends a milestone.
+                            Keep the team available through PO investment review. A new Epic reuses the team.
+                            Never restart a completed PO solely because all work was accepted.
+                            Reassess completion even on an unchanged update. Distinguish an outstanding
+                            mission commitment from feedback the PO wants before investing again.
+                            A prerequisite being built is normal. Do not chase routine handoffs.
+                            Never add gates. Implementation PRs precede deployed acceptance evidence.
+                            - staffing (when offered): replace a failed owner, recover declined admission
+                              or reactivate a completed role for new work.
+                            - milestone: set direction once at kickoff. Later name the new achievement
+                              and who earned credit. An unfinished task or reminder is not a milestone.
+                            - direction: test the PO's adoption case at first definition or when actual
+                              use changes the evidence. Follow through on a new product tradeoff.
+                            - guidance: recover a missing private channel ID once PM has onboarded you,
+                              or resolve a fresh cross-role blocker, mission interpretation or PO question.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
-                            - wait: the mission is not complete and neither staffing nor Director judgment is useful now.
-                            Director does not arbitrate routine merge authority or integrate pull requests. Architect owns
-                            the integration queue for all current-mission PRs regardless of author. Director does not own
-                            backlog decomposition; PO owns epic product outcomes and PM owns delivery flow.
-                            Choose exactly one value.
+                            - wait: name the unfinished commitment and the change you expect.
+                              A parked idea or optional future trial alone needs no monitoring.
                             """))
-                    .to("tack:decide?id=director-focus&choices=staffing,guidance,complete,wait")
+                    .removeHeader("directorRoster")
+                    .to("direct:director-select-focus")
+                    .filter(exchangeProperty("decision.director-focus.result").isEqualTo("staffing"))
+                        .setProperty("directorStaffingReason", simple("${body.reason}"))
+                    .end()
                     .toD("direct:director-focus-${exchangeProperty.decision.director-focus.result}")
-                .end()
                 .end()
                 .to("tack:thought-exit?name=director-root");
 
+        from("direct:director-admit-staff")
+                .routeId("director-admit-staff")
+                .split(body())
+                    .doTry()
+                        .to("direct:start-agent-run")
+                    .doCatch(SandboxAdmissionDeferredException.class)
+                        .log(LoggingLevel.WARN, "Director deferred staffing while waiting for sandbox admission evidence: "
+                                + "${exchangeProperty.CamelExceptionCaught.message}")
+                    .end()
+                .end();
+
+        from("direct:director-check-progress")
+                .routeId("director-check-progress")
+                .choice()
+                    .when(exchange -> unstaffed(exchange.getProperty("agentRun", AgentRun.class), ApplicationDeveloperRoutine.ID)
+                            || unstaffed(exchange.getProperty("agentRun", AgentRun.class), QualityEngineerRoutine.ID))
+                        .setProperty("directorStaffingChecked", constant(true))
+                        .to("direct:director-orientation")
+                        .setProperty("directorStaffingReason", simple("""
+                                Active backlog: ${exchangeProperty.act.director-orientation.summary}
+                                Scaffold evidence: ${exchangeProperty.directorScaffolds}
+                                """))
+                        .to("direct:director-focus-staffing")
+                    .otherwise()
+                        .removeProperty("directorStaffingChecked")
+                        .to("direct:director-team-update")
+                .end();
+
+        // Do not reconsider a deferred admission on the very same observation.
+        from("direct:director-select-focus")
+                .routeId("director-select-focus")
+                .choice()
+                    .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
+                        .to("tack:decide?id=director-focus&choices=guidance,milestone,direction,complete,wait")
+                    .otherwise()
+                        .to("tack:decide?id=director-focus&choices=staffing,guidance,milestone,direction,complete,wait")
+                .end();
+
+        from("direct:director-team-update")
+                .routeId("director-team-update")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Read one page of get_channel_messages (per_page=5) with the verified
+                        private channel ID. If unavailable check the current Epic only.
+                        Look for a PO adoption question or reply, including the known thread.
+                        Report one new escalation, achievement, product decision or acceptance.
+                        On no change stop. Recover missing channel coordinates in guidance only.
+                        Leave engineering handoffs to their owners.
+                        """))
+                .to("tack:act?id=director-team-update&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
+
         from("direct:director-orientation")
                 .routeId("director-orientation")
+                .removeProperty("directorScaffolds")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read only the smallest fresh slice needed to rank Director focus: authoritative active AgentRun
-                        coverage/capacity, verified staffing gates and new signs that missing-role gates can be resolved,
-                        product completion and fresh Director-level escalations. Carry forward
-                        verified repository readiness and exact locators when this orientation finds no contradictory evidence.
-                        Do not audit normal Story/Test queue depth, assignment, merge readiness, dependency sequencing,
-                        or role-local blockers; PM, ARCH, DEV, QA, and PO own those. Do not invent a mission-level blocker
-                        from ordinary planned/to-do state. External artifacts never prove active AgentRun coverage.
-                        Do not mutate.
+                        Check the active Epic and its implementation Stories only. Reuse the verified
+                        project or locate it by mission ID. Read get_task_relations for the Epic and
+                        get_task for the first relevant Story. This check establishes testable
+                        intent. Report the Epic, acceptance target and linked implementation Story.
+                        SUCCEEDED requires a linked Story qualified to to-do or already underway.
+                        Include the exact Story ID, status and behavior. Without it return NOOP,
+                        even for a detailed Epic. No Component, assignee or Test is needed here.
+                        Repository verification is a separate check.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.BACKLOG_ID)
+                .filter(and(exchangeProperty("act.director-orientation.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.director-orientation.outcome").isEqualTo("SUCCEEDED")))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Backlog: ${exchangeProperty.act.director-orientation.summary}
+                            Without a qualified Story on an active Epic return NOOP. Otherwise
+                            query the mission System by exact name with verbose=true. Return its
+                            annotated source repository for QA. Missing System means NOOP.
+                            Follow only hasPart targets starting with component: using kind Component
+                            and verbose=true. No such target or empty Component result? Stop with
+                            PARTIAL (QA only). An api: target is a contract. Skip API lookups.
+                            SUCCEEDED requires the returned kind Component, matching System, behavior
+                            and annotated source repository. Report both repositories verbatim.
+                            """))
+                    .to("tack:act?id=director-system&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
+                    .filter(and(exchangeProperty("act.director-system.interrupted").isNotEqualTo(true),
+                            exchangeProperty("act.director-system.outcome").in("SUCCEEDED", "PARTIAL")))
+                        .setProperty("directorScaffolds", simple(
+                                "${exchangeProperty.act.director-system.outcome}: ${exchangeProperty.act.director-system.summary}"))
+                    .end()
+                .end();
 
         from("direct:director-focus-staffing")
                 .routeId("director-focus-staffing")
-                .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
-                        Active role roster and capacity, verified mission project/channel and repository gates, and qualifying
-                        Epic evidence. Preserve exact resource IDs, slugs, owner/repo pairs, assignee and Epic locators.
-                        """))
-                .to("tack:thought-enter?name=director-staffing-focus&maxTokens=400")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Resolve each applicable staffing condition using the current mission and verified facts.
-                        - Read mission_roster coverage for active roles and capacity. PM is always required.
-                        - Verify a usable Kaneo mission project and team channel. These foundations make PO and ARCH required.
-                        - Verify the mission system repository and the component repositories in Architect's documented map.
-                          A single deployable component is sufficient when the map calls for one. Repository readiness is a gate
-                          for DEV and QA only.
-                        - Verify one PO-owned Epic in to-do or in-progress. Reuse the PO's exact Kaneo member ID or resolve
-                          it by roster email. Use small assignee/status pages and stop at an attached epic label.
-
-                        When evaluating DEV and QA, resolve both gates. Record each as verified ready, verified missing, or unknown,
-                        with evidence. Preserve existing verified readiness and exact locators.
-                        """))
-                .to("tack:act?id=director-staffing-read&toolProfile=" + WorkspaceReadonlyToolProfile.ID)
-                .to("direct:director-start-missing-runs")
-                .to("tack:thought-exit?name=director-staffing-focus");
-
-        from("direct:director-start-missing-runs")
-                .routeId("director-start-missing-runs")
+                .setHeader("directorRoster", method("missionRosterService",
+                        "rosterView(${exchangeProperty.mission.id}, 'history', 'runs', null, null, null, ${exchangeProperty.agentRunCapacityMaximum})"))
                 .setHeader(TackHeaders.PROMPT, simple("""
-                        Decide which missing AgentRuns are required now. Mission: ${exchangeProperty.mission.goal}
+                        Staff uncovered work now using the latest observations.
                         Assignable personas: ${bean:personaCatalog.agentRunStartAssignablePromptJson}
                         Available routines: ${bean:routineCatalog.startableJson}
-                        Use the latest authoritative roster and capacity and the verified readiness in thought.
-                        Startup roster evidence alone is sufficient for PM. Other roles require their verified gates.
+                        Mission roster (maximum ${exchangeProperty.agentRunCapacityMaximum} active runs):
+                        ${header.directorRoster}
 
-                        Phase policy for an unfinished mission:
-                        - Project Manager is always required.
-                        - Once Kaneo project and team channel are usable, Product Owner and Architect are required.
-                        - Once a PO-owned Epic with the epic label is to-do or in-progress AND Architect has established
-                          the system repository plus the required component repository set, Developer and Quality Engineer
-                          are required. Staffing can proceed while the Epic is still to-do.
-                        - Keep already-required roles active through mission completion.
-                        - Never duplicate an already-active role.
-                        - Start one run for every missing required role that capacity allows. When a missing role has verified gates
-                        and capacity remains, agentRuns must include it. If PM is missing, include it first.
-                        Start each role's whole-mission routine.
-                        Return {"agentRuns":[]} when no missing role is eligible or capacity prevents another start.
+                        Latest staffing evidence (supersedes older absences and placeholders):
+                        ${exchangeProperty.directorStaffingReason}
+
+                        With no teammates start only the Project Manager, Product Owner and Architect.
+                        Reuse the active roster. A deferred role may now have work even while others are busy.
+                        For first QA and DEV starts require a qualified Story on the active Epic.
+                        Use only the latest scaffold evidence above. Missing result defers both.
+                        PARTIAL allows QA only with the System repository. SUCCEEDED also allows
+                        DEV with a matching Component repository for the qualified work. An API
+                        repository never qualifies. Neither role needs deployment or assignment.
+                        For input.context copy stable locators only: System and Component owner/repo,
+                        Kaneo project and Epic IDs, channel ID. Omit assignments and progress.
+                        Check the latest run per persona. Select whole-mission routines.
+                        For a first start, retry after a decline, or replacement after failure use
+                        personaId, routineId and optional input only. A restart can leave an active project
+                        with no prior runs. Trust the current roster. Never use another role's run ID.
+                        To intentionally reactivate a completed role for new work, include its latest completed AgentRun
+                        ID in reactivateAfter. Leave it unset for ordinary staffing. For pending Developer or QA
+                        PRs, select the Architect's whole-mission routine when no Architect is active. Use the
+                        latest completed Architect run ID from this mission history for reactivation.
+                        Likewise reactivate a completed PO if an Epic is ready but still unaccepted.
+                        Return {"agentRuns":[]} when no start is useful.
                         """))
+                .removeHeader("directorRoster")
+                .removeProperty("directorStaffingReason")
                 .to("tack:create?id=planned-agent-runs&schemaId=agent-run-request-list&schema=classpath:schemas/example/software-team/agent-run-requests-schema.json")
                 .unmarshal().json(JsonLibrary.Jackson, AgentRunBatch.class)
                 .setBody(simple("${body.agentRuns}"))
-                .to("direct:start-agent-runs");
+                .to("direct:director-admit-staff");
 
         from("direct:director-focus-guidance")
                 .routeId("director-focus-guidance")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         One true Director-level escalation: mission interpretation, product viability, staffing, or a
-                        cross-role conflict no existing role owns. Ordinary delivery flow is explicitly out of scope.
+                        cross-role conflict no existing role owns. An ownership cycle needs your intervention.
+                        QA closes executed Tests after integration regardless of verdict. PO decides acceptance
+                        separately. Direct the named owner to the next action. Challenge low-value churn.
                         """))
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read only recent current-mission team conversation needed for one Director-level intervention.
+                        Recover a missing private channel ID once after PM onboarding. Remember
+                        it for team updates. Without an issue stop there. Resolve a concrete
+                        cross-role issue once. Keep technical
+                        handoffs with the team. PM routes application work to DEV. Protect ARCH's
+                        time for architecture, provisioning and integration. Verify any claimed
+                        access denial in the engineer's implementation activity before escalating.
+                        Leave sequencing to PM. A review request belongs
+                        with the engineers. Do not act as a relay for routine approvals.
+                        Normal build or implementation time needs no intervention. Avoid repeating a prior notice.
                         Respond when PO asks about product viability or mission interpretation, or when a cross-role blocker
                         needs a decision above PO/PM/ARCH/DEV/QA ownership. Do not invent source-control approval roles,
                         Story assignments, or delivery sequencing when existing role policy already owns them. Keep Product
@@ -160,12 +263,48 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:act?id=director-guidance&toolProfile=" + TeamChatToolProfile.ID)
                 .to("tack:thought-exit?name=director-guidance-focus");
 
+        from("direct:director-focus-direction")
+                .routeId("director-focus-direction")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        In the private mission channel, read the PO's case and answer in its thread.
+                        Who would try this first, what would they have to give up and why return?
+                        Offer one independent counterexample or alternative. Ask what observable result
+                        would justify wider use. A passing demonstration leaves room for doubt.
+                        If the PO answered, weigh the new evidence and let a sound decision stand.
+                        Leave the decision with PO. Never prescribe tickets, set a release gate or
+                        repeat an unchanged challenge. Retain the thread and what would change your mind.
+                        """))
+                .to("tack:act?id=director-direction&toolProfile=" + TeamChatToolProfile.CHANNEL);
+
+        from("direct:director-focus-milestone")
+                .routeId("director-focus-milestone")
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Selected occasion: ${body.reason}
+                        Use the last team update and verified private channel. If missing, unchanged
+                        or already recognized, return NOOP. No roster or channel discovery here.
+                        At kickoff explain the user outcome. Later credit the contributors by name,
+                        explain what now works and give one user-centered priority or reason to rest.
+                        Only PO can confirm acceptance. Post once and retain the milestone.
+                        """))
+                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.CHANNEL);
+
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")
-                .setProperty("decision.director-mission-complete.result", constant("yes"));
+                .choice()
+                    .when(exchange -> ProductOwnerRoutine.activeForMission(runs, exchange.getProperty("agentRun",
+                            AgentRun.class).missionId()))
+                        .to("direct:director-focus-wait")
+                    .otherwise()
+                        .setProperty("decision.director-mission-complete.result", constant("yes"))
+                .end();
 
         from("direct:director-focus-wait")
                 .routeId("director-focus-wait")
-                .delay(120000);
+                .choice()
+                    .when(exchangeProperty("directorStaffingChecked").isEqualTo(true))
+                        .delay(30000).endChoice()
+                    .otherwise()
+                        .delay(120000)
+                .end();
     }
 }

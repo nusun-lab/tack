@@ -10,22 +10,46 @@ import java.util.List;
 @ApplicationScoped
 public class QualityManagementToolProfile implements ToolProfileProvider {
     public static final String ID = "quality-management";
+    public static final String PLANNING = "quality-test-planning";
+    public static final String CLAIM = "quality-test-claim";
 
     private final KaneoMcpServer kaneo;
-    private final GiteaMcpServer gitea;
+    private final ScmMcpServer scm;
+    private final DeveloperHubToolProfile developerHub;
 
     @Inject
     public QualityManagementToolProfile(
-            KaneoMcpServer kaneo, GiteaMcpServer gitea) {
+            KaneoMcpServer kaneo, ScmMcpServer scm, DeveloperHubToolProfile developerHub) {
+        this.developerHub = developerHub;
         this.kaneo = kaneo;
-        this.gitea = gitea;
+        this.scm = scm;
     }
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(
+                tasks(PLANNING).build(),
+                developerHub.addNamedCatalogRead(ToolProfile.builder(CLAIM))
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
+                                "get_task_relations", "list_task_comments", "list_tasks", "update_task_status")
+                        .mcpServer(scm.definition())
+                        .allowTool(scm.id(), "list_pull_requests")
+                        .promptGuidance(KaneoWorkGuidance.TASKS + """
+                                Resolve the exact source URL from the System catalog entity by name with
+                                verbose=true if the owner/repo is unknown or rejected. Never guess paths.
+                                An empty open PR list settles the review check. Never guess a branch.
+                                """)
+                        .build(),
+                tasks(ID).mcpServer(scm.definition())
+                        .allowTools(scm.id(), scm.pullRequestReads())
+                        .allowTool(scm.id(), "get_file_contents")
+                        .build());
+    }
+
+    private ToolProfile.Builder tasks(String id) {
+        return ToolProfile.builder(id)
                 .mcpServer(kaneo.definition())
-                .mcpServer(gitea.definition())
                 .allowTools(KaneoMcpServer.ID,
                         "whoami",
                         "list_workspaces",
@@ -44,8 +68,7 @@ public class QualityManagementToolProfile implements ToolProfileProvider {
                         "update_task_assignee",
                         "create_task_relation",
                         "create_task_comment")
-                .allowTools(GiteaMcpServer.ID, "search_repos", "list_pull_requests", "pull_request_read")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION)
-                .build());
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS
+                        + KaneoWorkGuidance.LIFECYCLE + KaneoWorkGuidance.CLASSIFICATION);
     }
 }

@@ -9,6 +9,7 @@ Define who your agents are, what they can do, and how they work together using o
 ## Get started
 
 - **Write a Tack application.** Build a one-person planning routine using JDK 21, Kafka, and an OpenAI-compatible model endpoint. [Authoring tutorial](docs/authoring.md#write-your-first-routine)
+- **Run the bundled software team.** Configure the example's services, then submit a mission with only the Director. [CF-IDP example quickstart](docs/contract-first-idp.md)
 
 With Tack running, open [Mission](http://localhost:8080/workspace.html) to follow agent runs. Select a persona, routine, inference lane or tool profile to inspect its configuration and [execution metrics](docs/execution-profiler.md).
 
@@ -27,7 +28,9 @@ With Tack running, open [Mission](http://localhost:8080/workspace.html) to follo
 
 | I want to… | Read |
 | --- | --- |
+| Submit a mission and follow contract-first delivery | [CF-IDP example quickstart](docs/contract-first-idp.md) |
 | Provision service identities and configure the example | [Software-team setup](docs/local-mcp-agent-identities.md) |
 | Understand roles, workflow, and tool profiles | [The software team](docs/software-team.md) |
+| Understand which system authorizes each operation | [CF-IDP authority and verification](docs/cf-idp-native-authority.md) |
 
 Tack runs as a single orchestrator. A process restart loses in-memory mission and AgentRun state. Review the [runtime boundaries](docs/architecture.md#runtime-boundaries) before deploying or retrying interrupted work.

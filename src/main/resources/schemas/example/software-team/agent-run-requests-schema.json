@@ -8,7 +8,15 @@
         "type": "object",
         "properties": {
           "personaId": { "type": "string" },
-          "routineId": { "type": "string" }
+          "routineId": { "type": "string" },
+          "input": {
+            "type": "object",
+            "properties": {
+              "context": { "type": "string", "maxLength": 600, "description": "Known project, channel or repository references for initial lookup" }
+            },
+            "additionalProperties": false
+          },
+          "reactivateAfter": { "type": "string", "description": "Omit for initial staffing or a failed run. Only for deliberate reactivation, use the latest COMPLETED run ID of this exact persona in this mission." }
         },
         "required": ["personaId", "routineId"],
         "additionalProperties": false
