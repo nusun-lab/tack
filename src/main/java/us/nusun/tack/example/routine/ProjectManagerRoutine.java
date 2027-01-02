@@ -501,12 +501,12 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check one page of list_tasks for the verified projectId. What changed for
-                        the active Epic? Report the first missing interaction, DEV's current task,
-                        actionable successor and any unrouted to-do Defect. Use taskId and owner.
-                        In-review leaves coding capacity. Return after the board read.
-                        Leave merge dependencies for verification at assignment.
+                        Read one unfiltered page with list_tasks for the verified projectId.
+                        Stop on that response. Report changed status or owner by taskId for the
+                        active Epic, including any unassigned Defect. An in-review Story leaves
+                        coding capacity. Report uncertainty for rows outside the page.
+                        Assignment and dependency checks belong to active flow.
                         """))
-                .to("tack:act?id=pm-queue&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.FLOW_ID);
+                .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.FLOW_ID);
     }
 }
