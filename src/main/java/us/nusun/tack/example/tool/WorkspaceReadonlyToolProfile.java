@@ -61,6 +61,11 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 ToolProfile.builder(QUEUE_ID)
                         .mcpServer(scm.definition()).allowTool(scm.id(), "list_pull_requests")
                         .mcpServer(kaneo.definition()).allowTools(KaneoMcpServer.ID, "whoami", "list_tasks")
+                        .promptGuidance("""
+                                List open PRs only for verified owner/repo pairs from the catalog,
+                                task outputs or existing PR URLs. A missing repository requires
+                                discovery. Do not construct variants or interpret a 404 as no PRs.
+                                """)
                         .build(),
                 ToolProfile.builder(VERDICT_ID)
                         .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),
@@ -110,11 +115,11 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
         return ToolProfile.builder(CONTRACT_REVIEW_ID)
                 .mcpServer(kaneo.definition())
                 .mcpServer(scm.definition())
-                .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
+                .allowTools(KaneoMcpServer.ID, "get_task",
                         "list_task_comments", "create_task_comment")
                 .allowTools(scm.id(), "list_pull_requests", "pull_request_read", "get_file_contents")
                 .promptGuidance("""
-                        Verify the Epic's project and read comments on that Epic before reviewing.
+                        Use the opaque Epic taskId. Verify its project and read comments before reviewing.
                         Read a proposed file from the PR's head repository at the exact head SHA.
                         """)
                 .build();

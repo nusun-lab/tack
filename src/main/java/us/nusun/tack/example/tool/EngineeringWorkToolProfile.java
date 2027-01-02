@@ -15,6 +15,7 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
 
     public static final String HANDOFF = "engineering-handoff";
     public static final String RECONCILE = "engineering-reconcile";
+    public static final String DIAGNOSIS = "engineering-diagnosis";
     public static final String LIVE = "engineering-live-check";
 
     private final OpenShiftObservationToolProfile observer;
@@ -36,10 +37,11 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
         return List.of(work(ID).build(),
                 ToolProfile.builder(HANDOFF)
                         .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task", "get_task_by_ticket_id",
+                        .allowTools(KaneoMcpServer.ID, "whoami", "get_task",
                                 "list_task_comments", "create_task_comment", "update_task_status")
                         .promptGuidance(KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
-                                Record the supplied engineering evidence on your assignment only.
+                                Use get_task with the opaque taskId from selection. Record the
+                                supplied engineering evidence on your assignment only.
                                 Check the live owner, status and existing receipt. Cite the verified
                                 revision, scope and checks once. Return gaps to engineering.
                                 Leave review and integration to the review activity.
@@ -48,9 +50,18 @@ public class EngineeringWorkToolProfile implements ToolProfileProvider {
                 observer.addTo(work(RECONCILE)).denyTool(KaneoMcpServer.ID, "search")
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::checkRepair)
                         .build(),
+                observer.addTo(ToolProfile.builder(DIAGNOSIS))
+                        .allowTool(OpenShiftObservationToolProfile.SERVER, "pods_log")
+                        .mcpServer(scm.definition()).allowTools(scm.id(), scm.repositoryReads())
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "get_task", "list_task_comments")
+                        .allowTool("sandbox", "sandbox_exec")
+                        .promptGuidance(OpenShiftObservationToolProfile.RELEASE
+                                + RepositoryWritingGuidance.DISCOVERY)
+                        .build(),
                 observer.addPodReads(ToolProfile.builder(LIVE))
                         .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id")
+                        .allowTool(KaneoMcpServer.ID, "get_task")
                         .allowTool("sandbox", "sandbox_exec")
                         .promptGuidance(OpenShiftObservationToolProfile.POD_CHECK + BrowserGuidance.JOURNEY)
                         .build());

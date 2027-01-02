@@ -604,22 +604,24 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Check labels, the in-progress parent Epic and actual prerequisites.
                         A to-do Epic is future work. Report a misrouted ticket to PM without changes.
                         Claim only your own eligible to-do item with update_task_status.
-                        Return the verified in-progress ticket, assignee, outcome, repository,
+                        Return the verified in-progress taskId, ticket, assignee, outcome, repository,
                         criteria and validation target. Otherwise return NOOP.
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose implementation for your verified in-progress ticket requiring
-                        a bounded change outside the QA suite. Choose investigation when findings
-                        alone satisfy it. Choose none for unclear scope, ownership or a needed split.
+                        Choose repair for a claimed runtime failure that still needs diagnosis.
+                        Choose implementation for a bounded change or to resume a diagnosed repair.
+                        A repair assignment needs a fix even when someone suggested a deployment issue.
+                        Choose investigation only when findings alone satisfy the assignment.
+                        Choose none for unclear scope, ownership or a needed split.
                         """))
-                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
-                .filter(exchangeProperty("decision.architect-work-kind.result").in("investigation", "implementation"))
+                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,repair,none")
+                .filter(exchangeProperty("decision.architect-work-kind.result").in("investigation", "implementation", "repair"))
                     // This assignment may stop before packaging or be an investigation.
                     .removeProperty("act.architect-package.outcome")
                     .toD("direct:architect-work-${exchangeProperty.decision.architect-work-kind.result}")
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Record the selected investigation or packaging result on your ticket only.
+                            Record the selected diagnosis, investigation or packaging result on your ticket only.
                             Leave closed, archived or reassigned work unchanged. For a matching validated
                             PR record repository, number, head and coverage. Move the ticket to in-review.
                             Report mismatches to PM and leave unfinished work in-progress. A completed
@@ -644,6 +646,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         product questions. Use source and task reads to answer the investigation.
                         """))
                 .to("tack:act?id=architect-topology-investigation&toolProfile=" + WorkspaceReadonlyToolProfile.ID);
+
+        from("direct:architect-work-repair")
+                .routeId("architect-work-repair")
+                .to("direct:engineering-diagnose")
+                .filter(and(exchangeProperty("act.engineering-diagnosis.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.engineering-diagnosis.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:architect-work-implementation")
+                .end();
 
         from("direct:architect-work-implementation")
                 .routeId("architect-work-implementation")

@@ -85,11 +85,11 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool(KaneoMcpServer.ID, "get_task")
                         .mcpServer(scm.definition())
                         .allowTools(scm.id(), scm.repositoryReads())
-                        .promptGuidance(SYSTEM_SUITE)
+                        .promptGuidance(RepositoryWritingGuidance.SHELL + SYSTEM_SUITE)
                         .build(),
                 ToolProfile.builder(TEST_VERIFY_ID)
                         .allowTool("sandbox", "sandbox_exec")
-                        .promptGuidance(BrowserGuidance.COVERAGE + """
+                        .promptGuidance(RepositoryWritingGuidance.SHELL + BrowserGuidance.COVERAGE + """
                                 Follow the project's test script. In generated Cucumber projects use
                                 tests/ and install with npm ci only if dependencies are missing.
                                 npm test -- --dry-run --tags '<existing tag>' builds TypeScript and
@@ -106,17 +106,17 @@ public class QualitySourceControlWriteToolProfile implements ToolProfileProvider
                         .allowTool(KaneoMcpServer.ID, "update_task_status")
                         .build(),
                 testRecords(observations.addPodReads(ToolProfile.builder(TEST_EXECUTION_ID)),
-                        OpenShiftObservationToolProfile.POD_CHECK + SYSTEM_CHECKS)
+                        OpenShiftObservationToolProfile.POD_CHECK + RepositoryWritingGuidance.SHELL + SYSTEM_CHECKS)
                         .allowTool("sandbox", "sandbox_exec")
                         .build());
     }
 
     private ToolProfile.Builder testRecords(ToolProfile.Builder builder, String guidance) {
         return builder.mcpServer(kaneo.definition())
-                .allowTools(KaneoMcpServer.ID, "get_task", "get_task_by_ticket_id",
+                .allowTools(KaneoMcpServer.ID, "get_task",
                         "list_task_comments", "create_task_comment")
-                .promptGuidance(guidance + KaneoWorkGuidance.TICKET + """
-                        Verify the Test before commenting.
+                .promptGuidance(guidance + """
+                        Verify the Test with the opaque taskId from planning before commenting.
                         If unresolved, return the evidence for reconciliation. Never search
                         sandbox files for task IDs or substitute the parent Epic.
                         """);

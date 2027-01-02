@@ -48,16 +48,16 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments")
                         .promptGuidance(OpenShiftObservationToolProfile.BUILD_NAMESPACE
+                                + OpenShiftObservationToolProfile.RESOURCES
                                 + OpenShiftObservationToolProfile.POD_CHECK + """
-                                Use the verified System namespace. List route.openshift.io/v1 Route there,
-                                match the owning service and use spec.host. Resolve the user path and
-                                served revision from delivery evidence. Never list across namespaces.
+                                Match the Route to the owning service and use spec.host. Resolve
+                                the user path and served revision from delivery evidence.
                                 """)
                         .build(),
                 ToolProfile.builder(EXPERIENCE_ID)
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments",
-                                "get_task_by_ticket_id", "list_tasks", "create_task_comment")
+                                "list_tasks", "create_task_comment")
                         .promptGuidance(BrowserGuidance.VISIT)
                         .allowTool("sandbox", "sandbox_exec")
                         .build(),
@@ -118,7 +118,6 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         "list_tasks",
                         "search",
                         "get_task",
-                        "get_task_by_ticket_id",
                         "get_task_relations",
                         "list_task_comments",
                         "update_task",

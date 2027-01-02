@@ -12,6 +12,24 @@ import static org.apache.camel.builder.PredicateBuilder.and;
 public class EngineeringDeliveryRoutes extends RouteBuilder {
     @Override
     public void configure() {
+        from("direct:engineering-diagnose")
+                .routeId("engineering-diagnose")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Investigate one observed failure. Treat proposed causes as hypotheses.
+                        Check the exact request, expected result and served revision. Use the
+                        TaskRun results and ready Pod even if another activity lacked cluster tools.
+                        Repeat a safe probe once or use existing evidence for a state change.
+                        Check content and effects even on HTTP success. If pods_log is available,
+                        inspect only the relevant application's recent errors. Never copy sensitive data.
+                        Trace the actual inputs through the deployed code, including error paths and
+                        service responses. If logs are unavailable or inconclusive, reproduce locally
+                        at the matching revision with a realistic fixture. Preserve pending edits.
+                        Report the failing boundary, evidence, uncertainty and next discriminating
+                        test. SUCCEEDED means a concrete repair or failing regression is identified.
+                        Otherwise name the unresolved check. No edits, rebuild requests or status changes.
+                        """))
+                .to("tack:act?id=engineering-diagnosis&toolProfile=" + EngineeringWorkToolProfile.DIAGNOSIS);
+
         from("direct:engineering-reconcile-assignment")
                 .routeId("engineering-reconcile-assignment")
                 .setHeader(TackHeaders.PROMPT, constant("""
@@ -53,8 +71,8 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                 .routeId("engineering-live-check")
                 .setHeader(TackHeaders.PROMPT, simple("""
                         Release handoff: ${exchangeProperty.act.engineering-story-reconcile.summary}
-                        Read criteria with get_task(taskId) or get_task_by_ticket_id(projectId,
-                        ticketId). If the assignment cannot be resolved return BLOCKED immediately.
+                        Use get_task with the handoff's opaque taskId. On a missing or
+                        mismatched assignment return BLOCKED immediately.
                         Confirm Pod and digest with pods_get. Use the handoff for source and build
                         identity. Exercise the running application outside local checkouts.
                         A changed release or missing prerequisite is BLOCKED. For a non-service

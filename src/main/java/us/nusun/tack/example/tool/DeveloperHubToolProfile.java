@@ -85,7 +85,8 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
                                 """)
                         .allowTools(scm.id(), scm.authoringTools()).build(),
                 observations.addTo(delivery(PUBLICATION))
-                        .promptGuidance(PUBLICATION_READS + OpenShiftObservationToolProfile.BUILD_NAMESPACE)
+                        .promptGuidance(PUBLICATION_READS + OpenShiftObservationToolProfile.BUILD_NAMESPACE
+                                + OpenShiftObservationToolProfile.RESOURCES)
                         .allowTool("sandbox", "sandbox_exec").build());
     }
 

@@ -47,6 +47,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                 .allowTools(scm.id(), scm.integrationReads())
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + RepositoryWritingGuidance.DISCOVERY
                         + RepositoryWritingGuidance.CLIENT_TARGET + OpenShiftObservationToolProfile.BUILD_NAMESPACE
+                        + OpenShiftObservationToolProfile.RESOURCES
                         + BrowserGuidance.COVERAGE + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
                         - Compare specification.yaml at base and head. An initial contract replaces the

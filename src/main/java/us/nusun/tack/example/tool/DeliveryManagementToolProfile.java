@@ -105,7 +105,6 @@ public class DeliveryManagementToolProfile implements ToolProfileProvider {
                         "get_task",
                         "get_task_relations",
                         "list_task_comments",
-                        "get_task_by_ticket_id",
                         "update_task",
                         "create_task_relation",
                         "create_task_comment",

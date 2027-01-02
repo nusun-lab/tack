@@ -29,11 +29,13 @@ public class SourceControlWriteToolProfile implements ToolProfileProvider {
         return List.of(
                 checkout(ID)
                         .allowTools(scm.id(), scm.contributionTools())
-                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + RepositoryWritingGuidance.CLIENT_TARGET)
+                        .promptGuidance(RepositoryWritingGuidance.REPOSITORY_GUIDANCE + RepositoryWritingGuidance.CLIENT_TARGET
+                                + OpenShiftObservationToolProfile.RESOURCES)
                         .build(),
                 checkout(LOCAL_ID)
                         .allowTools(scm.id(), scm.repositoryReads())
-                        .promptGuidance(RepositoryWritingGuidance.CHECKOUT + RepositoryWritingGuidance.BUILD + EDITING)
+                        .promptGuidance(RepositoryWritingGuidance.CHECKOUT + RepositoryWritingGuidance.BUILD + EDITING
+                                + OpenShiftObservationToolProfile.RESOURCES)
                         .build());
     }
 

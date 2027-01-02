@@ -30,17 +30,21 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
             A 403 with a missing or wrong namespace says nothing about access to this System.
             """;
 
-    static final String RELEASE = POD_CHECK + BUILD_NAMESPACE + """
+    static final String RESOURCES = """
             Use route.openshift.io/v1 Route
             (spec.host), apps/v1 Deployment, v1 Pod or Service and tekton.dev/v1 PipelineRun or TaskRun.
+            Always supply the verified namespace, including on list calls.
+            """;
+
+    static final String RELEASE = POD_CHECK + BUILD_NAMESPACE + RESOURCES + """
             Keep one receipt per Component. Select its PipelineRun by repository and merged revision.
             Filter TaskRuns by tekton.dev/pipelineRun=<run>. Match clone COMMIT to that revision and
             build IMAGE_DIGEST to that Component's ready Pod imageID. Another service's successful
             build proves nothing about this one. Report the consumed API's Registry artifact version
             from the service Maven pin, separately from the API project's own version or OpenAPI info.version.
-            A restart can leave the Deployment on latest. Use the live Route, never
-            an inferred host. The API repository
-            and Registry supply the contract. A provider need not serve its OpenAPI file at runtime.
+            A mutable Deployment tag alone proves neither a mismatch nor a need to rebuild.
+            Use the live Route, never an inferred host. The API repository and Registry
+            supply the contract. A provider need not serve its OpenAPI file at runtime.
             Retain a denied namespace or operation and change the prerequisite before retrying.
             """;
 
@@ -55,7 +59,7 @@ public class OpenShiftObservationToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(addTo(ToolProfile.builder(ID)).build());
+        return List.of(addTo(ToolProfile.builder(ID)).promptGuidance(POD_CHECK + RESOURCES).build());
     }
 
     public ToolProfile.Builder addTo(ToolProfile.Builder profile) {

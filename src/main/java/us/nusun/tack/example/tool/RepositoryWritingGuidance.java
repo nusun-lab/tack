@@ -38,7 +38,12 @@ public final class RepositoryWritingGuidance {
             commit_read method=list. Compare, status and branch methods may be disabled. Retain denials.
             """;
 
-    static final String CHECKOUT = DISCOVERY + """
+    static final String SHELL = """
+            Each shell starts fresh. Use git -C <checkout> or cd into the verified checkout first.
+            Limit output at the source (git log -n, grep -m). Piping to head can cause exit 141.
+            """;
+
+    static final String CHECKOUT = DISCOVERY + SHELL + """
             Reuse the checkout under /sandbox/repos. Verify the upstream remote against clone_url.
             Inspect git status and diff first. Preserve unfinished edits. Fetch the upstream base.
             For new work after a merge, branch from that updated base, even if the last PR's

@@ -153,14 +153,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-focus-investigate")
                 .routeId("dev-focus-investigate")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        Check one unresolved technical question on the affected Component or contract.
-                        Use the reported revision. Reproduce with an isolated check and inspect the
-                        relevant code. Return the exact cause if established, evidence and affected
-                        decision. Leave existing work intact. No edits, commits or new PR here.
-                        """))
-                .to("tack:act?id=dev-investigation&toolProfile=" + SourceControlWriteToolProfile.LOCAL_ID)
-                .filter(exchangeProperty("act.dev-investigation.outcome").isEqualTo("SUCCEEDED"))
+                .to("direct:engineering-diagnose")
+                .filter(exchangeProperty("act.engineering-diagnosis.outcome").isEqualTo("SUCCEEDED"))
                     .to("direct:dev-work-closeout-no-source")
                 .end();
 
@@ -234,7 +228,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-implementation-focus")
                 .to("direct:dev-work-selection")
                 .choice()
-                    .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                    .when(exchangeProperty("decision.developer-work-kind.result").in("source", "repair", "investigation"))
                         .to("direct:dev-implementation-loop")
                         .to("direct:dev-work-closeout-no-source")
                     .otherwise()
@@ -324,7 +318,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                     .to("tack:thought-enter?name=dev-cycle&maxTokens=300")
                     .to("direct:dev-work-selection")
                     .choice()
-                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                        .when(exchangeProperty("decision.developer-work-kind.result").in("source", "repair", "investigation"))
                             .to("direct:dev-implementation-loop")
                             .to("direct:dev-work-closeout-no-source")
                         .otherwise()
@@ -358,7 +352,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Select one assignment for verification. Use your existing project and whoami ID.
                         Read assigned in-progress and to-do work only. Filter by projectId, assigneeId
                         and status. Use the selected task and its parent once. Skip previous deliveries. Planned work belongs to PM even when
-                        assigned. Prefer a reproduced repair, then a PO-validated Defect, then a Story.
+                        assigned. Prefer a blocking repair, then the work that unlocks the first
+                        unfinished interaction. Respect PM ordering and resume a coherent edit
+                        before switching to a successor. Leave refinements until the journey works.
                         Verify the parent Epic is in-progress. Check blocking relations. Skip pending prerequisites,
                         open PRs awaiting review and items awaiting deployment or QA. Preserve an explicit
                         investigation question separately. For a repair of your merged work, verify the
@@ -373,18 +369,19 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                         Selection: ${exchangeProperty.act.dev-work-selection.summary}
                         none: planned, blocked, no assignment, pending review, or behavior without a
                         verified kind Component. A kind API or System always disqualifies a code target.
-                        source: actionable implementation in a verified Component of this System.
+                        repair: a delivered failure on your Component still needs diagnosis.
+                        source: implementation or a diagnosed repair in a verified Component.
                         investigation: assigned technical finding only, without code changes.
                         """))
-                .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,investigation,none")
-                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "investigation"))
+                .to("tack:decide?id=developer-work-kind&lane=low-pass&choices=source,repair,investigation,none")
+                .filter(exchangeProperty("decision.developer-work-kind.result").in("source", "repair", "investigation"))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Claim just this selection: ${exchangeProperty.act.dev-work-selection.summary}
                             Use get_task to recheck ownership and status. For behavior require the
                             selection's verified Component, System and repository. Stop on missing
                             evidence or mismatch. Leave source inspection to the checkout.
                             Move your to-do ticket or verified in-review repair to in-progress once.
-                            Confirm in-progress and report the ticket, acceptance target and owner/repo.
+                            Confirm in-progress and report taskId, ticket, acceptance target and owner/repo.
                             Already in progress is ready. Return SUCCEEDED only for a confirmed claim.
                             """))
                     .to("tack:act?id=dev-claim&lane=low-pass&toolProfile=" + EngineeringWorkToolProfile.HANDOFF)
@@ -396,6 +393,19 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
 
         from("direct:dev-implementation-loop")
                 .routeId("dev-implementation-loop")
+                .choice()
+                    .when(exchangeProperty("decision.developer-work-kind.result").isEqualTo("repair"))
+                        .to("direct:engineering-diagnose")
+                        .filter(and(exchangeProperty("act.engineering-diagnosis.interrupted").isNotEqualTo(true),
+                                exchangeProperty("act.engineering-diagnosis.outcome").isEqualTo("SUCCEEDED")))
+                            .to("direct:dev-edit-cycle")
+                        .end().endChoice()
+                    .otherwise()
+                        .to("direct:dev-edit-cycle")
+                .end();
+
+        from("direct:dev-edit-cycle")
+                .routeId("dev-edit-cycle")
                 .setProperty("developerImplementationCycle", constant(0))
                 .setProperty("devImplementationMadeProgress", constant(false))
                 .setProperty("devImplementationStepProgress", constant(true))

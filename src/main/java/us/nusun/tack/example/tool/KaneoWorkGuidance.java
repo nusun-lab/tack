@@ -11,15 +11,16 @@ final class KaneoWorkGuidance {
             """;
 
     static final String TICKET = """
-            Prefer get_task with the opaque taskId. For get_task_by_ticket_id pass the opaque
-            projectId and ticketId. A ticket uses the entire uppercase project slug, a hyphen
-            and the observed task number. Never abbreviate the slug or use a chat nickname.
+            Carry the opaque taskId with each handoff. Reuse it with get_task. Only resolve a
+            human ticket when its taskId is missing. Copy the full uppercase project slug and
+            observed number (SLUG-number). Discard abbreviations even in teammate comments.
+            If get_task_by_ticket_id is offered, pass the opaque projectId and full ticketId once.
             """;
 
     static final String TASKS = TICKET + """
             Keep workspaceId, projectId and taskId separate from the slug and Mission ID.
             Stay inside the verified mission project. Scope every list_tasks by projectId and task search by
-            workspaceId AND projectId. Never search other projects for work, even for failures. Empty is valid.
+            workspaceId AND projectId. Without workspaceId use list_tasks instead. Empty is valid.
             Before a write verify the target task belongs to this project. Discard unrelated workspace hits.
             Copy opaque IDs verbatim from successful results. After Task not found discard the bad ID,
             resolve the ticket in this project and retain the corrected ID. Never retry the failed spelling.
