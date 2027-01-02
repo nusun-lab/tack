@@ -331,8 +331,8 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         If a promised interaction is missing, decide whether existing planned
                         work covers it. Leave covered work with its owner. Name any gap in the
                         current Epic. A technical probe alone cannot prove a user journey.
-                        For a failure in delivered behavior record the release, interaction,
-                        expectation and result on the owning Story for independent verification.
+                        On a Story report only a concrete failure of its criteria with the release,
+                        interaction, expectation and result. Its engineer decides repair or closure.
                         If successful, try to disprove your leading assumption. Let another
                         participant act, interrupt the journey or return later. Check the effect
                         on someone who trusted the earlier result. Challenge even behavior that
@@ -458,7 +458,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         Resolve the selected conflict on its existing Epic. Compare the mission goal, Epic acceptance,
                         affected Stories or Tests, and shipped behavior. Decide each independent question separately.
                         A Story marked Done or a PR title is a claim. Use the actual change or behavioral evidence to
-                        establish what shipped. Keep unverified behavior open.
+                        establish what shipped. Keep unresolved acceptance questions on the Epic.
                         Record intended behavior and rationale on the Epic. Revise conflicting acceptance criteria and
                         name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
                         Before changing a rule, replay the original example with two independent users.

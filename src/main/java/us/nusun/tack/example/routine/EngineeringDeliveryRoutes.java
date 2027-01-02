@@ -22,9 +22,10 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Confirm get_task matches your account and project. No match means NOOP now,
                         before any comment, PR or deployment lookup. Merging a teammate's PR never
                         transfers their assignment. For your ticket, verify the exact PR.
-                        No assignment, open PR awaiting review or unchanged external hold: NOOP.
-                        Waiting for QA Final or PO acceptance is circular. Verify your Story now.
-                        An earlier release receipt without a live check still needs that check.
+                        An open PR awaiting review or unchanged release dependency warrants NOOP
+                        only if no other assignment is ready. For a merged Story, carry forward any
+                        reported failure against its criteria. A request to wait for QA or PO cannot
+                        replace your own check. A release receipt alone still needs a live check.
                         For requested changes or an unmerged closure, record the feedback, return
                         the ticket to in-progress and report BLOCKED for repair.
                         For a merge, check the matching Component PipelineRun once. If absent,
@@ -82,12 +83,12 @@ public class EngineeringDeliveryRoutes extends RouteBuilder {
                         Use these reports to focus on one assignment. Verify get_task, owner,
                         project, status and criteria. Stop on mismatched tickets or stale evidence.
                         Record the PR, merge, build, ready image and observed behavior once.
-                        For a reproduced mismatch include the URL, action, expected and actual result
-                        and return the ticket to in-progress for repair. A failed probe alone or
-                        missing evidence leaves the assignment open. Name what still needs checking.
-                        When the released change meets every Story criterion, move it to done now.
-                        Your Story check enables independent QA Final and Epic acceptance. HTTP tests
-                        with a simulated service cannot establish a browser journey. For a verified
+                        For a reproduced mismatch against this ticket's criteria record the URL, action,
+                        expected and actual result and return it to in-progress for repair. Inconclusive
+                        or conflicting evidence leaves it open. Name the missing proof and next check.
+                        HTTP tests with a simulated service cannot establish a browser journey.
+                        When the release meets every criterion of this Story, move it to
+                        done now, independently of other Stories, Tests or Epic acceptance. For a verified
                         merged Defect return it to in-progress for QA retest. QA owns Defect closure.
                         Read back any change. Leave coding and further investigation to implementation.
                         """))

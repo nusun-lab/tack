@@ -123,6 +123,9 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                         "list_task_comments",
                         "update_task",
                         "create_task_comment")
-                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE);
+                .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + KaneoWorkGuidance.LIFECYCLE + """
+                        Record acceptance decisions and missing QA evidence on the Epic.
+                        Leave Story status and closure decisions to the assigned engineer.
+                        """);
     }
 }

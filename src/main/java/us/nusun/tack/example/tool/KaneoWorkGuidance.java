@@ -45,12 +45,13 @@ final class KaneoWorkGuidance {
             """;
 
     static final String LIFECYCLE = DEFECT_HANDOFF + """
-            Use planned, to-do, in-progress, in-review and done. In-review is for Stories, Tests and Defects
-            awaiting source integration. SCM owns merge state. To-do means qualified for planning or assignment.
-            PO selects one in-progress Epic for delivery. PM assigns its executable Stories. Engineers claim and
-            reconcile their own Stories and hand merged Defects to QA for retest. QA owns Test and Defect closure
-            with evidence for the actual behavior. PO owns Epic activation and acceptance. Only done satisfies
-            prerequisites. Archive abandoned work with a reason. Use dedicated status and assignment tools.
+            Use planned, to-do, in-progress, in-review and done. In-review covers source integration
+            and Story delivery checks. SCM owns merge state. To-do means qualified for planning or assignment.
+            PO selects one in-progress Epic for delivery. PM assigns its executable Stories. The assigned
+            engineer claims and closes each Story on its own verified criteria. QA Final and PO acceptance
+            apply to the Epic. Engineers hand merged Defects to QA for retest. QA owns Test and Defect
+            closure with behavioral evidence. Only done satisfies prerequisites. Archive abandoned work
+            with a reason. Use dedicated status and assignment tools.
             QA closes an executed assessment once its required automation is integrated, independent of
             PASS/FAIL and without waiting for Epic acceptance. A failed outcome still requires disposition.
             Relations point from Epic to child (subtask) or prerequisite to dependent (blocks).

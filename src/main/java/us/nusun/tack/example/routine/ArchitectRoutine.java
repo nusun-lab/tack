@@ -34,6 +34,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
             While DEV reviews your API, integrate independent changes.
             A request for changes on your current head needs your correction.
             QA authors System test changes. You still review and merge them.
+            For your own merged Stories choose reconcile until you verify and close them or
+            identify a specific unmet criterion or release dependency. Pending QA assessments
+            and PO decisions on Epic acceptance never block that check.
             """;
 
     private final AgentRunStore runs;
@@ -114,9 +117,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-operate")
                 .routeId("architect-operate")
                 .setHeader(TackHeaders.PROMPT, constant(REVIEW_OWNERSHIP + """
-                        Choose reconcile to check a reported mismatch with your own merged Story's criteria.
-                        You close your own verified Stories before QA Final. A merged change
-                        waiting only for QA or PO still needs your release check. Skip unchanged PR holds.
+                        Recheck a reported mismatch against your Story's criteria. Skip unchanged PR holds.
                         Choose exactly one highest-value Architect focus. Each focus grants its own tools.
                         Only a failed operation in the owning focus establishes an access problem.
                         A missing Component is your provisioning responsibility even without an assigned Story.

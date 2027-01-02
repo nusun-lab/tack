@@ -59,9 +59,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                               Give the Epic ID and PR coordinates. Only your posted Epic comment on
                               that exact head settles it. A private conclusion still needs review.
                             - reconcile: review feedback, your own merge or a failed delivered Story.
-                              You verify and close your Stories before QA Final. A hold for QA or PO
-                              alone needs your own check now. While a build runs take other work,
-                              then return after a change or wait.
+                              Verify and close your own Stories against their criteria even while
+                              QA assessments or Epic acceptance are pending. While a build runs
+                              take other work, then return after a change or wait.
                             - implementation: claim an assigned to-do Story or Defect, or advance in-progress work.
                               For a behavior change, choose this when the owning Component and its repository are verified.
                               An assigned to-do task with satisfied prerequisites is ready to claim in work selection.
