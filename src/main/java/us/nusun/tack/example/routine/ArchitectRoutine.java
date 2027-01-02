@@ -27,8 +27,9 @@ import static org.apache.camel.builder.PredicateBuilder.or;
 public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/architect";
     private static final String REVIEW_OWNERSHIP = """
-            Own integration for every mission PR. Review and merge eligible work first,
-            alongside essential architecture and provisioning. Respect repository approvals.
+            You own review and integration of every mission PR, including another engineer's
+            implementation. They own their Story and its closure. Review an open handoff before
+            starting another Component or assignment. Respect repository approvals.
             You can integrate the first contract of each API after validating the proposed head.
             For changes to established APIs require the Developer's independent Epic verdict.
             Correct requested changes on the same PR. Integrate unrelated work while blocked.
@@ -499,7 +500,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Type service, repository names and consumesApis cannot establish ownership.
                         For any unmatched local API target its provider first. Then consider other
                         planned boundaries. Exclude externally served APIs and Component builds.
-                        For missing Components with merged API wiring, verify the needed API publications now.
+                        Reuse an exact, byte-verified publication for an unchanged API merge.
+                        For new or uncertain versions verify the needed API publications now.
                         Resolve the development namespace from System and Domain namespaceSuffix.
                         Use resources_list with apiVersion tekton.dev/v1, kind PipelineRun or
                         TaskRun and explicit namespace. A 403 without namespace was cluster-wide.
@@ -517,6 +519,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         comparison. In the summary map each existing Component to its responsibility,
                         provided and consumed APIs. Name one uncovered role and its verified pins,
                         or report that all roles are covered. A PR head is not a publication.
+                        SUCCEEDED for a ready target even when verification made no writes.
                         PARTIAL only for publication in flight after merged wiring. NOOP for pending
                         review or no missing target. BLOCKED for failed or unverifiable publication.
                         """))
@@ -576,14 +579,19 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         The next activity checks it and merges wiring. Never submit twice.
                         """))
                 .to("tack:act?id=architect-provider&toolProfile=" + DeveloperHubToolProfile.PROVIDER)
+                .removeProperty("act.architect-task.outcome")
                 .filter(or(exchangeProperty("act.architect-provider.outcome").isEqualTo("SUCCEEDED"),
                         exchangeProperty("act.architect-provider.interrupted").isEqualTo(true)))
                     .to("direct:architect-observe-submission")
-                    .filter(exchangeProperty("act.architect-task.outcome").isEqualTo("SUCCEEDED"))
+                .end()
+                .to("tack:thought-exit?name=architect-component")
+                .filter(exchangeProperty("act.architect-task.outcome").isEqualTo("SUCCEEDED"))
+                    .to("direct:architect-check-queue")
+                    .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                            exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP")))
                         .to("direct:architect-check-coverage")
                     .end()
-                .end()
-                .to("tack:thought-exit?name=architect-component");
+                .end();
 
         from("direct:architect-focus-reconcile")
                 .routeId("architect-focus-reconcile")
@@ -912,8 +920,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-check-queue")
                 .routeId("architect-check-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        List open PRs once per known mission repository. Use exact SCM names.
-                        Start with a reported handoff, then Components, System and APIs. Stop
+                        List open PRs once per known mission repository. Include implementation PRs
+                        regardless of Story assignee. Start with a reported handoff, then Components,
+                        System and APIs. Use exact SCM names. Stop
                         on a new review, changed head or eligible merge. Skip unchanged holds
                         and wiring awaiting its contract. Return SUCCEEDED with owner, repo,
                         number and title. Integration checks the diff, validation and approvals.
