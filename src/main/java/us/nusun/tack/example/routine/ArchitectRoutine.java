@@ -365,8 +365,6 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Locate ONE target API in this mission's activated System before authoring.
                         Map each API to the service that owns it. A client-only Component needs no draft.
                         Discover existing APIs through System hasPart and open wiring PRs.
-                        For a new API choose one capability name. An empty exact API lookup
-                        confirms availability. Proceed to submission instead of trying synonyms.
                         Keep the service and namespace webhook DNS label within 63 characters.
                         Check open authored PRs before inspecting the default branch. For an open PR
                         report its head and review status. A placeholder on main is expected until merge.
@@ -374,8 +372,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Match the System, API and source owner. Report the exact repository, ref, draft path
                         and open wiring PR or existing wiring. An existing published API can be extended.
                         System activation alone creates no API. For a missing draft check pending tasks,
-                        catalog and System PRs first. If absent, fetch metadata and execute only
-                        openapi-specification-golden-path under that System without specificationFile.
+                        catalog and System PRs first. If absent, fetch metadata. Choose a specific apiId.
+                        Last check before creation: query kind API with name exactly equal to apiId,
+                        never the generated repository slug. A different owner means rename and recheck.
+                        On an empty result submit that exact name once to openapi-specification-golden-path
+                        under this System without specificationFile.
                         Stop at submission and return its taskId. Pending or mismatched evidence is
                         incomplete. Do not read other Systems for examples or bootstrap a repository.
                         """))
@@ -406,9 +407,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-focus-author")
                 .routeId("architect-author-contract")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Deliver the authored contract PR. Recheck the selected API descriptor,
-                        branch and live PR head. Resume existing edits. Write the real operations
-                        before linting. Skip exploratory lint on the empty starter or throwaway probes.
+                        Deliver the authored contract PR. Resolve kind API by the descriptor's metadata.name
+                        with verbose=true. Compare catalog spec.system and source repository with the
+                        intended draft before writing. Report a different owner as a naming conflict.
+                        Check branch and live PR head. Resume existing edits. Save operations in small
+                        sections before linting. Skip exploratory lint on the empty starter or throwaway probes.
                         For a correction match the findings to that head and amend the same PR.
                         Leave a changed head or a head still awaiting review untouched.
                         If the descriptor or ownership does not match,
@@ -558,8 +561,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and Registry checks. Component deployment is downstream of this task.
                         Submit only the selected ${exchangeProperty.decision.architect-component-gap.result}.
                         If existing wiring or a pending task covers that responsibility, return NOOP.
-                        Read the System, exact API entities and template metadata once. Check for
-                        pending wiring and existing repositories. Choose a componentName for
+                        Read the System, exact API entities and template metadata once. A catalog
+                        owner differing from the verified API publication is BLOCKED. Report both
+                        sources and stop. Check pending wiring and repositories. Choose a componentName for
                         that responsibility and verify its availability in the catalog.
                         Require separate verified publication receipts for every API. If missing, return the missing
                         API and next stage without submitting anything.

@@ -15,14 +15,15 @@ public class DeveloperHubToolProfile implements ToolProfileProvider {
     public static final String ID = "developer-hub-discovery";
     public static final String SERVER = "developer-hub";
     private static final String CATALOG_IDENTITY = """
-            For new apiId and componentName values, name the capability in lowercase, e.g.
-            reservations or pickup-scheduling. Omit the System prefix and entity-type suffixes.
-            Scaffolding builds <system>-<apiId>-api and <system>-<componentName>-service.
-            Avoid generic names like api that say nothing about the service's responsibility.
-            Names are unique per kind across Systems in a catalog namespace. Query the exact
-            kind and name with verbose=true. Reuse an existing match in this System. For a
-            collision elsewhere, choose a more specific capability and check again.
-            Submit the checked name unchanged.
+            Use a specific lowercase business capability. Omit the System prefix, entity-type
+            suffix and generic names like api. The template adds these to the repository name.
+            Catalog names are shared across Systems within a kind and namespace. Check the
+            literal form value with query-catalog-entities before execute-template:
+            API: {"kind":"API","name":"<apiId>","verbose":true}
+            Component: {"kind":"Component","name":"<componentName>","verbose":true}
+            A repository lookup cannot establish availability. Reuse a matching owner here.
+            If another System owns the name, choose a more specific capability and check again.
+            Copy the available name unchanged to the form.
             """;
     private static final String PUBLICATION_READS = """
             A catalog API can be an unpublished draft. Until the authored API and its System wiring
