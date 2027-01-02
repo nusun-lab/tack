@@ -782,9 +782,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         merging. Compare each changed operation with its pinned contract, including
                         failures, media types and closed schemas. Hold this PR for a mismatch even
                         if its author called it deferred. A review note cannot amend a contract.
-                        Follow returned links using the deployed configuration. Require an HTTP
-                        test that retrieves the value when a read is part of this slice. Hold a
-                        broken link or mocked required read. Unrelated operations may remain mocked.
+                        Require HTTP read-back for required reads. For public links verify the
+                        deployed origin and that tests use the returned URL intact. Hold a rebuilt
+                        test URL, loopback public link or mocked required read. Unrelated operations may remain mocked.
                         Tests calling a local peer must start a fixture for the clean build pod.
                         For a client verify the runtime target at this head, even when the default host
                         is unchanged in the diff. Return a confirmed mismatch to the client owner.

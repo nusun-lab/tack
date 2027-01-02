@@ -87,9 +87,9 @@ public final class RepositoryWritingGuidance {
             separately from API tests. A script parse error blocks submission.
             For a consumer capture the upstream method, path, query and headers in the fixture.
             Exercise the pinned operation over HTTP. Assert status, media type and body.
-            Write a unique value and follow the returned link or ID as a client would.
-            Check the destination under deployment settings and read back that value
-            with the expected visibility. A store lookup or substring check misses broken links.
+            Write a unique value and read it back with the expected visibility. For a returned
+            link, test the actual URL and verify the deployed destination. Rebuilding a path
+            from its ID can hide a broken public address. Use an ID when the API returns only an ID.
             When a starter returns an example, trace the operation ID to your handler before
             investigating dependencies. Preserve the generated dispatch and unrelated mocks.
             Check the README, contract and current main for a working sibling or a shared
