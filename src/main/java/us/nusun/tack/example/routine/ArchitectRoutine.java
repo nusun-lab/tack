@@ -102,7 +102,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         API (catalog ref, repo, reviewed PR head, merge, publication PipelineRun, Registry version)
                         and Component (catalog ref, Component task ID, implementation repo, provided/consumed pins,
                         System wiring PR, build and running image). Track which prerequisite is missing first.
-                        Preserve Kaneo, Mattermost and SCM locators, review decisions and unfinished work.
+                        Retain exact owner/repo pairs from verified source URLs in a compact
+                        repository map alongside open reviews, Kaneo and channel IDs.
                         """))
                 .to("tack:thought-enter?name=architect-root&maxTokens=1200")
                 .to("direct:architect-orientation")
@@ -343,7 +344,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         short name for that same missing responsibility on the next platform/provider pass only
                         after checking failed events, no branch or PR, no catalog entity or System wiring. Escalate
                         ambiguous ownership or residual wiring to the Director. Keep independent work moving.
-                        Completed: verify generated repo, catalog metadata and actual generated PR. System activation
+                        Completed: verify generated repo, catalog metadata and actual generated PR.
+                        Pair the entity ref with its full source URL in the repository map. System activation
                         lives in the Domain repo (verbose Domain annotations domain-org and domain-repo). Verify and
                         merge that activation. A successful merge is final. Verify with a read only.
                         Return the System repository from the catalog for staffing and documentation. An API draft always returns to contract without
@@ -899,8 +901,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         and wiring awaiting its contract. Return SUCCEEDED with owner, repo,
                         number and title. Integration checks the diff, validation and approvals.
                         With no review target, return NOOP with your next assignment or pending
-                        prerequisite. Check only your own queue if unknown. A missing repository
-                        map needs orientation. Never probe guessed repository names.
+                        prerequisite. Check only your own queue if unknown. A missing or rejected
+                        repo locator needs refresh via the catalog. Return BLOCKED without
+                        guessing a variation or claiming there are no PRs.
                         """))
                 .to("tack:act?id=architect-refresh&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.QUEUE_ID)
                 .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),

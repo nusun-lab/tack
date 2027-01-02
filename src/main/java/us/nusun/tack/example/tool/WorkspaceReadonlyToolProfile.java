@@ -11,6 +11,7 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
+    public static final String FLOW_ID = "delivery-queue";
     public static final String BACKLOG_ID = "team-backlog";
     public static final String SYSTEM_ID = "system-lookup";
     public static final String VERDICT_ID = "contract-verdict";
@@ -51,7 +52,17 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         .promptGuidance(DeveloperHubToolProfile.CATALOG_LOOKUP
                                 + RepositoryWritingGuidance.DISCOVERY + OpenShiftObservationToolProfile.RELEASE)
                         .build(),
-                developerOrientation(), developerReview(), engineeringUpdates(), teamStatus(STATUS_ID).build(),
+                developerOrientation(), developerReview(), engineeringUpdates(),
+                ToolProfile.builder(STATUS_ID)
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "get_task", "get_task_relations", "list_task_comments")
+                        .mcpServer(mattermost.definition())
+                        .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread")
+                        .build(),
+                ToolProfile.builder(FLOW_ID)
+                        .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_tasks")
+                        .mcpServer(scm.definition()).allowTool(scm.id(), "pull_request_read")
+                        .build(),
                 developerHub.addNamedCatalogRead(ToolProfile.builder(SYSTEM_ID)).build(),
                 ToolProfile.builder(BACKLOG_ID)
                         .mcpServer(kaneo.definition())
@@ -78,7 +89,7 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                 .mcpServer(kaneo.definition())
                 .mcpServer(mattermost.definition())
                 .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "get_project", "list_tasks",
-                        "get_task", "get_task_by_ticket_id", "get_task_relations", "list_task_comments")
+                        "get_task", "get_task_relations", "list_task_comments")
                 .allowTools(MattermostMcpServer.ID, "list_teams", "list_my_channels", "get_channel_messages", "get_thread")
                 .promptGuidance(KaneoWorkGuidance.PROJECT + KaneoWorkGuidance.TASKS + TeamChatToolProfile.DISCOVERY);
     }

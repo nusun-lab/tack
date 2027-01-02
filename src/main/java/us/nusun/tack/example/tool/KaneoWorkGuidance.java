@@ -23,7 +23,7 @@ final class KaneoWorkGuidance {
             workspaceId AND projectId. Without workspaceId use list_tasks instead. Empty is valid.
             Before a write verify the target task belongs to this project. Discard unrelated workspace hits.
             Copy opaque IDs verbatim from successful results. After Task not found discard the bad ID,
-            resolve the ticket in this project and retain the corrected ID. Never retry the failed spelling.
+            recover the opaque ID from this project and retain it. Never retry the failed spelling.
             Keep the full ticket and title paired with the task ID. Never guess the next number.
             For a known title or subject, use search with both exact workspaceId (required at runtime) and
             projectId, type=tasks, a distinctive q, and limit 3–5. Search matches text. Use filtered lists for queues

@@ -94,8 +94,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                               and who earned credit. An unfinished task or reminder is not a milestone.
                             - direction: test the PO's adoption case at first definition or when actual
                               use changes the evidence. Follow through on a new product tradeoff.
-                            - guidance: a fresh cross-role blocker, mission interpretation, or PO product-viability
-                              question needs Director judgment.
+                            - guidance: recover a missing private channel ID once PM has onboarded you,
+                              or resolve a fresh cross-role blocker, mission interpretation or PO question.
                             - complete: all required Epic outcomes are accepted and done and no unresolved
                               delivery, architecture, QA, product, or mission blocker remains.
                             - wait: name the unfinished commitment and the change you expect.
@@ -155,7 +155,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         private channel ID. If unavailable check the current Epic only.
                         Look for a PO adoption question or reply, including the known thread.
                         Report one new escalation, achievement, product decision or acceptance.
-                        On no change stop. Save just the channel and team IDs if newly discovered.
+                        On no change stop. Recover missing channel coordinates in guidance only.
                         Leave engineering handoffs to their owners.
                         """))
                 .to("tack:act?id=director-team-update&toolProfile=" + WorkspaceReadonlyToolProfile.STATUS_ID);
@@ -247,7 +247,9 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Resolve a concrete cross-role issue or missing responsibility once. Keep technical
+                        Recover a missing private channel ID once after PM onboarding. Remember
+                        it for team updates. Without an issue stop there. Resolve a concrete
+                        cross-role issue once. Keep technical
                         handoffs with the team. PM routes application work to DEV. Protect ARCH's
                         time for architecture, provisioning and integration. Verify any claimed
                         access denial in the engineer's implementation activity before escalating.
@@ -273,7 +275,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Leave the decision with PO. Never prescribe tickets, set a release gate or
                         repeat an unchanged challenge. Retain the thread and what would change your mind.
                         """))
-                .to("tack:act?id=director-direction&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=director-direction&toolProfile=" + TeamChatToolProfile.CHANNEL);
 
         from("direct:director-focus-milestone")
                 .routeId("director-focus-milestone")
@@ -285,7 +287,7 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         explain what now works and give one user-centered priority or reason to rest.
                         Only PO can confirm acceptance. Post once and retain the milestone.
                         """))
-                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=director-milestone&toolProfile=" + TeamChatToolProfile.CHANNEL);
 
         from("direct:director-focus-complete")
                 .routeId("director-focus-complete")

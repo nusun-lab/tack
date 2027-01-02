@@ -147,6 +147,8 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |
+| `team-status` | Read a known private channel and the relevant tasks. Recover missing channel coordinates through onboarding or guidance. |
+| `delivery-queue` | PM checks the project board and a specific blocking PR when needed. |
 | `team-backlog` | Read the active Epic and linked Stories for staffing and coverage checks. |
 | `integration-queue` | ARCH lists open PRs and checks assignments. The integration activity inspects and merges eligible PRs. |
 | `developer-orientation` | Developer identifies assigned work, repository ownership and open contract reviews through read-only queries. |
@@ -156,6 +158,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `team-onboarding` | PM checks newly admitted teammates against the channel, adds missing members and shares the project link |
 | `product-experience` | PO verifies the release in OpenShift, uses the product in a sandbox and comments in Kaneo without changing status |
 | `product-ownership` | PO acceptance and feedback with read-only access to linked PRs and files |
+| `product-inbox` | PO checks planned QA Defects before secondary work and after product reviews. A newly filed Defect may still lack its Epic link. |
 | `product-defect-triage` | PO classification, acceptance impact and routing. QA closes verified Defects. |
 | `product-outlook` | PO discovery, viability and investment review can update the Epic text and comment without changing status, assignment or relations. |
 | `product-epic-work`, `product-new-epic` | PO refinement and Epic creation |
@@ -163,9 +166,11 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `delivery-management` | PM source and dependency checks, Story assignment and routing of validated `to-do` Defects |
 | `quality-test-planning` | Kaneo only. Reuse the assessment and Final, then select the next check. |
 | `quality-management` | QE `test` lifecycle, `defect` creation/retest evidence, and Epic evidence |
+| `engineering-diagnosis` | DEV or ARCH checks the reported release, examines source and reproduces a failure before starting a repair. The engineer can inspect recent application errors only where the MCP server offers `pods_log` and the persona is authorized to read that Pod’s logs. Local reproduction remains available without log access. |
 | `engineering-work` | DEV/ARCH execution updates for already-assigned `story` or `defect` work |
 | `engineering-reconcile` | DEV or ARCH checks one of their own assignments and its PR, build, ready image and Route. A pending build leaves the ticket in review. |
-| `engineering-live-check` | After `engineering-story-reconcile` identifies the release, the assigned engineer checks the named Pod and exercises the release on low-pass. The high-pass `engineering-live-result` uses `engineering-work` to judge the evidence and update the assignment. Filter the shared step IDs by routine to compare the two roles. |
+| `engineering-live-check` | After reconciliation the assigned engineer checks the named Pod and exercises the release. |
+| `engineering-handoff` | Engineers claim assignments and record results using the verified task ID. The shared `engineering-live-result` step judges the evidence and updates the assignment. |
 | `source-control` | Read-only SCM source discovery and evidence |
 | `component-checkout` | DEV local investigation, edits and validation in the sandbox with SCM reads |
 | `source-control-write` | DEV publication of a validated Component commit and its PR |
@@ -176,6 +181,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `project-documentation` | PM, PO and ARCH contributions to System documentation and navigation |
 | `architect-source-control-write` | ARCH source changes in verified repositories and conflict recovery |
 | `integration` | ARCH review and merge under SCM permissions, with OpenShift resource reads to check client targets |
+| `mission-channel` | Read or post a specific handoff in the verified private mission channel without repeating discovery. |
 | `team-chat` | Mattermost conversation and notifications |
 
 Profiles expose capabilities for each Act. The backing services enforce resource permissions, and Kaneo holds durable work ownership and lifecycle state. See [authority and verification](cf-idp-native-authority.md).

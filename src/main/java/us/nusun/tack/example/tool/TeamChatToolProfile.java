@@ -11,6 +11,7 @@ import java.util.List;
 public class TeamChatToolProfile implements ToolProfileProvider {
     public static final String ID = "team-chat";
 
+    public static final String CHANNEL = "mission-channel";
     static final String DISCOVERY = KaneoWorkGuidance.DEFECT_HANDOFF + """
             Posts are dated leads. Check current work in its system of record. Only the current
             roster establishes who's active. Earlier absences and assignment forecasts can expire.
@@ -36,7 +37,15 @@ public class TeamChatToolProfile implements ToolProfileProvider {
 
     @Override
     public List<ToolProfile> toolProfiles() {
-        return List.of(ToolProfile.builder(ID)
+        return List.of(ToolProfile.builder(CHANNEL)
+                .mcpServer(mattermost.definition())
+                .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread", "post_message")
+                .promptGuidance("""
+                        Use the verified private mission channel ID only. Missing or inaccessible
+                        channel goes to onboarding. For a reply use the top-level post as root_id.
+                        Send at most one short update. A successful post ends this activity.
+                        """)
+                .build(), ToolProfile.builder(ID)
                 .mcpServer(mattermost.definition())
                 .allowTools(MattermostMcpServer.ID,
                         "get_me",

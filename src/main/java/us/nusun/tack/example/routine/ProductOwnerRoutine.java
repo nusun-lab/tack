@@ -106,6 +106,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         .setHeader(TackHeaders.DECISION, body())
                     .end()
                     .toD("direct:po-focus-${exchangeProperty.decision.po-focus.result}")
+                    .filter(exchangeProperty("decision.po-focus.result").in("experience", "documentation", "viability"))
+                        .to("direct:po-check-defects")
+                    .end()
                     .filter(exchangeProperty("decision.po-milestone-ready.result").isEqualTo("yes"))
                         .removeProperty("decision.po-milestone-ready.result")
                         .to("direct:po-product-review")
@@ -203,21 +206,39 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:act?id=po-scope-gap&toolProfile=" + ProductOwnershipToolProfile.NEW_EPIC_ID);
 
+        // Newly filed QA work may precede the Epic relation added during triage.
+        from("direct:po-check-defects")
+                .routeId("po-check-defects")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        List planned tasks once with the verified projectId and status=planned.
+                        Look for a QA Defect awaiting a product decision, even if unassigned
+                        or absent from Epic children. Skip explicit deferrals without new evidence.
+                        Check comments only for an uncertain disposition. Return SUCCEEDED with
+                        one pending taskId, title and failed criterion, otherwise NOOP.
+                        """))
+                .to("tack:act?id=po-check-defects&lane=low-pass&toolProfile=" + ProductOwnershipToolProfile.INBOX_ID)
+                .filter(and(exchangeProperty("act.po-check-defects.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.po-check-defects.outcome").isEqualTo("SUCCEEDED")))
+                    .setProperty("poPendingDefect", exchangeProperty("act.po-check-defects.summary"))
+                    .to("direct:po-focus-triage-ticket")
+                    .removeProperty("poPendingDefect")
+                .end();
+
         from("direct:po-focus-triage-ticket")
                 .routeId("po-focus-triage-ticket")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant(
                         "Exact Defect, Test and Epic locators, observed behavior, product disposition and repair handoff."))
                 .to("tack:thought-enter?name=po-defect-triage-focus&maxTokens=400")
-                .setHeader(TackHeaders.PROMPT, constant("""
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        New evidence from the inbox when available: ${exchangeProperty.poPendingDefect}
                         Triage one filed QA Defect, even if already assigned. Stop if there
                         is no such ticket. An unfinished Story is delivery work.
-                        Check the latest disposition, related Test, reproduction and Epic.
-                        Complete any missing ticket changes even when a prior comment records the decision.
-                        For an API claim read the response and error
-                        definitions at the exact contract pin. A source prediction needs a behavioral check.
-                        Compare the build under test with the first build implementing that
-                        operation. An older mock result needs a retest, not a new repair. If already addressed,
-                        request QA verification on the actual release. QA alone closes verified Defects. If validated, add a subtask relation from the Epic to the Defect, set
+                        Read the selected taskId and disposition. Use QA's release, expected and
+                        actual result to decide product impact directly. Consult the pinned contract
+                        for a disputed rule. Ask QA for the specific missing evidence on a prediction,
+                        mock or superseded release. Leave reproduction and retest to QA, diagnosis to
+                        engineering. Complete missing transitions even after a decision comment.
+                        For a validated failure add a subtask relation from the Epic to the Defect, set
                         product priority, and comment whether it blocks acceptance and why. An acceptance-blocking Defect goes
                         to-do for PM routing. Verify the Defect status and Epic subtask relation before
                         handing off. Priority or a blocks relation alone leaves the repair unassigned.
@@ -309,7 +330,7 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         image using engineering or QA evidence or the current rollout. A build
                         or rollout still pending is PARTIAL. Keep that dependency for next time.
                         Return NOOP for a starter alone, missing evidence or an unchanged visit
-                        with no new question. On success give the URL, served revision, Epic, Story and
+                        with no new question. On success give the URL, served revision, Epic and Story taskIds and
                         one supported interaction. Leave other Stories for their own releases.
                         """))
                 .to("tack:act?id=po-walkthrough-target&toolProfile=" + ProductOwnershipToolProfile.ENTRY_ID)
@@ -460,8 +481,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         affected Stories or Tests, and shipped behavior. Decide each independent question separately.
                         A Story marked Done or a PR title is a claim. Use the actual change or behavioral evidence to
                         establish what shipped. Keep unresolved acceptance questions on the Epic.
-                        Record intended behavior and rationale on the Epic. Revise conflicting acceptance criteria and
-                        name what is retained, superseded, or still open. A shipped omission alone does not remove a requirement.
+                        Read the latest affected decision before asking its owner again. Update the
+                        Epic rule in place, including the rationale, superseded assumption and
+                        example that must pass. Identify affected taskIds for PM, ARCH and QA.
+                        A comment alone cannot replace contradictory acceptance criteria.
                         Before changing a rule, replay the original example with two independent users.
                         Check who gains or loses control. Preserving the user outcome comes before avoiding
                         a contract revision. Leave Story, test and interface changes to their owners.
@@ -562,6 +585,13 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
 
         from("direct:po-focus-secondary")
                 .routeId("po-focus-secondary")
+                .to("direct:po-check-defects")
+                .filter(exchangeProperty("act.po-check-defects.outcome").isEqualTo("NOOP"))
+                    .to("direct:po-independent-work")
+                .end();
+
+        from("direct:po-independent-work")
+                .routeId("po-independent-work")
                 .choice()
                     .when(exchangeProperty("act.po-discovery.outcome").isNull())
                         .to("direct:po-focus-discovery")
@@ -594,9 +624,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
         from("direct:po-focus-wait")
                 .routeId("po-focus-wait")
                 .delay(120000)
-                .to("direct:po-focus-refresh")
-                .filter(exchangeProperty("act.po-walkthrough-target.outcome").isEqualTo("PARTIAL"))
-                    .to("direct:po-focus-experience")
+                .to("direct:po-check-defects")
+                .filter(exchangeProperty("act.po-check-defects.outcome").isEqualTo("NOOP"))
+                    .to("direct:po-focus-refresh")
                 .end();
 
         // Only the main delivery loop expands scope. An explicit acceptance subroutine stays bounded.

@@ -91,7 +91,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - onboarding: an active teammate's channel membership is unverified, missing, or denied.
                               Compare the current roster with the last verified members. Prioritize this when a teammate
                               has a handoff to make or receive, including anyone staffed during kickoff.
-                            - defect-flow: an unassigned PO-validated to-do Defect needs routing, or new merged-fix evidence helps QA.
+                            - defect-flow: an unassigned PO-validated to-do Defect needs routing.
                             - planning: decompose or qualify Stories on the current Epic. Once covered,
                               prepare the PO's next to-do Epic while delivery proceeds. Name the target
                               Epic in your reason. Resolve gaps from new product or design decisions.
@@ -256,13 +256,14 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Route one unassigned to-do Defect with verified PO validation, Epic relation and repair priority.
                         If only a report exists, request QA reproduction once and stop. Never route an unfiled issue.
-                        Assign the persistent DEV identity for component work or ARCH for system, integration, or cross-cutting work.
-                        Leave it to-do for the engineer to claim. Deferred planned Defects stay with PO.
-                        For a newly merged fix, surface exact evidence to the repair engineer and QA. The repair engineer
-                        returns the Defect to in-progress for retest. QA owns successful closure.
+                        Route by affected behavior and existing ownership. Prefer DEV for Component
+                        repairs. Give ARCH bounded integration work. Pass on the failed interaction,
+                        release and QA evidence. Leave technical diagnosis to the engineer. An
+                        unexpected response alone cannot establish deployment drift or a rebuild.
+                        Leave it to-do for claim. For a merged fix the engineer handles verification
+                        and QA handoff. QA owns closure. Report only a missing or changed dependency.
                         """ + engineeringIdentities))
-                .to("tack:act?id=pm-defect-flow&toolProfile=" + DeliveryManagementToolProfile.ID)
-                .to("direct:pm-awareness");
+                .to("tack:act?id=pm-defect-flow&toolProfile=" + DeliveryManagementToolProfile.ID);
 
         from("direct:pm-focus-active-flow")
                 .routeId("pm-focus-active-flow")
@@ -322,8 +323,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         is missing, return to planning. Never assign its parent or a future increment.
                         Read the chosen ticket and its siblings. Stop for claimed work or a complete
                         handoff. Group work by assignee ID. Repair an unusable assignment first.
-                        Assign provider and client work to the configured DEV account as soon
-                        as the target is usable, even before DEV joins. ARCH owns integration.
+                        Prioritize the earliest missing user interaction over refinements or actions
+                        requiring it. If it is stuck, recover its actual prerequisite. Tell DEV what
+                        comes first and why in the Story. Assign it when usable, even before staffing.
                         Assign ARCH only a short independent technical task with clear boundaries
                         and no competing review or provisioning work. Leave further work
                         unassigned when DEV has a ready successor.
@@ -366,8 +368,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         List project Epics. First cover the in-progress Epic. Once its Stories are
                         qualified, prepare the next PO-owned to-do Epic if present. Never assign here.
                         Reuse existing Stories. Revisit planned children with enough detail to qualify.
-                        If coverage and qualification are complete, return the next handoff.
-                        Read its Gherkin and child relations. Never create missing parent work.
+                        Before declaring coverage complete check the latest Epic decisions against
+                        affected children. Replace superseded criteria in place. Preserve the original
+                        intent and link the decision. Report unresolved contradictions to PO.
+                        Read the Epic Gherkin and child relations. If coverage and qualification
+                        are complete, return the next handoff. Never create missing parent work.
                         If none exists, report the missing Epic for the Product Owner and finish this activity.
                         Read any Architect technical backlog comments and fold concrete work into
                         relevant criteria or an investigation with a clear decision to make.
@@ -379,7 +384,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Trace a first-time user from an empty installation through entry,
                         action and visible result. Can they get started without seeded data,
                         privileged tools or an unexplained link? Cover each missing step.
-                        Prioritize this path. When client and service can start independently,
+                        Mark the first usable journey and order its prerequisites in the Stories.
+                        Verify each necessary operation is explicitly in scope somewhere, including
+                        how the person sees a saved result. A related title cannot prove coverage.
+                        When client and service can start independently,
                         give each its own Story for that journey, with
                         one repository and one owner each. Distinguish them in the titles
                         and criteria: who implements the contract and who calls it?
@@ -428,19 +436,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-awareness")
                 .routeId("pm-awareness")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use the known private mission channel. Read the relevant thread or recent
-                        messages once. If nothing changed, finish immediately. Send one message
-                        only when a changed assignment, dependency,
-                        defect routing, merge reconciliation, QA handoff, blocker, or WIP pressure will help another
-                        routine act sooner. For a selected PR mismatch, link the exact PR and ticket, state expected
-                        versus changed behavior, and ask its owner and Architect to correct, re-scope, or hold it.
-                        Date runtime claims to the check that established them. Never send a rebuild
-                        or retest hold based on a pre-merge pod or an earlier defect report.
-                        Chat is awareness only: acknowledgments, approval phrases, "green" signals,
-                        and handoff messages never gate Kaneo lifecycle or SCM integration. Missing channel access is
-                        onboarding work, not a reason to use a DM. Avoid generic status.
+                        Use the selected handoff and known contacts. Read the relevant thread or
+                        latest five messages once. No roster discovery. Skip routine assignments,
+                        acknowledgments and unchanged status. Send one update only for a decision,
+                        blocker or mismatch another person can act on now. Cite the exact ticket,
+                        observed facts and next owner. Leave technical conclusions to engineering.
                         """))
-                .to("tack:act?id=pm-awareness&lane=low-pass&toolProfile=" + TeamChatToolProfile.ID);
+                .to("tack:act?id=pm-awareness&toolProfile=" + TeamChatToolProfile.CHANNEL);
 
         from("direct:pm-focus-complete")
                 .routeId("pm-focus-complete")
@@ -495,15 +497,13 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks. Group by assignee ID. Identify DEV's
-                        current work, ready successor and any handoff missing its target.
-                        In-review frees coding capacity. Only look for another qualified Story or
-                        validated Defect on the active Epic when DEV has room for it.
-                        Flag a to-do Epic without qualified Stories for planning. If a merge is the
-                        dependency, use the Story handoff and pull_request_read method=get
-                        on that base PR now. In-review can persist through deployment.
-                        Report the changed prerequisite or exact remaining dependency.
+                        Check one page of list_tasks for the verified projectId. What changed for
+                        the active Epic? Report the first missing interaction, DEV's current task,
+                        actionable successor and any unrouted to-do Defect. Use taskId and owner.
+                        If a known merge alone blocks assignment, read that exact base PR once
+                        with method=get. In-review leaves coding capacity. Report missing evidence
+                        for refresh. No roster, channel, project or repository discovery here.
                         """))
-                .to("tack:act?id=pm-queue&toolProfile=" + WorkspaceReadonlyToolProfile.PLANNING_ID);
+                .to("tack:act?id=pm-queue&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.FLOW_ID);
     }
 }

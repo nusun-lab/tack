@@ -12,6 +12,7 @@ import java.util.List;
 @ApplicationScoped
 public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public static final String ID = "product-ownership";
+    public static final String INBOX_ID = "product-inbox";
     public static final String TRIAGE_ID = "product-defect-triage";
     public static final String ENTRY_ID = "product-entry";
     public static final String EXPERIENCE_ID = "product-experience";
@@ -38,6 +39,10 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
     public List<ToolProfile> toolProfiles() {
         return List.of(
                 review(ID).build(),
+                ToolProfile.builder(INBOX_ID)
+                        .mcpServer(kaneo.definition())
+                        .allowTools(KaneoMcpServer.ID, "list_tasks", "list_task_comments")
+                        .build(),
                 review(TRIAGE_ID)
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::triageRejection)
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task", this::triageRejection)
