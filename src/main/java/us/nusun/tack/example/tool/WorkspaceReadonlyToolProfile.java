@@ -11,13 +11,14 @@ import java.util.List;
 public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
     public static final String ID = "workspace-readonly";
     public static final String STATUS_ID = "team-status";
-    public static final String REVIEW_REQUEST_ID = "review-request";
+    public static final String BACKLOG_ID = "team-backlog";
     public static final String SYSTEM_ID = "system-lookup";
     public static final String VERDICT_ID = "contract-verdict";
     public static final String PLANNING_ID = "team-planning";
     public static final String OBSERVATION_ID = "workspace-observation";
     public static final String RELEASE_ID = "release-observation";
     public static final String UPDATES_ID = "engineering-updates";
+    public static final String QUEUE_ID = "integration-queue";
     public static final String DEVELOPER_ID = "developer-orientation";
     public static final String CONTRACT_REVIEW_ID = "developer-contract-review";
 
@@ -52,11 +53,15 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         .build(),
                 developerOrientation(), developerReview(), engineeringUpdates(), teamStatus(STATUS_ID).build(),
                 developerHub.addNamedCatalogRead(ToolProfile.builder(SYSTEM_ID)).build(),
-                ToolProfile.builder(REVIEW_REQUEST_ID)
+                ToolProfile.builder(BACKLOG_ID)
                         .mcpServer(kaneo.definition())
                         .allowTools(KaneoMcpServer.ID, "list_workspaces", "search", "list_tasks",
-                                "get_task_relations", "list_task_comments")
+                                "get_task", "get_task_relations")
                         .promptGuidance(KaneoWorkGuidance.PROJECT).build(),
+                ToolProfile.builder(QUEUE_ID)
+                        .mcpServer(scm.definition()).allowTool(scm.id(), "list_pull_requests")
+                        .mcpServer(kaneo.definition()).allowTools(KaneoMcpServer.ID, "whoami", "list_tasks")
+                        .build(),
                 ToolProfile.builder(VERDICT_ID)
                         .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_task_comments").build(),
                 teamStatus(PLANNING_ID).mcpServer(scm.definition())

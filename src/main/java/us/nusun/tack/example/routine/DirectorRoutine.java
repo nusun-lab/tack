@@ -18,6 +18,8 @@ import us.nusun.tack.framework.sandbox.SandboxAdmissionDeferredException;
 
 import java.util.List;
 
+import static org.apache.camel.builder.PredicateBuilder.and;
+
 @ApplicationScoped
 public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
     public static final String ID = "software-team/director";
@@ -127,8 +129,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         .setProperty("directorStaffingChecked", constant(true))
                         .to("direct:director-orientation")
                         .setProperty("directorStaffingReason", simple("""
-                                Epic and review: ${exchangeProperty.act.director-orientation.summary}
-                                System: ${exchangeProperty.act.director-system.summary}
+                                Active backlog: ${exchangeProperty.act.director-orientation.summary}
+                                Scaffold evidence: ${exchangeProperty.directorScaffolds}
                                 """))
                         .to("direct:director-focus-staffing")
                     .otherwise()
@@ -160,23 +162,36 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:director-orientation")
                 .routeId("director-orientation")
-                .setHeader(TackHeaders.PROMPT, simple("""
-                        Resolve only the current Epic and independent review request. Reuse exact IDs.
-                        If missing, find the mission project and first active Epic with list_tasks.
-                        Read list_task_comments on this Epic once. Look for the Architect's current
-                        API review request. Return the Epic ID, acceptance readiness, PR URL and full
-                        head for DEV immediately. Replace any previous absence. If missing, report
-                        pending and any executable Component assignment. Stop. System lookup is separate.
+                .removeProperty("directorScaffolds")
+                .setHeader(TackHeaders.PROMPT, constant("""
+                        Check the active Epic and its implementation Stories only. Reuse the verified
+                        project or locate it by mission ID. Read get_task_relations for the Epic and
+                        get_task for the first relevant Story. Return SUCCEEDED when acceptance
+                        scenarios and linked implementation Stories define a testable journey.
+                        Look for qualified (to-do or underway) work. Return PARTIAL for missing
+                        decomposition, planned placeholders, Tests alone or a future Epic.
+                        Report project, Epic, Story and acceptance target. Identify any executable
+                        to-do or active implementation work for DEV, its owner and target Component.
+                        If only QA has work, say so. Repository verification follows.
                         """))
-                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID)
-                .filter(exchange -> unstaffed(exchange.getProperty("agentRun", AgentRun.class), QualityEngineerRoutine.ID))
-                    .setHeader(TackHeaders.PROMPT, constant("""
-                            Check QA's repository prerequisite only. Query the mission System by its
-                            exact lowercase product name and verbose=true once. Empty means pending.
-                        Never probe alternative kinds or name variants. Return its annotated source
-                            owner/repo, or pending if absent. No further discovery.
+                .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.BACKLOG_ID)
+                .filter(and(exchangeProperty("act.director-orientation.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.director-orientation.outcome").isEqualTo("SUCCEEDED")))
+                    .setHeader(TackHeaders.PROMPT, simple("""
+                            Backlog: ${exchangeProperty.act.director-orientation.summary}
+                            Query the mission System by exact name with verbose=true. Return its
+                            annotated source repository for QA. If DEV has implementation work,
+                            follow the matching hasPart Component by exact name with verbose=true.
+                            Confirm its System and annotated source repository match that work.
+                            A provider or consumer can qualify. Omit missing or unrelated targets.
+                            Return SUCCEEDED with verified repository coordinates for both, PARTIAL
+                            with just the System for QA or NOOP when the System is missing.
                             """))
                     .to("tack:act?id=director-system&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
+                    .filter(and(exchangeProperty("act.director-system.interrupted").isNotEqualTo(true),
+                            exchangeProperty("act.director-system.outcome").in("SUCCEEDED", "PARTIAL")))
+                        .setProperty("directorScaffolds", exchangeProperty("act.director-system.summary"))
+                    .end()
                 .end();
 
         from("direct:director-focus-staffing")
@@ -193,19 +208,17 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         Latest staffing evidence (supersedes older absences and placeholders):
                         ${exchangeProperty.directorStaffingReason}
 
-                        With no teammates start the Project Manager, Product Owner and Architect.
+                        With no teammates start only the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
-                        Staff QA and DEV independently. A planned backlog, empty API draft or
-                        System wiring PR leaves DEV deferred. For DEV require an actual authored
-                        API PR for review or an actionable assignment in a real Component.
-                        If only QA is ready, start QA alone.
-                        Never pass a System PR as review context. An existing
-                        Component with an executable assignment also needs DEV. An Epic with scenarios
-                        plus a System repo needs QA. Neither requires Story assignment or the other
-                        role. When both qualify, return both starts now. You alone admit teammates.
-                        For input.context copy stable locators only: exact owner/repo#PR, System
-                        owner/repo, Kaneo project and Epic IDs, channel ID. Omit instructions, diagnoses,
-                        team rosters, progress and assignments. This context persists for the whole run.
+                        For the first QA or DEV start require a decomposed active Epic with acceptance
+                        scenarios and qualified Stories. Start QA with the scaffolded System
+                        repository for early tests. Start DEV with concrete work in its matching
+                        scaffolded Component repository. A contract PR, proposed repository or
+                        unrelated Component never qualifies. No need to wait for a deployment.
+                        Use the current backlog and scaffold evidence above. Missing evidence
+                        defers that role. Start both together when both are ready.
+                        For input.context copy stable locators only: System and Component owner/repo,
+                        Kaneo project and Epic IDs, channel ID. Omit assignments and progress.
                         Check the latest run per persona. Select whole-mission routines.
                         For a first start, retry after a decline, or replacement after failure use
                         personaId, routineId and optional input only. A restart can leave an active project
@@ -235,9 +248,8 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                 .to("tack:thought-enter?name=director-guidance-focus&maxTokens=350")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Resolve a concrete cross-role issue or missing responsibility once. Keep technical
-                        handoffs with the team. PM assigns engineering work. ARCH can implement an
-                        independent client against the published API while DEV builds the provider
-                        and still owns integration. A read-only activity is normal. Verify any claimed
+                        handoffs with the team. PM routes application work to DEV. Protect ARCH's
+                        time for architecture, provisioning and integration. Verify any claimed
                         access denial in the engineer's implementation activity before escalating.
                         Leave sequencing to PM. A review request belongs
                         with the engineers. Do not act as a relay for routine approvals.

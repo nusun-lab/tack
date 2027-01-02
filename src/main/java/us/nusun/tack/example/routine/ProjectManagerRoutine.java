@@ -81,8 +81,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
 
                             Keep two decisions separate. Qualify detailed Stories as unassigned to-do
                             even while provisioning or engineering capacity is pending. Assign only
-                            executable work on the in-progress Epic. Aim for a current responsibility
-                            and a ready successor per engineer. Prioritize free engineers.
+                            executable work on the in-progress Epic. Give DEV the first usable
+                            journey and a ready successor. Keep ARCH available for integration.
                             Rebalance only unclaimed work. Verify the owner and notify both on a change.
                             If only chat setup is pending, serve an uncovered Epic or assign ready
                             work first. After a merge, deployment checks belong to engineering
@@ -95,14 +95,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             - planning: decompose or qualify Stories on the current Epic. Once covered,
                               prepare the PO's next to-do Epic while delivery proceeds. Name the target
                               Epic in your reason. Resolve gaps from new product or design decisions.
-                            - active-flow: fix a handoff missing its source before assigning a successor.
+                            - active-flow: assign the first executable Story to DEV using the configured
+                              identity, even before staffing. Fix a handoff missing its source first.
                               Name the Story, engineer and missing or newly available prerequisite.
-                              When each owner has a current task and ready successor, use secondary.
-                              The catalog cannot tell you whether a Story changed hands.
-                              Either engineer can build a client from a published API. Check that
-                              opportunity whenever a provider PR frees an engineer. Preserve ARCH
-                              review time when teammates have handed off implementation PRs.
-                              Otherwise resolve a real dependency or route new review evidence once.
+                              Once DEV has a current task and a ready successor, use secondary.
+                              A gap in provisioning or review needs ARCH's attention.
                             - documentation: maintain System project basics from the first available repository.
                               Use waits to publish them, then refresh for new repositories or pages. Verify
                               the PR is integrated before finishing. Other work may proceed independently.
@@ -145,7 +142,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         PO starts work. For a missing Epic use list_tasks once with the project ID.
                         If the first active Epic lacks Stories return its ID for planning immediately.
                         Use get_task_relations for a known Epic. Inspect a newly ready Story,
-                        an unassigned priority Defect or a missing successor for either engineer.
+                        an unassigned priority Defect or a missing successor for DEV.
                         Do not reread the project when checking a specific dependency. Reuse the verified
                         project, channel, owner IDs and repository map. Compare the active contacts with
                         your last verified onboarding. A new contact needs onboarding.
@@ -294,7 +291,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
-                        Either engineer can implement either side. Defer if both have ready work.
+                        Choose DEV for product code, even before staffing. Reserve ARCH for a
+                        bounded, independent technical change when provisioning and reviews are clear.
                         For operations sharing state, defer assignment until
                         the common implementation is usable. Prefer independent work in the
                         meantime. Use assign to verify a remembered merge dependency
@@ -324,7 +322,11 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         is missing, return to planning. Never assign its parent or a future increment.
                         Read the chosen ticket and its siblings. Stop for claimed work or a complete
                         handoff. Group work by assignee ID. Repair an unusable assignment first.
-                        Leave further work unassigned when that person has a ready successor.
+                        Assign provider and client work to the configured DEV account as soon
+                        as the target is usable, even before DEV joins. ARCH owns integration.
+                        Assign ARCH only a short independent technical task with clear boundaries
+                        and no competing review or provisioning work. Leave further work
+                        unassigned when DEV has a ready successor.
                         Split a multi-owner outcome in planning. Keep promised controls and visible
                         results together. A caller still needs a place to commit its code.
                         Check catalog-info.yaml on main in the annotated repository. Verify the
@@ -348,7 +350,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Select the first unserved active PO Epic in product priority order. Reuse the SAME System on later increments.
                         Decompose one existing PO Epic into engineering Stories. Preserve exact Epic and Story IDs,
-                        PO Gherkin, necessary technical investigations, and opportunities for independent DEV/ARCH delivery.
+                        PO Gherkin, necessary technical investigations and independent delivery opportunities.
                         """))
                 .to("tack:thought-enter?name=pm-planning-focus&maxTokens=550")
                 .to("direct:pm-planning")
@@ -493,10 +495,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
         from("direct:pm-queue")
                 .routeId("pm-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Use one project-scoped list_tasks. Group by assignee ID. For each engineer
-                        name current work, a ready successor and any handoff missing its target.
+                        Use one project-scoped list_tasks. Group by assignee ID. Identify DEV's
+                        current work, ready successor and any handoff missing its target.
                         In-review frees coding capacity. Only look for another qualified Story or
-                        validated Defect on the active Epic when an engineer has room for it.
+                        validated Defect on the active Epic when DEV has room for it.
                         Flag a to-do Epic without qualified Stories for planning. If a merge is the
                         dependency, use the Story handoff and pull_request_read method=get
                         on that base PR now. In-review can persist through deployment.

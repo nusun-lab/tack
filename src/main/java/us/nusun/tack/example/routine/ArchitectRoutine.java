@@ -70,7 +70,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                 .subroutine("design", "Revisit decisions and maintain the System design.", "direct:architect-focus-design")
                 .subroutine("integration", "Resolve and integrate system/component pull requests.",
                         "direct:architect-review")
-                .subroutine("implementation", "Execute assigned architecture-heavy engineering work.",
+                .subroutine("implementation", "Check integration first, then take a bounded technical assignment.",
                         "direct:architect-focus-implementation")
                 .defaultLane("high-pass")
                 .withLaneBinding(LlmPassType.SYNTHESIS, "low-pass")
@@ -163,18 +163,16 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           reading of the same diff cannot clear a hold. Give its author the reason once.
                           After packaging, check the other engineer's pending PR before taking new work.
                           Reconcile your own merged assignment as soon as its build is ready.
-                        - implementation: an assigned Story or Defect is actionable in its verified owning
-                          repository. This activity provides checkout, editing and PR submission even
-                          when your current review or planning tools are read-only. Build an assigned
-                          consumer against its published contract while DEV implements the provider. QA owns System tests. Do not create extra API
-                          endpoints to expose a contract already in the Registry for test discovery.
+                        - implementation: only a short independent technical assignment from PM,
+                          after urgent reviews and provisioning. DEV normally builds the product.
+                          Do not take another engineer's work or QA's System tests.
                         - coordination: a fresh architecture/product/QA/developer question needs Architect judgment.
                           Answer a blocked engineer even without an assigned task. If an existing provider's
                           Service is known, confirm its address and leave client configuration with the client owner.
                         - complete: require the Product Owner's recorded acceptance of every required Epic and
                           closure of assigned work. While a provider Story or QA work is pending, stay available
                           to integrate their PRs. Wait for DEV only after verifying the actual Component repository.
-                        - secondary: check independent engineering work while awaiting external evidence.
+                        - secondary: consider open integration and design work while awaiting external evidence.
                         For a new software delivery mission, platform work can start while PM sets up the project.
                         Use author for a confirmed draft. Reserve contract for missing or uncertain targets.
                         When a pending GitOps change has just been checked, choose another useful focus or choose secondary.
@@ -227,6 +225,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-design")
                 .routeId("architect-focus-design")
+                .to("direct:architect-check-queue")
+                .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP")))
+                    .to("direct:architect-design")
+                .end();
+
+        from("direct:architect-design")
+                .routeId("architect-design")
                 .setHeader(TackHeaders.PROMPT, constant("""
                         Work in the System repository only. Check docs/architecture.md and any open
                         design PR first. Leave Component edits to assigned implementation. Skip unchanged design.
@@ -568,6 +574,14 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-focus-implementation")
                 .routeId("architect-focus-implementation")
+                .to("direct:architect-check-queue")
+                .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP")))
+                    .to("direct:architect-assignment")
+                .end();
+
+        from("direct:architect-assignment")
+                .routeId("architect-assignment")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         One assigned Story or Defect. Keep its exact ticket and title paired with the parent outcome,
                         the concrete acceptance criteria, and which are proven or still open. Preserve branch, PR and blockers.
@@ -579,14 +593,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-implementation")
                 .routeId("architect-implementation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Before committing to an edit cycle, check the project's in-review queue once.
-                        A teammate may have handed off a change during your last review. For a new
-                        implementation handoff, confirm the open PR and head in its base repository.
-                        Return that review target first, leaving the diff and merge to integration.
-                        Skip closed PRs and unchanged holds. Otherwise list your in-progress
-                        and to-do assignments by projectId, whoami assigneeId and status.
-                        Prefer actionable repairs, then the missing entry to the user journey.
-                        Verify get_task still names you and is ready. An unassigned, planned
+                        List your in-progress and to-do assignments by projectId, whoami assigneeId
+                        and status. Prefer an assigned repair or a focused architectural investigation.
+                        Leave ordinary feature development with DEV. If the proposed change needs a
+                        long coding session, ask PM on the ticket to split it before claiming it.
+                        Verify get_task still names you and the work is ready. An unassigned, planned
                         or other owner's item is never yours to claim. QA owns System tests,
                         including harness repairs. Skip items awaiting QA retest.
                         Check labels, the in-progress parent Epic and actual prerequisites.
@@ -597,17 +608,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:act?id=architect-work-select&toolProfile=" + EngineeringWorkToolProfile.ID)
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Choose integration first for a newly handed-off open implementation PR.
-                        Give the repository, number and head. Otherwise choose implementation
-                        for your own in-progress ticket with a verified assignee and a
-                        required file change outside the QA suite. Choose investigation if verified findings
-                        alone satisfy the selected task. Choose none for missing scope or ownership.
+                        Choose implementation for your verified in-progress ticket requiring
+                        a bounded change outside the QA suite. Choose investigation when findings
+                        alone satisfy it. Choose none for unclear scope, ownership or a needed split.
                         """))
-                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=integration,investigation,implementation,none")
-                .filter(exchangeProperty("decision.architect-work-kind.result").isEqualTo("integration"))
-                    .setHeader(TackHeaders.DECISION, body())
-                    .to("direct:architect-review")
-                .end()
+                .to("tack:decide?id=architect-work-kind&lane=low-pass&choices=investigation,implementation,none")
                 .filter(exchangeProperty("decision.architect-work-kind.result").in("investigation", "implementation"))
                     // This assignment may stop before packaging or be an investigation.
                     .removeProperty("act.architect-package.outcome")
@@ -623,7 +628,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .choice()
                         .when(and(exchangeProperty("act.architect-package.outcome").isEqualTo("SUCCEEDED"),
                                 exchangeProperty("act.architect-package.interrupted").isNotEqualTo(true)))
-                            .to("direct:architect-review")
+                            .to("direct:architect-focus-integration")
                         // A failed validation or interrupted edit can outlast a teammate's handoff.
                         .otherwise()
                             .to("direct:architect-check-queue")
@@ -699,6 +704,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-review")
                 .routeId("architect-review")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
+                        Keep the next waiting review visible by repository and number.
                         Review critical behavior end to end. For UI changes inspect what the actual client
                         receives, including bundled data. For test changes compare assertions with their
                         stated coverage. Request a specific correction if a prohibited outcome would pass.
@@ -708,10 +714,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         """))
                 .to("tack:thought-enter?name=architect-integration-focus&maxTokens=850")
                 .to("direct:architect-integration")
-                .to("tack:thought-exit?name=architect-integration-focus")
-                .filter(exchangeProperty("decision.architect-merge-followup.result").isEqualTo("other"))
-                    .to("direct:architect-check-queue")
-                .end();
+                .to("tack:thought-exit?name=architect-integration-focus");
 
         from("direct:architect-integration")
                 .routeId("architect-integration")
@@ -720,9 +723,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         First match the target to the exact System named in the mission. Check the
                         catalog-info.yaml name for a System, spec.system for a Component or API, or the
                         activation path for a Domain PR. A mismatch ends this review without writes.
-                        When returning from packaging, first check for teammate implementation
-                        handoffs since checkout. Review the oldest eligible handoff before your
-                        own independent change. A prerequisite takes precedence. For stacked changes integrate the
+                        Check for teammate handoffs since checkout. Prefer PRs unblocking delivery,
+                        then the oldest eligible handoff before your own independent work. Include
+                        System tests and documentation. For stacked changes integrate the
                         base first and refresh the remaining diff. Skip closed PRs and unchanged holds. This activity has merge tools even when observation
                         reported no write access. Check related System API wiring immediately after API merge.
                         When a different repo is blocked, handle independent ready PRs first.
@@ -840,7 +843,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         your own open assignments. Component rollout is independent of this check.
                         Treat proposed names as intent. Provisioning will verify them in the catalog.
                         """))
-                .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.REVIEW_REQUEST_ID);
+                .to("tack:act?id=architect-coverage&toolProfile=" + WorkspaceReadonlyToolProfile.BACKLOG_ID);
 
         from("direct:architect-focus-secondary")
                 .routeId("architect-focus-secondary")
@@ -850,7 +853,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         - publication: a planned Component is missing and its API wiring has merged.
                         - integration: any unreviewed PR, new verdict, unhandled feedback or eligible merge.
                         - reconcile: your merged assignment needs release verification or closure.
-                        - implementation: assigned to-do or in-progress work. This opens the writable checkout.
+                        - implementation: a short independent technical assignment after integration and provisioning.
                         - design: update a missing or stale maintainer guide, test a concrete assumption
                           or turn a newly identified recovery risk into a technical recommendation.
                         - coordination: an engineer needs an answer or PM needs the existing UI owner.
@@ -870,32 +873,28 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                     .to("direct:architect-check-publication")
                 .end()
                 .to("direct:architect-check-queue")
-                .choice()
-                    .when(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
-                            exchangeProperty("act.architect-refresh.outcome").isEqualTo("SUCCEEDED")))
-                        .to("direct:architect-focus-integration")
-                    .when(exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL"))
-                        .to("direct:engineering-reconcile-assignment")
+                .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP"),
+                        exchangeProperty("act.engineering-story-reconcile.outcome").isEqualTo("PARTIAL")))
+                    .to("direct:engineering-reconcile-assignment")
                 .end();
 
         from("direct:architect-check-queue")
                 .routeId("architect-check-queue")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Find the next PR for your review. List active Component PRs first.
-                        You review the Developer's implementation. An open PR with no verdict
-                        needs your inspection. Then check System docs and tests. Only for your
-                        own API contract check the Developer's verdict on the Epic.
-                        Return SUCCEEDED only for a reviewable PR with owner, repo, number
-                        and title. Leave file inspection, approvals and merge to integration.
-                        Skip unchanged holds. Preserve your checkout.
-                        If none, return NOOP with your next assignment, contract correction or
-                        pending prerequisite. For a merged Story check the latest
-                        feedback on that ticket. Compare the user criterion with actual behavior.
-                        Separate test automation. A new user failure may contradict
-                        earlier results. Give observations, leaving diagnosis and release checks to
-                        reconciliation. For outstanding provisioning return the pending task, wiring
-                        or publication reference. Skip deployment history and unchanged chat.
+                        List open PRs once per known mission repository. Use exact SCM names.
+                        Start with a reported handoff, then Components, System and APIs. Stop
+                        on a new review, changed head or eligible merge. Skip unchanged holds
+                        and wiring awaiting its contract. Return SUCCEEDED with owner, repo,
+                        number and title. Integration checks the diff, validation and approvals.
+                        With no review target, return NOOP with your next assignment or pending
+                        prerequisite. Check only your own queue if unknown. A missing repository
+                        map needs orientation. Never probe guessed repository names.
                         """))
-                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.UPDATES_ID);
+                .to("tack:act?id=architect-refresh&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.QUEUE_ID)
+                .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
+                        exchangeProperty("act.architect-refresh.outcome").isEqualTo("SUCCEEDED")))
+                    .to("direct:architect-focus-integration")
+                .end();
     }
 }

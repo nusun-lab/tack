@@ -35,7 +35,12 @@ Engineering work normally moves from `planned` to `to-do`, `in-progress`, `in-re
 
 PM creates the mission project with default columns and reconciles active roster access to the Mattermost channel. Kaneo workspace grants are provisioned once and inherited by mission projects. PM maintains `docs/project-basics.md` in the system repository with the project, channel, and SCM locators.
 
-For software delivery, the Director starts PM, PO and Architect at kickoff. QA starts when acceptance intent and a usable System repository exist. DEV starts when an authored API needs review or an implementation assignment is actionable. Existing work can satisfy these conditions at kickoff. Deliberate deferral is healthy. The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. All five teammates stay available while the whole-mission PO is active.
+The Director starts PM, PO and Architect at kickoff. Before staffing QA or DEV, the Director checks the active Epic for acceptance scenarios and a testable journey decomposed into qualified Stories. The two roles can start separately.
+
+- QA starts when the System repository is available. Early test authoring can proceed before a Component is deployed.
+- DEV starts when the backlog has executable work in a matching scaffolded Component repository. An authored API PR alone leaves DEV deferred. PM can assign work to the configured account before the Developer joins.
+
+The Director sets direction and recognizes specific contributions in the private mission channel. Only active roles cover unfinished work. Reactivate a completed owner through staffing if a responsibility remains uncovered, including an Epic awaiting PO acceptance. All five teammates stay available while the whole-mission PO is active.
 
 ## From a first release to a better product
 
@@ -73,11 +78,13 @@ For Systems with the Cucumber.js starter, QA extends the generated TypeScript su
 
 A failed Director leaves staffing and mission completion uncovered. A failed QA run blocks acceptance while required behavioral checks remain open. Inspect the run history and outstanding requests. To replace a failed persona the Director uses ordinary staffing, omitting `reactivateAfter`. Only a completed run can be reactivated by ID. A declined admission leaves the existing roster in place.
 
-PM can assign an independent client Story to ARCH after contract publication while DEV builds the provider. The Product Owner can make an Epic ready while the Architect provisions the System. DEV can review the API before any provider Story exists. The Architect looks for the independent Developer assessment of the exact API PR head on the Epic before integration. Any later head needs fresh review. Native review and protected-branch requirements still apply. Developer and QA work still need the appropriate source or runtime evidence when a task reaches execution.
+ARCH owns architecture, scaffolding and PR integration. A validated initial contract goes directly from authoring to review by ARCH. Compare the generated draft and proposed specification, check Spectral evidence for the exact head and verify the Epic’s journeys, constraints, examples and failures. Merge the contract first, then its System wiring, then verify publication. For changes to an established API, DEV records an independent verdict on the Epic for the exact repository, PR and head. A changed head requires fresh review. Native repository requirements apply in both cases.
+
+DEV normally implements provider and client Stories. PM can give ARCH a short independent technical assignment when reviews and provisioning permit. Before starting an assignment or design documentation, ARCH checks for pending reviews across known mission repositories. A review target goes straight to integration. An interrupted check leaves the coding assignment unclaimed.
 
 PO starts the first product-ready Epic in `in-progress`. PM can plan Stories for both this Epic and a qualified `to-do` successor. A Story starts `planned`. Once its outcome, acceptance examples, owning responsibility and prerequisites are clear, PM verifies the Epic link and moves it to `to-do`, initially unassigned. A repository still being provisioned or a busy engineer need not delay qualification.
 
-Before assignment on the active Epic, PM verifies the dependencies and records the owning Component and source repository on the Story. Independent changes may share a repository. If a handoff leaves the target ambiguous, ask PM and ARCH to clarify it on the Story. Engineers claim their own assignments. Aim for one active responsibility and an executable successor per engineer when useful. Leave other qualified work visible and unassigned.
+Before assignment on the active Epic, PM verifies the dependencies and records the owning Component and source repository on the Story. Independent changes may share a repository. If a handoff leaves the target ambiguous, ask PM and ARCH to clarify it on the Story. Engineers claim their own assignments. Keep a current responsibility and a genuinely executable successor available for DEV when useful. Leave other qualified work visible and unassigned.
 
 DEV and ARCH prioritize actionable Defects over Stories. An assigned engineer records the exact PR and moves a validated slice into `in-review` when its PR is open and ready. Architect integrates eligible PRs, including QA test code. The source host is authoritative for merge eligibility and requires no Kaneo status or chat acknowledgment. Work awaiting integration leaves room to code another slice. Concrete review feedback returns work to `in-progress`.
 
@@ -116,7 +123,7 @@ A provider Story or Defect targets the verified Component repository. The Develo
 - **PO ↔ QE:** PO defines acceptance intent and Defect acceptance impact; QE owns Test lifecycle, builds evidence, raises defects, and retests clarified or repaired behavior; PO accepts the Epic.
 - **PO ↔ DIR:** evidence-backed viability or mission-interpretation questions flow to Director without transferring backlog ownership.
 - **DEV ↔ QE:** QE exposes failed behavior/testability needs; DEV implements component fixes and useful test seams.
-- **ARCH ↔ DEV:** Architect integrates component work, resolves conflicts, and handles cross-cutting/system implementation.
+- **ARCH ↔ DEV** — DEV implements application behavior and reviews contract revisions. ARCH integrates PRs and resolves conflicts.
 - **PM ↔ everyone:** PM maintains synchronization, dependencies, assignments, accepted Defect routing, and flow reconciliation.
 
 ## Tool ownership
@@ -140,8 +147,10 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-discovery` | Catalog and TechDocs discovery |
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |
+| `team-backlog` | Read the active Epic and linked Stories for staffing and coverage checks. |
+| `integration-queue` | ARCH lists open PRs and checks assignments. The integration activity inspects and merges eligible PRs. |
 | `developer-orientation` | Developer identifies assigned work, repository ownership and open contract reviews through read-only queries. |
-| `developer-contract-review` | Developer checks one open API PR against its Epic and records an independent verdict for a previously unreviewed head. Release checks stay in reconciliation. |
+| `developer-contract-review` | Developer checks a requested revision to an established API against its Epic and records a verdict for that head. Release checks stay in reconciliation. |
 | `openshift-observation` | Read-only resource and pod observations |
 | `workspace-coordination` | PM sets up or recovers the project and private channel |
 | `team-onboarding` | PM checks newly admitted teammates against the channel, adds missing members and shares the project link |
