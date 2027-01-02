@@ -10,6 +10,12 @@ final class KaneoWorkGuidance {
             A similar project title alone does not establish a match. If no project matches, report setup pending.
             """;
 
+    static final String BOARD = """
+            list_tasks requires the opaque projectId. If missing, get_task once with a verified
+            taskId on this Epic and copy its projectId. Without either ID or after a failed lookup,
+            return BLOCKED for project discovery. Never substitute a slug, ticket or repository name.
+            """;
+
     static final String TICKET = """
             Carry the opaque taskId with each handoff. Reuse it with get_task. Only resolve a
             human ticket when its taskId is missing. Copy the full uppercase project slug and

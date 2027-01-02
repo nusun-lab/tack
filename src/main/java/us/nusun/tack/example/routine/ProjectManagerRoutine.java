@@ -298,9 +298,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         For operations sharing state, defer assignment until
                         the common implementation is usable. Prefer independent work in the
                         meantime. Use assign to verify a remembered merge dependency
-                        in SCM before deferring. Choose provision for a missing provider or
-                        another missing Component in the actual design. A browser requirement
-                        alone does not imply a separate Component.
+                        in SCM before deferring. If a client exists, assign its first usable
+                        interaction against the published contract even while its provider
+                        is missing. Choose provision only if no ready work has a target.
+                        A browser requirement alone does not imply a separate Component.
                         Otherwise defer for the unresolved prerequisite.
                         """))
                 .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
@@ -391,8 +392,9 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         how the person sees a saved result. A related title cannot prove coverage.
                         When client and service can start independently,
                         give each its own Story for that journey, with
-                        one repository and one owner each. Distinguish them in the titles
-                        and criteria: who implements the contract and who calls it?
+                        one owner each. Name the provider or caller role in the title.
+                        Until a Component exists, describe its job and leave the repository
+                        open. The API repository holds the contract, never the implementation.
                         A guard belongs with its operation.
                         Give the first writer responsibility for the public read that shows
                         the result. Name both in the Story. A screen cannot supply missing
@@ -502,9 +504,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Check one page of list_tasks for the verified projectId. What changed for
                         the active Epic? Report the first missing interaction, DEV's current task,
                         actionable successor and any unrouted to-do Defect. Use taskId and owner.
-                        If a known merge alone blocks assignment, read that exact base PR once
-                        with method=get. In-review leaves coding capacity. Report missing evidence
-                        for refresh. No roster, channel, project or repository discovery here.
+                        In-review leaves coding capacity. Return after the board read.
+                        Leave merge dependencies for verification at assignment.
                         """))
                 .to("tack:act?id=pm-queue&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.FLOW_ID);
     }

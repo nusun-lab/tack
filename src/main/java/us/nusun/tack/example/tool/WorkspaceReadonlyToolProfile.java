@@ -60,8 +60,8 @@ public class WorkspaceReadonlyToolProfile implements ToolProfileProvider {
                         .allowTools(MattermostMcpServer.ID, "get_channel_messages", "get_thread")
                         .build(),
                 ToolProfile.builder(FLOW_ID)
-                        .mcpServer(kaneo.definition()).allowTool(KaneoMcpServer.ID, "list_tasks")
-                        .mcpServer(scm.definition()).allowTool(scm.id(), "pull_request_read")
+                        .mcpServer(kaneo.definition()).allowTools(KaneoMcpServer.ID, "get_task", "list_tasks")
+                        .promptGuidance(KaneoWorkGuidance.BOARD)
                         .build(),
                 developerHub.addNamedCatalogRead(ToolProfile.builder(SYSTEM_ID)).build(),
                 ToolProfile.builder(BACKLOG_ID)

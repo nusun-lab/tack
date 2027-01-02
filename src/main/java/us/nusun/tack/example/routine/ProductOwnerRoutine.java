@@ -66,6 +66,10 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         """))
                 .to("tack:thought-enter?name=po-root&maxTokens=950")
                 .to("direct:po-focus-create-epic")
+                // Give PM time to create the project before selecting work that needs its ID.
+                .filter(exchangeProperty("act.po-scope-gap.outcome").isEqualTo("BLOCKED"))
+                    .to("direct:po-focus-project-setup")
+                .end()
                 .setProperty("productReviewComplete", constant("no"))
                 .loopDoWhile(exchangeProperty("productReviewComplete").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""

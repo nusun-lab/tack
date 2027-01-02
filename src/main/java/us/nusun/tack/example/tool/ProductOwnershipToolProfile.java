@@ -41,7 +41,8 @@ public class ProductOwnershipToolProfile implements ToolProfileProvider {
                 review(ID).build(),
                 ToolProfile.builder(INBOX_ID)
                         .mcpServer(kaneo.definition())
-                        .allowTools(KaneoMcpServer.ID, "list_tasks", "list_task_comments")
+                        .allowTools(KaneoMcpServer.ID, "get_task", "list_tasks", "list_task_comments")
+                        .promptGuidance(KaneoWorkGuidance.BOARD)
                         .build(),
                 review(TRIAGE_ID)
                         .rejectToolArguments(KaneoMcpServer.ID, "update_task_status", this::triageRejection)

@@ -148,7 +148,7 @@ The source host issue tracking, labels, milestones, and time tracking are intent
 | `developer-hub-golden-paths` | Architect System and draft API submission, review evidence and publication checks |
 | `developer-hub-provider` | Architect Component submission with the published contract version |
 | `team-status` | Read a known private channel and the relevant tasks. Recover missing channel coordinates through onboarding or guidance. |
-| `delivery-queue` | PM checks the project board and a specific blocking PR when needed. |
+| `delivery-queue` | PM checks the project board. The assignment activity verifies merge dependencies in source control. |
 | `team-backlog` | Read the active Epic and linked Stories for staffing and coverage checks. |
 | `integration-queue` | ARCH lists open PRs and checks assignments. The integration activity inspects and merges eligible PRs. |
 | `developer-orientation` | Developer identifies assigned work, repository ownership and open contract reviews through read-only queries. |
