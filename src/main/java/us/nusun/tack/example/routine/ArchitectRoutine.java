@@ -145,7 +145,9 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                           here when raised by PO or QA, even without a Story or further code changes.
                           Track your design PR through integration before finishing.
                         - platform: create the missing System and activate it in the Domain.
-                        - task: reconcile a System or Component task by ID, including its generated wiring.
+                        - scaffolder-status: an unresolved Developer Hub submission needs its result or
+                          wiring. Once wired, use secondary. PM owns Story decomposition and assignment.
+                          A pending build or missing Kaneo Story cannot be resolved by the Scaffolder.
                         - feedback: recheck a requested Developer verdict on a contract revision.
                         - refresh: a missing or contradicted repository map needs catalog discovery.
                         - contract: locate or provision a missing API draft.
@@ -181,8 +183,8 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         Choose implementation only for a verified assigned Story or Defect with an identified owner
                         repository and actionable scope. Choose exactly one value.
                         """))
-                .to("tack:decide?id=architect-focus&lane=low-pass&choices="
-                        + "platform,task,contract,author,feedback,publication,repository-architecture,reconcile,integration,"
+                .to("tack:decide?id=architect-focus&choices="
+                        + "platform,scaffolder-status,contract,author,feedback,publication,repository-architecture,reconcile,integration,"
                         + "implementation,design,coordination,refresh,complete,secondary")
                 .filter(exchangeProperty("decision.architect-focus.result").in("integration", "repository-architecture"))
                     .setHeader(TackHeaders.DECISION, body())
@@ -325,13 +327,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
         from("direct:architect-observe-submission")
                 .routeId("architect-observe-submission")
                 .delay(8000)
-                .to("direct:architect-focus-task");
+                .to("direct:architect-focus-scaffolder-status");
 
-        from("direct:architect-focus-task")
-                .routeId("architect-focus-task")
+        from("direct:architect-focus-scaffolder-status")
+                .routeId("architect-focus-scaffolder-status")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Check only the intended submission, even after interruption. A task for
-                        another Component cannot establish its outcome. If no UUID was returned,
+                        Check only the intended Developer Hub submission. Already verified the
+                        repository and merged wiring? Return NOOP immediately. If no UUID was returned,
                         check for its repository and wiring, then report the exact missing prerequisite. Never repeat
                         creation for an existing repo. Report unresolved evidence without guessing.
                         Resolve one submitted task using get-scaffolder-task-logs. Copy the UUID from the verified

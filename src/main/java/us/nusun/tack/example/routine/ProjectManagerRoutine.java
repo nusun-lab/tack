@@ -116,7 +116,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                             Use the lifecycle columns verified in Kaneo. The PM owns Story planning, assignment and
                             promotion to to-do. QA owns all System test scripts, including browser checks,
                             and the Test queue. Keep work on those scripts with QA through integration.
-                            The Product Owner owns Epic status. Send staffing gaps to the Director.
+                            The Product Owner owns Epic status. Director starts roles. You choose
+                            assignees using the configured Kaneo identities.
                             Prioritize actionable defects and existing executable work. Plan from a ready Epic while
                             onboarding proceeds unless its missing access blocks a specific handoff.
                             """))
@@ -293,8 +294,10 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         Walk from an empty product to the first visible result. Prefer the
                         missing entry step over actions that presuppose it. Pair it with
                         independent work on that same journey using a contract and fixture.
-                        Choose DEV for product code, even before staffing. Reserve ARCH for a
-                        bounded, independent technical change when provisioning and reviews are clear.
+                        Choose assign for a first buildable Story with a matching Component.
+                        You select DEV for product code. No Director decision, second Component,
+                        successful build or deployment is required to start implementation.
+                        Reserve ARCH for independent technical work when integration is clear.
                         For operations sharing state, defer assignment until
                         the common implementation is usable. Prefer independent work in the
                         meantime. Use assign to verify a remembered merge dependency
@@ -303,7 +306,7 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                         is missing. Choose provision only if no ready work has a target.
                         A browser requirement alone does not imply a separate Component.
                         Otherwise defer for the unresolved prerequisite.
-                        """))
+                        """ + engineeringIdentities))
                 .to("tack:decide?id=pm-readiness-next&choices=assign,provision,defer")
                 .choice()
                     .when(exchangeProperty("decision.pm-readiness-next.result").isEqualTo("assign"))
