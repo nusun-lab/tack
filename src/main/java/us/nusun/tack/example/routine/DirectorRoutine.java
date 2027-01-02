@@ -168,30 +168,30 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
                         project or locate it by mission ID. Read get_task_relations for the Epic and
                         get_task for the first relevant Story. This check establishes testable
                         intent. Report the Epic, acceptance target and linked implementation Story.
-                        A qualified to-do Story is sufficient even with no assignee, Component,
-                        QA ticket or deployed code. QA writes the tests from these requirements.
-                        SUCCEEDED for this evidence, PARTIAL if only the implementation target
-                        is missing, NOOP for missing decomposition or planned placeholders alone.
-                        Include any known Component for DEV. Verify repositories separately.
+                        SUCCEEDED requires a linked Story qualified to to-do or already underway.
+                        Include the exact Story ID, status and behavior. Without it return NOOP,
+                        even for a detailed Epic. No Component, assignee or Test is needed here.
+                        Repository verification is a separate check.
                         """))
                 .to("tack:act?id=director-orientation&toolProfile=" + WorkspaceReadonlyToolProfile.BACKLOG_ID)
                 .filter(and(exchangeProperty("act.director-orientation.interrupted").isNotEqualTo(true),
-                        exchangeProperty("act.director-orientation.outcome").in("SUCCEEDED", "PARTIAL")))
+                        exchangeProperty("act.director-orientation.outcome").isEqualTo("SUCCEEDED")))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Backlog: ${exchangeProperty.act.director-orientation.summary}
                             Without a qualified Story on an active Epic return NOOP. Otherwise
                             query the mission System by exact name with verbose=true. Return its
-                            annotated source repository for QA even before assignment. If DEV has a target,
-                            follow the matching hasPart Component by exact name with verbose=true.
-                            Confirm its System and annotated source repository match that work.
-                            A provider or consumer can qualify. Omit missing or unrelated targets.
-                            Return SUCCEEDED with verified repository coordinates for both, PARTIAL
-                            with just the System for QA or NOOP when the System is missing.
+                            annotated source repository for QA. Missing System means NOOP.
+                            Follow only hasPart targets starting with component: using kind Component
+                            and verbose=true. No such target or empty Component result? Stop with
+                            PARTIAL (QA only). An api: target is a contract. Skip API lookups.
+                            SUCCEEDED requires the returned kind Component, matching System, behavior
+                            and annotated source repository. Report both repositories verbatim.
                             """))
                     .to("tack:act?id=director-system&toolProfile=" + WorkspaceReadonlyToolProfile.SYSTEM_ID)
                     .filter(and(exchangeProperty("act.director-system.interrupted").isNotEqualTo(true),
                             exchangeProperty("act.director-system.outcome").in("SUCCEEDED", "PARTIAL")))
-                        .setProperty("directorScaffolds", exchangeProperty("act.director-system.summary"))
+                        .setProperty("directorScaffolds", simple(
+                                "${exchangeProperty.act.director-system.outcome}: ${exchangeProperty.act.director-system.summary}"))
                     .end()
                 .end();
 
@@ -211,15 +211,11 @@ public class DirectorRoutine extends RouteBuilder implements RoutineProvider {
 
                         With no teammates start only the Project Manager, Product Owner and Architect.
                         Reuse the active roster. A deferred role may now have work even while others are busy.
-                        For the first QA or DEV start require a decomposed active Epic with acceptance
-                        scenarios and qualified Stories. Start QA now with the scaffolded System
-                        repository, including on a System-only PARTIAL result. QA needs no owner,
-                        Test ticket, Component or deployment to start authoring. Separately,
-                        start DEV with concrete work in its matching
-                        scaffolded Component repository. A contract PR, proposed repository or
-                        unrelated Component never qualifies. No need to wait for a deployment.
-                        Use the current backlog and scaffold evidence above. Missing evidence
-                        defers that role. Start both together when both are ready.
+                        For first QA and DEV starts require a qualified Story on the active Epic.
+                        Use only the latest scaffold evidence above. Missing result defers both.
+                        PARTIAL allows QA only with the System repository. SUCCEEDED also allows
+                        DEV with a matching Component repository for the qualified work. An API
+                        repository never qualifies. Neither role needs deployment or assignment.
                         For input.context copy stable locators only: System and Component owner/repo,
                         Kaneo project and Epic IDs, channel ID. Omit assignments and progress.
                         Check the latest run per persona. Select whole-mission routines.
