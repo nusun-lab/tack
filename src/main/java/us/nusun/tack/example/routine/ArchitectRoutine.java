@@ -532,12 +532,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         exchangeProperty("act.architect-publication.outcome").isEqualTo("SUCCEEDED")))
                     .setHeader(TackHeaders.PROMPT, simple("""
                             Current publication evidence: ${exchangeProperty.act.architect-publication.summary}
-                            Does a distinct responsibility still need its own Component?
-                            - covered: the current check found no gap. Reuse a scaffold even if
-                              it lacks implementation or a Story still lacks an owner.
-                            - provider: a locally owned API lacks an implementing Component.
-                            - caller: a distinct client needs a repository and the provider is known.
-                              Compare existing consumers by purpose, regardless of name.
+                            Which Component is missing? For an API authored in this System,
+                            name the Component whose providesApis includes it. A published
+                            specification or a consuming client cannot serve requests.
+                            - provider: that Component is missing. Choose this before a client.
+                            - caller: a distinct client is missing. Name its existing provider
+                              or external service and compare existing consumers by purpose.
+                            - covered: all roles have repositories, even if code is unfinished.
                             - hold: evidence conflicts, wiring is pending or a required pin is missing.
                             Use the current check over older plans. Identify the role and API in your reason.
                             """))
@@ -599,10 +600,7 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                             """))
                     .to("tack:act?id=architect-component-handoff&toolProfile=" + TeamChatToolProfile.ID)
                     .to("direct:architect-check-queue")
-                    .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
-                            exchangeProperty("act.architect-refresh.outcome").isEqualTo("NOOP")))
-                        .to("direct:architect-check-coverage")
-                    .end()
+                    .to("direct:architect-check-coverage")
                 .end();
 
         from("direct:architect-focus-reconcile")
@@ -885,10 +883,11 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
 
         from("direct:architect-check-coverage")
                 .routeId("architect-check-coverage")
-                .setHeader(TackHeaders.PROMPT, constant("""
-                        First account for each locally authored API. If you cannot name a wired
-                        provider, return the missing implementation and its verified publication
-                        now, even if every client exists. Otherwise check the first journey with
+                .setHeader(TackHeaders.PROMPT, simple("""
+                        Component receipt: ${exchangeProperty.act.architect-task.summary}
+                        Account for each locally authored API. If no wired Component lists it in
+                        providesApis, return the missing provider and verified publication now,
+                        even if every client exists. Otherwise check the first journey with
                         one list_tasks. Identify its first uncovered action or existing owner and
                         your own open assignments. Component rollout is independent of this check.
                         Treat proposed names as intent. Provisioning will verify them in the catalog.
@@ -938,12 +937,13 @@ public class ArchitectRoutine extends RouteBuilder implements RoutineProvider {
                         on a new review, changed head or eligible merge. Skip unchanged holds
                         and wiring awaiting its contract. Return SUCCEEDED with owner, repo,
                         number and title. Integration checks the diff, validation and approvals.
-                        With no review target, return NOOP with your next assignment or pending
-                        prerequisite. Check only your own queue if unknown. A missing or rejected
+                        An empty list completes that repository. With no review target return
+                        NOOP. For unknown assignments use one list_tasks for yourself. Staffing
+                        belongs to the Director. A missing or rejected
                         repo locator needs refresh via the catalog. Return BLOCKED without
                         guessing a variation or claiming there are no PRs.
                         """))
-                .to("tack:act?id=architect-refresh&lane=low-pass&toolProfile=" + WorkspaceReadonlyToolProfile.QUEUE_ID)
+                .to("tack:act?id=architect-refresh&toolProfile=" + WorkspaceReadonlyToolProfile.QUEUE_ID)
                 .filter(and(exchangeProperty("act.architect-refresh.interrupted").isNotEqualTo(true),
                         exchangeProperty("act.architect-refresh.outcome").isEqualTo("SUCCEEDED")))
                     .to("direct:architect-focus-integration")
