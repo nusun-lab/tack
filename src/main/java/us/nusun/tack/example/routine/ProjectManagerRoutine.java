@@ -108,8 +108,8 @@ public class ProjectManagerRoutine extends RouteBuilder implements RoutineProvid
                               the PR is integrated before finishing. Other work may proceed independently.
                             - coordination: a new decision, unanswered blocker or PR mismatch needs
                               attention beyond the ticket. Routine assignments are visible in Kaneo.
-                              Route contract PR review to DEV on the Epic and provider review and all merges to ARCH.
-                              If a reviewer is missing ask the Director to staff that role.
+                              ARCH integrates all PRs including initial contracts. DEV independently
+                              reviews changes to established contracts when requested on the Epic.
                             - refresh: one project, work, or membership fact needs a targeted read before a decision.
                             - complete: every required Epic is accepted and done and no delivery or coordination blocker remains.
                             - secondary: check for an independent planning or documentation need.

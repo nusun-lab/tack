@@ -49,11 +49,14 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                         + RepositoryWritingGuidance.CLIENT_TARGET + OpenShiftObservationToolProfile.BUILD_NAMESPACE
                         + BrowserGuidance.COVERAGE + """
                         - Use the exact repository and PR reference. Look up the linked Kaneo ticket if one exists.
-                        - For an Architect-authored specification PR, first read list_task_comments on the Kaneo
-                          Epic. Match Developer APPROVE to the exact current PR head. SCM reviews, mergeability
-                          and clean lint cannot replace this. REQUEST CHANGES requires author correction.
-                          No approval or a changed head means hold BOTH the API and its System wiring for fresh
-                          review. Continue with unrelated work. Include the approving comment ID in the receipt.
+                        - Compare specification.yaml at base and head. An initial contract replaces the
+                          generated placeholder with its first operations. Review and merge it yourself
+                          without a Developer verdict. Check the Epic's journeys and failure cases,
+                          authorization, retries, schema constraints, media types and examples.
+                          For an established API require Developer APPROVE on the Epic for this exact
+                          repository, PR and head. Cite that comment. Hold the revision and its wiring
+                          for missing or stale approval. Return requested changes to the author.
+                          Preserve native approval rules in either case.
                         - Before each merge, compare the current PR diff and validation against the linked task or
                           the golden-path configuration change that produced the PR. Hold a mismatched PR and surface the gap. A correctly scoped partial
                           PR can merge with relevant validation and explicit remaining criteria; omit completion claims.
@@ -70,7 +73,7 @@ public class IntegrationToolProfile implements ToolProfileProvider {
                           Attempt a merge once for the verified head and base. On a persistent rejection, record the
                           exact PR, head, base and reason. For an outdated branch, ask the author to integrate the latest
                           main into the same contribution branch and rerun checks. A branch update creates a
-                          new head. Recheck the diff and validation against it. Renew API review for a changed head.
+                          new head. Recheck the diff and validation against it. Renew any required review for a changed head.
                           A method change, a recreated PR, or an approval comment leaves ancestry unchanged.
                           Use a normal merge. Omit force_merge. A branch update alone cannot fix a failed
                           assertion. Verify the actual correction in the reviewed file, including when a

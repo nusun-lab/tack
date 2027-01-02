@@ -53,9 +53,8 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .setProperty("decision.application-developer-mission-complete.result", constant("no"))
                 .loopDoWhile(exchangeProperty("decision.application-developer-mission-complete.result").isNotEqualTo("yes"))
                     .setHeader(TackHeaders.PROMPT, constant("""
-                            Leave API drafting to the Architect. With no assignment or authored PR,
-                            wait for the first review request on the Epic.
-                            - review: an API PR or correction needs your independent review before new work.
+                            Start from your Component assignment. ARCH owns initial contracts.
+                            - review: ARCH requested independent review of a contract revision on the Epic.
                               Give the Epic ID and PR coordinates. Only your posted Epic comment on
                               that exact head settles it. A private conclusion still needs review.
                             - reconcile: review feedback, your own merge or a failed delivered Story.
@@ -196,11 +195,9 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
         from("direct:dev-orientation")
                 .routeId("dev-orientation")
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Read list_task_comments on the Epic for the latest Architect request.
-                        Look up the open API PR by owner and repo. Discard System wiring PRs, even if named in your handoff.
-                        Return owner/repo, number, requested SHA and Epic ID immediately unless
-                        your posted verdict matches that request. Review will verify the live head.
-                        Otherwise resolve your project and whoami once, then list assigned work including
+                        Resolve the project and whoami once. For an explicit Architect request on
+                        the Epic, return the API PR, SHA and Epic ID if your verdict is outstanding.
+                        Ignore initial drafts and System wiring. Otherwise list assigned work including
                         in-review Stories and Defects. Return the first actionable ticket and linked PR.
                         Work selection will verify the Component. Reconciliation will check delivery.
                         With an empty queue check the latest channel handoffs once and stop. Report any
@@ -212,7 +209,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-focus-review")
                 .setHeader(TackHeaders.DECISION, body())
                 .setHeader(TackHeaders.PROMPT, constant("""
-                        Independently review one open API specification PR. Read the Epic comments for
+                        Review one requested revision to an existing API. Read the Epic comments for
                         the Architect's request. Confirm this PR changes specification.yaml in the API
                         repo. A System PR adding API wiring is never a contract. If closed, merged or
                         only wiring, stop without posting. Return the outstanding API request if present.
@@ -277,7 +274,7 @@ public class ApplicationDeveloperRoutine extends RouteBuilder implements Routine
                 .routeId("dev-application-developer-root-enter")
                 .setHeader(TackHeaders.THOUGHT_PURPOSE, constant("""
                         Exact Kaneo workspace/project IDs and slug, authenticated user ID, Mattermost team/channel IDs,
-                        API PR and independent review with the exact reviewed head, and Component ref paired with its annotated SCM owner/repo. Keep the selected ticket
+                        Component ref with annotated SCM owner/repo, any review request and verdict SHA. Keep the selected ticket
                         and title paired with the parent outcome and concrete criteria. Keep the technical question,
                         branch/head/PR, validation, blockers and feedback.
                         """))

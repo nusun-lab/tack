@@ -442,8 +442,9 @@ public class ProductOwnerRoutine extends RouteBuilder implements RoutineProvider
                         A scaffold, mock, merged PR or green pipeline cannot substitute for a passing behavioral test.
                         Verify required product guidance on System main against what you tried.
                         A missing or outdated user guide is your work. Correct it before acceptance.
-                        Match the QA result to the published API version, deployed source and image digest. For a
-                        reviewed contract verify the independent Epic review and merge order. If evidence is missing,
+                        Match QA evidence to the published API version, deployed source and image digest.
+                        Verify contract merge before wiring and publication. Only revisions to established
+                        APIs require the independent Epic verdict. If evidence is missing,
                         keep the Epic in-progress and name the gap and owner. Otherwise explicitly record acceptance
                         with the tested revision and result on the Epic, then move it to done. Reuse an existing
                         matching acceptance comment. Read back the Epic with get_task. Report the observed status,
